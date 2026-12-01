@@ -1,17 +1,16 @@
 import 'dart:async';
 
 import 'package:dsh_app/remote/relay/relay_backend.dart';
-import 'package:dsh_app/state/account_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/remote_pairing_state.dart';
 import 'package:dsh_app/ui/remote/pairing_page.dart';
+import 'package:dsh_app/windchat/windchat_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../account/support.dart' show FixedAccount;
 import '../chat/support/harness.dart';
 
 const _code = 'https://dsh.r2049.cn/pair#v1.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
@@ -70,9 +69,17 @@ class _Backend extends UnavailableRelayBackend implements RelayPairingBackend {
   }
 }
 
-const _signedIn = AccountState(
-  phase: AccountPhase.signedIn,
-  profile: AccountProfile(id: 'ds-user-42', name: 'Chimney'),
+class _FixedWindChatAuth extends WindChatAuthController {
+  _FixedWindChatAuth(this.auth);
+
+  final WindChatAuthState auth;
+
+  @override
+  Future<WindChatAuthState> build() async => auth;
+}
+
+const _signedIn = WindChatAuthState(
+  user: WindChatUser(id: 'windchat-42', nickname: 'Chimney'),
 );
 
 void main() {
@@ -190,11 +197,11 @@ void main() {
   });
 
   group('page', () {
-    Widget app(_Backend backend, {AccountState account = _signedIn}) => testApp(
+    Widget app(_Backend backend, {WindChatAuthState account = _signedIn}) => testApp(
       const RemotePairingPage(),
       overrides: [
         relayBackendProvider.overrideWithValue(backend),
-        accountProvider.overrideWith(() => FixedAccount(account)),
+        windChatAuthProvider.overrideWith(() => _FixedWindChatAuth(account)),
         pairingScannerProvider.overrideWithValue(
           (context, onCode) => Center(
             child: TextButton(onPressed: () => onCode(_code), child: const Text('stand-in camera')),
@@ -203,11 +210,11 @@ void main() {
       ],
     );
 
-    testWidgets('without a DeepSeek sign-in the camera stays closed', (tester) async {
+    testWidgets('without a WindChat sign-in the camera stays closed', (tester) async {
       usePhoneView(tester);
-      await tester.pumpWidget(app(_Backend(), account: const AccountState(phase: AccountPhase.signedOut)));
+      await tester.pumpWidget(app(_Backend(), account: const WindChatAuthState()));
       await tester.pumpAndSettle();
-      expect(find.text('先登录 DeepSeek 账号'), findsOneWidget);
+      expect(find.text('先登录有风账号'), findsOneWidget);
       expect(find.text('stand-in camera'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -239,7 +246,7 @@ void main() {
       await tester.tap(find.text('确认是这台电脑，开始配对'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(backend.claims, ['ds-user-42'], reason: 'only the DeepSeek account id goes along');
+      expect(backend.claims, ['windchat-42'], reason: 'only the WindChat user id goes along');
       for (final d in ['0', '1', '2', '3', '4', '5', '6']) {
         expect(find.text(d), findsWidgets);
       }

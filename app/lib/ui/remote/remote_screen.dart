@@ -12,6 +12,7 @@ import '../../state/account_api.dart' show AccountProfile;
 import '../../state/app_info.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
+import '../../windchat/windchat_auth.dart';
 import '../account/account_widgets.dart' show AccountAvatar;
 import '../common/app_dialog.dart';
 import '../common/ask_ai.dart';
@@ -21,6 +22,7 @@ import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import '../windchat/windchat_account_card.dart';
 import '../web/web_view_page.dart';
 import 'host_key_dialog.dart';
 import 'host_status.dart';
@@ -135,13 +137,14 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
     final l10n = context.l10n;
     final ssh = ref.watch(hostsProvider.select((s) => s.ssh));
     final active = ref.watch(activeHostProvider);
+    final windChatSignedIn = ref.watch(windChatAuthProvider).value?.signedIn ?? false;
     final (signedIn, refreshing) = ref.watch(
       relayAccountProvider.select((a) => (a.value?.signedIn ?? false, a.value?.refreshing ?? false)),
     );
     void push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     return AppPage.list(
-      title: l10n.commonRemoteHost,
-      subtitle: Text(l10n.remoteHostsIntro),
+      title: '有风 Buddy 移动端',
+      subtitle: const Text('连接电脑端的有风 Buddy，操作项目、工作区与会话'),
       actions: [
         if (signedIn)
           GlassIconButton(
@@ -152,8 +155,23 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
         const AskAiButton(AskAiTopic.remote),
       ],
       children: [
-        const _AccountCard(),
+        const WindChatAccountCard(),
         _ActiveCard(active: active),
+        if (windChatSignedIn)
+          SettingsSection(
+            title: '连接电脑',
+            footer: const Text('配对密钥与设备凭证将加密保存到当前有风账号。'),
+            children: [
+              SettingsTile(
+                icon: AppIcons.qrCode,
+                tinted: false,
+                title: '扫描电脑二维码',
+                subtitle: '在电脑端“有风 Buddy 移动端”插件设置中打开配对二维码',
+                onTap: () => Navigator.of(context).push(RemotePairingPage.route()),
+              ),
+            ],
+          ),
+        const _AccountCard(),
         if (signedIn) _RelayHostsSection(onUse: (h) => unawaited(_use(h)), onOffline: _useOffline),
         SettingsSection(
           title: l10n.remoteSshHosts,

@@ -16,6 +16,7 @@ import '../remote/relay/webrtc_peer.dart';
 import '../remote/secret_store.dart';
 import '../remote/ssh/ssh_host_config.dart';
 import '../remote/ssh/ssh_transport.dart';
+import '../windchat/windchat_auth.dart';
 import 'sessions_state.dart';
 import 'read_list_epoch.dart';
 
@@ -90,7 +91,14 @@ String _short(String name) {
 // ── Secrets ──────────────────────────────────────────────────────────────────
 
 /// Keystore-backed in the app; tests override with [MemorySecretStore].
-final secretStoreProvider = Provider<SecretStore>((ref) => SecureSecretStore());
+///
+/// The namespace follows the signed-in WindChat account, so a paired
+/// computer's identity key, host pin and rotating device tokens cannot leak
+/// across account switches.
+final secretStoreProvider = Provider<SecretStore>((ref) {
+  final user = ref.watch(windChatAuthProvider).value?.user;
+  return AccountScopedSecretStore(inner: SecureSecretStore(), accountId: user?.id ?? 'guest');
+});
 
 // ── Saved SSH hosts ──────────────────────────────────────────────────────────
 

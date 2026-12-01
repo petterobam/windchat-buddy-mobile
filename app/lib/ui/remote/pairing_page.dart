@@ -17,14 +17,14 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../l10n/l10n.dart';
 import '../../remote/relay/relay_backend.dart';
-import '../../state/account_state.dart';
+import '../../windchat/windchat_auth.dart';
 import '../../state/android_features.dart' show operatingSystemProvider;
 import '../../state/hosts_state.dart';
 import '../../state/remote_pairing_state.dart';
-import '../account/account_widgets.dart' show AccountTile;
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import '../windchat/windchat_login_page.dart';
 import 'host_key_dialog.dart' show activateHost;
 
 /// The live camera that reports the text of a QR code. Tests swap in a
@@ -108,14 +108,14 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final flow = ref.watch(remotePairingProvider);
-    final account = ref.watch(accountProvider);
+    final account = ref.watch(windChatAuthProvider).value;
     ref.listen(remotePairingProvider.select((s) => s.host), (_, host) {
       if (host != null) unawaited(_finish(host));
     });
     // A shown code stays even if the account state flickers.
-    final gated = !account.signedIn && flow.step.index < PairingStep.claiming.index;
+    final gated = !(account?.signedIn ?? false) && flow.step.index < PairingStep.claiming.index;
     final Widget body = gated
-        ? const _DeepSeekGate()
+        ? const _WindChatGate()
         : switch (flow.step) {
             PairingStep.scanning => _ScanStep(onCode: ref.read(remotePairingProvider.notifier).scanned),
             PairingStep.resolving => _Busy(label: l10n.remotePairReading),
@@ -180,14 +180,14 @@ class _Busy extends StatelessWidget {
   );
 }
 
-/// Pairing uses the DeepSeek account signed in on this phone: ask for it
-/// first. Only its account id goes along, never a password or token.
-class _DeepSeekGate extends ConsumerWidget {
-  const _DeepSeekGate();
+/// Pairing belongs to the signed-in WindChat identity. Only its stable user
+/// id is attached to the claim as metadata; no token or password is sent to
+/// the paired computer.
+class _WindChatGate extends ConsumerWidget {
+  const _WindChatGate();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -196,10 +196,10 @@ class _DeepSeekGate extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.remotePairNeedsDeepSeek, style: theme.textTheme.titleMedium),
+              Text('先登录有风账号', style: theme.textTheme.titleMedium),
               const SizedBox(height: 6),
               Text(
-                l10n.remotePairNeedsDeepSeekBody,
+                '电脑端“有风 Buddy 移动端”的配对关系会加密保存到这个账号。登录后再扫描电脑上的二维码。',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                   height: 1.5,
@@ -209,15 +209,11 @@ class _DeepSeekGate extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        GlassSurface(
-          tier: GlassTier.card,
-          borderRadius: AppShape.radiusLg,
-          child: Material(
-            type: MaterialType.transparency,
-            clipBehavior: Clip.antiAlias,
-            shape: const RoundedSuperellipseBorder(borderRadius: AppShape.radiusLg),
-            child: const AccountTile(),
-          ),
+        FilledButton.icon(
+          onPressed: () =>
+              Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const WindChatLoginPage())),
+          icon: const Icon(AppIcons.profile, size: 18),
+          label: const Text('登录有风账号'),
         ),
       ],
     );
@@ -289,7 +285,7 @@ class _ConfirmStep extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
     final notifier = ref.read(remotePairingProvider.notifier);
-    final deepseekUserId = ref.watch(accountProvider.select((a) => a.profile?.id));
+    final windChatUserId = ref.watch(windChatAuthProvider.select((a) => a.value?.user?.id));
     Widget fact(String label, String value) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -348,7 +344,7 @@ class _ConfirmStep extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         FilledButton(
-          onPressed: () => unawaited(notifier.confirm(deepseekUserId: deepseekUserId)),
+          onPressed: () => unawaited(notifier.confirm(deepseekUserId: windChatUserId)),
           child: Text(l10n.remotePairConfirm),
         ),
         const SizedBox(height: 4),

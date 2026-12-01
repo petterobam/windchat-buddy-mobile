@@ -294,6 +294,8 @@ class SettingsScreen extends ConsumerWidget {
               icon: AppIcons.remoteHosts,
               tint: SettingsHues.hosts,
               spot: SettingsIndex.entry(SettingsPageId.remote),
+              title: '有风 Buddy 移动端',
+              subtitle: '连接电脑端，操作项目、工作区与会话',
               value: ssh == 0 ? null : Text(l10n.hubValueHosts(ssh)),
               onTap: () => _push(context, const RemoteScreen()),
             ),
