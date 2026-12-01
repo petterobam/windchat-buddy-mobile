@@ -11015,10 +11015,10 @@ class L10nZh extends L10n {
   String get hubTableTintNoneHint => '只剩网格线，最轻';
 
   @override
-  String get hubAbout => '关于 DSH Go';
+  String get hubAbout => '关于有风 Buddy Mobile';
 
   @override
-  String get hubAboutAuthor => 'DSH Go 原作者';
+  String get hubAboutAuthor => '上游客户端原作者';
 
   @override
   String get hubAboutBilibili => 'B站主页';
@@ -19164,19 +19164,19 @@ class L10nZh extends L10n {
 
   @override
   String askAiAboutApp(String question) {
-    return '关于 DSH Go App：$question';
+    return '关于有风 Buddy Mobile App：$question';
   }
 
   @override
   String askAiWithGuide(String question) {
-    return '关于 DSH Go App：$question\n请按附件里的使用说明回答。';
+    return '关于有风 Buddy Mobile App：$question\n请按附件里的使用说明回答。';
   }
 
   @override
-  String get askAiNoGuide => '这台主机没有 DSH Go 使用说明，回答可能不准确';
+  String get askAiNoGuide => '这台主机没有有风 Buddy Mobile 使用说明，回答可能不准确';
 
   @override
-  String get askAiQuestionOverview => 'DSH Go 能做什么？我该从哪里开始？';
+  String get askAiQuestionOverview => '有风 Buddy Mobile 能做什么？我该从哪里开始？';
 
   @override
   String get askAiQuestionPhoneControl => '手机操控是怎么工作的？有什么风险？';
@@ -20015,7 +20015,7 @@ class L10nZh extends L10n {
   String get shellEngineLogs => '引擎日志';
 
   @override
-  String get shellWelcomeMessage => '把 DeepSeek 智能体\n装进口袋';
+  String get shellWelcomeMessage => '连接电脑端有风 Buddy\n随时随地继续工作';
 
   @override
   String get shellGetStarted => '开始';
@@ -22487,7 +22487,7 @@ class L10nZh extends L10n {
   String get stateProviderTokenCountInvalid => '填写数字，如 128K';
 
   @override
-  String get appSlogan => '随时随刻，想go就Go！';
+  String get appSlogan => '连接有风 Buddy，随时继续工作';
 
   @override
   String get statePasteEmpty => '剪贴板中没有可粘贴的文本。';
@@ -28810,6 +28810,87 @@ class L10nZh extends L10n {
   String webConnectHostFirst(String name) {
     return '还没连上「$name」，连上后再打开网页版';
   }
+
+  @override
+  String get windChatSettingsTitle => '有风 Buddy 移动端';
+
+  @override
+  String get windChatSettingsSubtitle => '连接电脑端，操作项目、工作区与会话';
+
+  @override
+  String get windChatSettingsConnectTitle => '连接电脑';
+
+  @override
+  String get windChatSettingsConnectHint => '在电脑端“有风 Buddy 移动端”插件设置中打开配对二维码';
+
+  @override
+  String get windChatSettingsPairFooter => '配对密钥与设备凭证将加密保存到当前有风账号。';
+
+  @override
+  String get windChatAccountTitle => '有风 Buddy 账号';
+
+  @override
+  String get windChatAccountReading => '正在读取登录状态';
+
+  @override
+  String get windChatAccountLogin => '登录有风账号';
+
+  @override
+  String get windChatAccountLoginHint => '使用与有风 Buddy 相同的账号体系';
+
+  @override
+  String get windChatAccountLoginFooter => '登录后即可扫描电脑端“有风 Buddy 移动端”二维码并安全保存配对信息。';
+
+  @override
+  String get windChatAccountEncryptedFooter => '配对密钥与设备凭证仅保存在当前账号的本机加密存储中。';
+
+  @override
+  String get windChatAccountOffline => '已登录 · 当前离线，可使用已保存的设备';
+
+  @override
+  String get windChatAccountLoggedIn => '已登录';
+
+  @override
+  String get windChatAccountLogout => '退出';
+
+  @override
+  String get windChatAccountSwitch => '切换有风账号';
+
+  @override
+  String get windChatAccountSwitchHint => '用于切换拥有不同电脑配对关系的账号';
+
+  @override
+  String get windChatLogoutTitle => '退出有风账号？';
+
+  @override
+  String get windChatLogoutBody => '已配对电脑的加密凭证会保留在本机；再次登录同一账号后恢复连接。';
+
+  @override
+  String get windChatLogoutConfirm => '退出';
+
+  @override
+  String get windChatCommonCancel => '取消';
+
+  @override
+  String get windChatLoginPageTitle => '登录有风账号';
+
+  @override
+  String get windChatLoginLoadError => '登录页加载失败，请检查网络后重试。';
+
+  @override
+  String get windChatLoginVerifyError => '登录凭证校验失败，请重新登录。';
+
+  @override
+  String get windChatLoginRetry => '重新加载';
+
+  @override
+  String get windChatPairNeedsLoginTitle => '先登录有风账号';
+
+  @override
+  String get windChatPairNeedsLoginBody => '电脑端“有风 Buddy 移动端”的配对关系会加密保存到这个账号。登录后再扫描电脑上的二维码。';
+
+  @override
+  String get windChatPairLoginAction => '登录有风账号';
 
   @override
   String get workshopTitle => '创意工坊';

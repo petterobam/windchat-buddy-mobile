@@ -61,7 +61,12 @@ final Map<SettingsPageId, List<String Function(L10n)>> _unlisted = {
     (l) => l.performanceFollowMode,
   ],
   SettingsPageId.pets: [(l) => l.botsPetShowNow, (l) => l.botsPetSwitchDisabled, (l) => l.botsPetHiddenToday],
-  SettingsPageId.remote: [(l) => l.remoteWebConsole],
+  SettingsPageId.remote: [
+    (l) => l.remoteWebConsole,
+    (l) => l.windChatAccountReading,
+    (l) => l.windChatAccountLogin,
+    (l) => l.windChatAccountSwitch,
+  ],
 };
 
 /// Entries whose row shows the thing itself rather than the page's name
@@ -233,7 +238,7 @@ void main() {
     );
   });
 
-  testWidgets('关于 DSH Go', (tester) async {
+  testWidgets('关于有风 Buddy Mobile', (tester) async {
     await _check(tester, SettingsPageId.about, () => _app(tester, const AboutPage(), _running()));
   });
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../l10n/l10n.dart';
 import '../../windchat/windchat_auth.dart';
 import '../theme/theme.dart';
 
@@ -64,7 +65,7 @@ class _WindChatLoginPageState extends ConsumerState<WindChatLoginPage> {
             if (!mounted || error.isForMainFrame != true || _finishing) return;
             setState(() {
               _loading = false;
-              _error = '登录页加载失败，请检查网络后重试。';
+              _error = context.l10n.windChatLoginLoadError;
             });
           },
         ),
@@ -95,7 +96,7 @@ class _WindChatLoginPageState extends ConsumerState<WindChatLoginPage> {
       setState(() {
         _finishing = false;
         _loading = false;
-        _error = '登录凭证校验失败，请重新登录。';
+        _error = context.l10n.windChatLoginVerifyError;
       });
     }
   }
@@ -112,7 +113,7 @@ class _WindChatLoginPageState extends ConsumerState<WindChatLoginPage> {
   Widget build(BuildContext context) {
     final colors = DshColors.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('登录有风账号')),
+      appBar: AppBar(title: Text(context.l10n.windChatLoginPageTitle)),
       body: Stack(
         children: [
           WebViewWidget(controller: _controller),
@@ -131,7 +132,7 @@ class _WindChatLoginPageState extends ConsumerState<WindChatLoginPage> {
                         const SizedBox(height: 14),
                         Text(message, textAlign: TextAlign.center),
                         const SizedBox(height: 18),
-                        FilledButton(onPressed: _retry, child: const Text('重新加载')),
+                        FilledButton(onPressed: _retry, child: Text(context.l10n.windChatLoginRetry)),
                       ],
                     ),
                   ),

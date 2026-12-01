@@ -20409,13 +20409,13 @@ abstract class L10n {
   /// No description provided for @hubAbout.
   ///
   /// In zh, this message translates to:
-  /// **'关于 DSH Go'**
+  /// **'关于有风 Buddy Mobile'**
   String get hubAbout;
 
   /// No description provided for @hubAboutAuthor.
   ///
   /// In zh, this message translates to:
-  /// **'DSH Go 原作者'**
+  /// **'上游客户端原作者'**
   String get hubAboutAuthor;
 
   /// No description provided for @hubAboutBilibili.
@@ -35205,25 +35205,25 @@ abstract class L10n {
   /// No description provided for @askAiAboutApp.
   ///
   /// In zh, this message translates to:
-  /// **'关于 DSH Go App：{question}'**
+  /// **'关于有风 Buddy Mobile App：{question}'**
   String askAiAboutApp(String question);
 
   /// No description provided for @askAiWithGuide.
   ///
   /// In zh, this message translates to:
-  /// **'关于 DSH Go App：{question}\n请按附件里的使用说明回答。'**
+  /// **'关于有风 Buddy Mobile App：{question}\n请按附件里的使用说明回答。'**
   String askAiWithGuide(String question);
 
   /// No description provided for @askAiNoGuide.
   ///
   /// In zh, this message translates to:
-  /// **'这台主机没有 DSH Go 使用说明，回答可能不准确'**
+  /// **'这台主机没有有风 Buddy Mobile 使用说明，回答可能不准确'**
   String get askAiNoGuide;
 
   /// No description provided for @askAiQuestionOverview.
   ///
   /// In zh, this message translates to:
-  /// **'DSH Go 能做什么？我该从哪里开始？'**
+  /// **'有风 Buddy Mobile 能做什么？我该从哪里开始？'**
   String get askAiQuestionOverview;
 
   /// No description provided for @askAiQuestionPhoneControl.
@@ -36813,7 +36813,7 @@ abstract class L10n {
   /// No description provided for @shellWelcomeMessage.
   ///
   /// In zh, this message translates to:
-  /// **'把 DeepSeek 智能体\n装进口袋'**
+  /// **'连接电脑端有风 Buddy\n随时随地继续工作'**
   String get shellWelcomeMessage;
 
   /// No description provided for @shellGetStarted.
@@ -41325,7 +41325,7 @@ abstract class L10n {
   /// No description provided for @appSlogan.
   ///
   /// In zh, this message translates to:
-  /// **'随时随刻，想go就Go！'**
+  /// **'连接有风 Buddy，随时继续工作'**
   String get appSlogan;
 
   /// No description provided for @statePasteEmpty.
@@ -52613,6 +52613,168 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'还没连上「{name}」，连上后再打开网页版'**
   String webConnectHostFirst(String name);
+
+  /// No description provided for @windChatSettingsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'有风 Buddy 移动端'**
+  String get windChatSettingsTitle;
+
+  /// No description provided for @windChatSettingsSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接电脑端，操作项目、工作区与会话'**
+  String get windChatSettingsSubtitle;
+
+  /// No description provided for @windChatSettingsConnectTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接电脑'**
+  String get windChatSettingsConnectTitle;
+
+  /// No description provided for @windChatSettingsConnectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在电脑端“有风 Buddy 移动端”插件设置中打开配对二维码'**
+  String get windChatSettingsConnectHint;
+
+  /// No description provided for @windChatSettingsPairFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对密钥与设备凭证将加密保存到当前有风账号。'**
+  String get windChatSettingsPairFooter;
+
+  /// No description provided for @windChatAccountTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'有风 Buddy 账号'**
+  String get windChatAccountTitle;
+
+  /// No description provided for @windChatAccountReading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取登录状态'**
+  String get windChatAccountReading;
+
+  /// No description provided for @windChatAccountLogin.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录有风账号'**
+  String get windChatAccountLogin;
+
+  /// No description provided for @windChatAccountLoginHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用与有风 Buddy 相同的账号体系'**
+  String get windChatAccountLoginHint;
+
+  /// No description provided for @windChatAccountLoginFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录后即可扫描电脑端“有风 Buddy 移动端”二维码并安全保存配对信息。'**
+  String get windChatAccountLoginFooter;
+
+  /// No description provided for @windChatAccountEncryptedFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对密钥与设备凭证仅保存在当前账号的本机加密存储中。'**
+  String get windChatAccountEncryptedFooter;
+
+  /// No description provided for @windChatAccountOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'已登录 · 当前离线，可使用已保存的设备'**
+  String get windChatAccountOffline;
+
+  /// No description provided for @windChatAccountLoggedIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'已登录'**
+  String get windChatAccountLoggedIn;
+
+  /// No description provided for @windChatAccountLogout.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出'**
+  String get windChatAccountLogout;
+
+  /// No description provided for @windChatAccountSwitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换有风账号'**
+  String get windChatAccountSwitch;
+
+  /// No description provided for @windChatAccountSwitchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'用于切换拥有不同电脑配对关系的账号'**
+  String get windChatAccountSwitchHint;
+
+  /// No description provided for @windChatLogoutTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出有风账号？'**
+  String get windChatLogoutTitle;
+
+  /// No description provided for @windChatLogoutBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'已配对电脑的加密凭证会保留在本机；再次登录同一账号后恢复连接。'**
+  String get windChatLogoutBody;
+
+  /// No description provided for @windChatLogoutConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出'**
+  String get windChatLogoutConfirm;
+
+  /// No description provided for @windChatCommonCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get windChatCommonCancel;
+
+  /// No description provided for @windChatLoginPageTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录有风账号'**
+  String get windChatLoginPageTitle;
+
+  /// No description provided for @windChatLoginLoadError.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录页加载失败，请检查网络后重试。'**
+  String get windChatLoginLoadError;
+
+  /// No description provided for @windChatLoginVerifyError.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录凭证校验失败，请重新登录。'**
+  String get windChatLoginVerifyError;
+
+  /// No description provided for @windChatLoginRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新加载'**
+  String get windChatLoginRetry;
+
+  /// No description provided for @windChatPairNeedsLoginTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'先登录有风账号'**
+  String get windChatPairNeedsLoginTitle;
+
+  /// No description provided for @windChatPairNeedsLoginBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'电脑端“有风 Buddy 移动端”的配对关系会加密保存到这个账号。登录后再扫描电脑上的二维码。'**
+  String get windChatPairNeedsLoginBody;
+
+  /// No description provided for @windChatPairLoginAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录有风账号'**
+  String get windChatPairLoginAction;
 
   /// No description provided for @workshopTitle.
   ///

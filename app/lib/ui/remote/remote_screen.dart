@@ -143,8 +143,8 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
     );
     void push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     return AppPage.list(
-      title: '有风 Buddy 移动端',
-      subtitle: const Text('连接电脑端的有风 Buddy，操作项目、工作区与会话'),
+      title: l10n.windChatSettingsTitle,
+      subtitle: Text(l10n.windChatSettingsSubtitle),
       actions: [
         if (signedIn)
           GlassIconButton(
@@ -159,14 +159,14 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
         _ActiveCard(active: active),
         if (windChatSignedIn)
           SettingsSection(
-            title: '连接电脑',
-            footer: const Text('配对密钥与设备凭证将加密保存到当前有风账号。'),
+            title: l10n.windChatSettingsConnectTitle,
+            footer: Text(l10n.windChatSettingsPairFooter),
             children: [
               SettingsTile(
                 icon: AppIcons.qrCode,
                 tinted: false,
-                title: '扫描电脑二维码',
-                subtitle: '在电脑端“有风 Buddy 移动端”插件设置中打开配对二维码',
+                title: l10n.windChatSettingsConnectTitle,
+                subtitle: l10n.windChatSettingsConnectHint,
                 onTap: () => Navigator.of(context).push(RemotePairingPage.route()),
               ),
             ],

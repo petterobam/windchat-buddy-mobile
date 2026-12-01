@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/account_api.dart' show AccountProfile;
 import '../../windchat/windchat_auth.dart';
 import '../account/account_widgets.dart' show AccountAvatar;
@@ -22,14 +23,15 @@ class WindChatAccountCard extends ConsumerWidget {
   }
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('退出有风账号？'),
-        content: const Text('已配对电脑的加密凭证会保留在本机；再次登录同一账号后恢复连接。'),
+        title: Text(l10n.windChatLogoutTitle),
+        content: Text(l10n.windChatLogoutBody),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('退出')),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.windChatCommonCancel)),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l10n.windChatLogoutConfirm)),
         ],
       ),
     );
@@ -40,6 +42,7 @@ class WindChatAccountCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final async = ref.watch(windChatAuthProvider);
     final state = async.value;
     final user = state?.user;
@@ -48,27 +51,27 @@ class WindChatAccountCard extends ConsumerWidget {
 
     if (user == null) {
       if (async.isLoading && !async.hasValue) {
-        return const SettingsSection(
-          title: '有风 Buddy 账号',
+        return SettingsSection(
+          title: l10n.windChatAccountTitle,
           children: [
             SettingsTile(
               icon: AppIcons.profile,
               tinted: false,
-              title: '正在读取登录状态',
-              trailing: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              title: l10n.windChatAccountReading,
+              trailing: const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
             ),
           ],
         );
       }
       return SettingsSection(
-        title: '有风 Buddy 账号',
-        footer: Text(state?.error ?? '登录后即可扫描电脑端“有风 Buddy 移动端”二维码并安全保存配对信息。'),
+        title: l10n.windChatAccountTitle,
+        footer: Text(state?.error ?? l10n.windChatAccountLoginFooter),
         children: [
           SettingsTile(
             icon: AppIcons.profile,
             tinted: false,
-            title: '登录有风账号',
-            subtitle: '使用与有风 Buddy 相同的账号体系',
+            title: l10n.windChatAccountLogin,
+            subtitle: l10n.windChatAccountLoginHint,
             onTap: () => unawaited(_login(context)),
           ),
         ],
@@ -77,14 +80,14 @@ class WindChatAccountCard extends ConsumerWidget {
 
     final contact = user.email ?? user.username;
     return SettingsSection(
-      title: '有风 Buddy 账号',
-      footer: const Text('配对密钥与设备凭证仅保存在当前账号的本机加密存储中。'),
+      title: l10n.windChatAccountTitle,
+      footer: Text(l10n.windChatAccountEncryptedFooter),
       children: [
         SettingsTile(
           icon: AppIcons.profile,
           tinted: false,
           title: user.displayName,
-          subtitle: state?.offline == true ? '已登录 · 当前离线，可使用已保存的设备' : (contact ?? '已登录'),
+          subtitle: state?.offline == true ? l10n.windChatAccountOffline : (contact ?? l10n.windChatAccountLoggedIn),
           value: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -107,8 +110,8 @@ class WindChatAccountCard extends ConsumerWidget {
         SettingsTile(
           icon: AppIcons.account,
           tinted: false,
-          title: '切换有风账号',
-          subtitle: '用于切换拥有不同电脑配对关系的账号',
+          title: l10n.windChatAccountSwitch,
+          subtitle: l10n.windChatAccountSwitchHint,
           onTap: () => unawaited(_login(context, switchAccount: true)),
         ),
         if (state?.error case final error?)

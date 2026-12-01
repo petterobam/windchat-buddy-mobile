@@ -1,6 +1,6 @@
 # 有风 Buddy Mobile
 
-> 状态：Android 源码与 debug 构建已跑通；真机登录/配对回归进行中
+> 状态：Android 源码、debug 构建与模拟器界面巡检已跑通；WLAN 真机登录/配对回归进行中
 > 仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy-mobile.git`
 > Desktop 对接仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy.git`
 > 当前实现说明：[docs/10-selected-mobile-implementation.md](docs/10-selected-mobile-implementation.md)
@@ -72,6 +72,8 @@ APK=app/build/app/outputs/flutter-apk/app-arm64-debug.apk
 3. 在电脑插件设置中打开配对二维码。
 4. 手机点“扫描电脑二维码”，确认电脑指纹并输入电脑端显示的数字。
 5. 配对成功后选择电脑，进入其项目/工作区/会话。
+
+界面截图与当前验证状态见 [已选实现说明](docs/10-selected-mobile-implementation.md)。
 
 ## 验证
 

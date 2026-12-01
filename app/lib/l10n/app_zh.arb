@@ -6623,8 +6623,8 @@
   "hubTableTintFillHint": "隔行淡一档，长表格更好扫读",
   "hubTableTintFollowHint": "表头浅底，表身跟随正文",
   "hubTableTintNoneHint": "只剩网格线，最轻",
-  "hubAbout": "关于 DSH Go",
-  "hubAboutAuthor": "DSH Go 原作者",
+  "hubAbout": "关于有风 Buddy Mobile",
+  "hubAboutAuthor": "上游客户端原作者",
   "hubAboutBilibili": "B站主页",
   "hubAboutX": "X 主页",
   "hubAboutGithub": "GitHub 主页",
@@ -11467,7 +11467,7 @@
   "askAiTooltip": "问 AI",
   "askAiHelpTitle": "使用帮助",
   "askAiHelpSubtitle": "不懂的地方，问 AI",
-  "askAiAboutApp": "关于 DSH Go App：{question}",
+  "askAiAboutApp": "关于有风 Buddy Mobile App：{question}",
   "@askAiAboutApp": {
     "placeholders": {
       "question": {
@@ -11475,7 +11475,7 @@
       }
     }
   },
-  "askAiWithGuide": "关于 DSH Go App：{question}\n请按附件里的使用说明回答。",
+  "askAiWithGuide": "关于有风 Buddy Mobile App：{question}\n请按附件里的使用说明回答。",
   "@askAiWithGuide": {
     "placeholders": {
       "question": {
@@ -11483,8 +11483,8 @@
       }
     }
   },
-  "askAiNoGuide": "这台主机没有 DSH Go 使用说明，回答可能不准确",
-  "askAiQuestionOverview": "DSH Go 能做什么？我该从哪里开始？",
+  "askAiNoGuide": "这台主机没有有风 Buddy Mobile 使用说明，回答可能不准确",
+  "askAiQuestionOverview": "有风 Buddy Mobile 能做什么？我该从哪里开始？",
   "askAiQuestionPhoneControl": "手机操控是怎么工作的？有什么风险？",
   "askAiQuestionPhoneAlways": "手机操控选「始终免确认」会怎样？和「每次都询问」比风险在哪？",
   "askAiQuestionAppRules": "手机操控的应用名单有什么用？放开银行、支付类 App 有什么风险？",
@@ -11908,7 +11908,7 @@
     }
   },
   "shellEngineLogs": "引擎日志",
-  "shellWelcomeMessage": "把 DeepSeek 智能体\n装进口袋",
+  "shellWelcomeMessage": "连接电脑端有风 Buddy\n随时随地继续工作",
   "shellGetStarted": "开始",
   "shellUsagePrivacyNotice": "使用与隐私说明",
   "shellUsageTermsTitle": "开源许可与使用",
@@ -13460,7 +13460,7 @@
     }
   },
   "stateProviderTokenCountInvalid": "填写数字，如 128K",
-  "appSlogan": "随时随刻，想go就Go！",
+  "appSlogan": "连接有风 Buddy，随时继续工作",
   "statePasteEmpty": "剪贴板中没有可粘贴的文本。",
   "statePasteDenied": "系统未授予粘贴权限，请重新点击粘贴按钮。",
   "statePasteBusy": "粘贴窗口尚未结束或仍在关闭，请完成或取消后重试。",
@@ -17826,6 +17826,33 @@
       }
     }
   },
+  "windChatSettingsTitle": "有风 Buddy 移动端",
+  "windChatSettingsSubtitle": "连接电脑端，操作项目、工作区与会话",
+  "windChatSettingsConnectTitle": "连接电脑",
+  "windChatSettingsConnectHint": "在电脑端“有风 Buddy 移动端”插件设置中打开配对二维码",
+  "windChatSettingsPairFooter": "配对密钥与设备凭证将加密保存到当前有风账号。",
+  "windChatAccountTitle": "有风 Buddy 账号",
+  "windChatAccountReading": "正在读取登录状态",
+  "windChatAccountLogin": "登录有风账号",
+  "windChatAccountLoginHint": "使用与有风 Buddy 相同的账号体系",
+  "windChatAccountLoginFooter": "登录后即可扫描电脑端“有风 Buddy 移动端”二维码并安全保存配对信息。",
+  "windChatAccountEncryptedFooter": "配对密钥与设备凭证仅保存在当前账号的本机加密存储中。",
+  "windChatAccountOffline": "已登录 · 当前离线，可使用已保存的设备",
+  "windChatAccountLoggedIn": "已登录",
+  "windChatAccountLogout": "退出",
+  "windChatAccountSwitch": "切换有风账号",
+  "windChatAccountSwitchHint": "用于切换拥有不同电脑配对关系的账号",
+  "windChatLogoutTitle": "退出有风账号？",
+  "windChatLogoutBody": "已配对电脑的加密凭证会保留在本机；再次登录同一账号后恢复连接。",
+  "windChatLogoutConfirm": "退出",
+  "windChatCommonCancel": "取消",
+  "windChatLoginPageTitle": "登录有风账号",
+  "windChatLoginLoadError": "登录页加载失败，请检查网络后重试。",
+  "windChatLoginVerifyError": "登录凭证校验失败，请重新登录。",
+  "windChatLoginRetry": "重新加载",
+  "windChatPairNeedsLoginTitle": "先登录有风账号",
+  "windChatPairNeedsLoginBody": "电脑端“有风 Buddy 移动端”的配对关系会加密保存到这个账号。登录后再扫描电脑上的二维码。",
+  "windChatPairLoginAction": "登录有风账号",
   "workshopTitle": "创意工坊",
   "workshopSubtitle": "大家做的主题、宠物和伙伴，挑喜欢的装上",
   "workshopEntrySubtitle": "找别人做的宠物和伙伴",

@@ -610,7 +610,7 @@ final _pages = <SettingsPageMeta>[
   ),
   SettingsPageMeta(
     SettingsPageId.remote,
-    title: (l) => l.commonRemoteHost,
+    title: (l) => l.windChatSettingsTitle,
     group: _hosts,
     keywords: (l) => l.searchKwRemote,
     freq: Freq.medium,

@@ -11670,10 +11670,10 @@ class L10nEn extends L10n {
   String get hubTableTintNoneHint => 'Grid lines only, the lightest';
 
   @override
-  String get hubAbout => 'About DSH Go';
+  String get hubAbout => 'About 有风 Buddy Mobile';
 
   @override
-  String get hubAboutAuthor => 'Original author of DSH Go';
+  String get hubAboutAuthor => 'Original client author';
 
   @override
   String get hubAboutBilibili => 'Bilibili profile';
@@ -20216,19 +20216,19 @@ class L10nEn extends L10n {
 
   @override
   String askAiAboutApp(String question) {
-    return 'About the DSH Go app: $question';
+    return 'About the 有风 Buddy Mobile app: $question';
   }
 
   @override
   String askAiWithGuide(String question) {
-    return 'About the DSH Go app: $question\nPlease answer from the attached guide.';
+    return 'About the 有风 Buddy Mobile app: $question\nPlease answer from the attached guide.';
   }
 
   @override
-  String get askAiNoGuide => 'This host doesn’t have the DSH Go guide, so answers may be off';
+  String get askAiNoGuide => 'This host doesn’t have the 有风 Buddy Mobile guide, so answers may be off';
 
   @override
-  String get askAiQuestionOverview => 'What can DSH Go do, and where should I start?';
+  String get askAiQuestionOverview => 'What can 有风 Buddy Mobile do, and where should I start?';
 
   @override
   String get askAiQuestionPhoneControl => 'How does phone control work, and what are the risks?';
@@ -21130,7 +21130,7 @@ class L10nEn extends L10n {
   String get shellEngineLogs => 'Engine logs';
 
   @override
-  String get shellWelcomeMessage => 'The DeepSeek agent,\nin your pocket';
+  String get shellWelcomeMessage => 'Your 有风 Buddy desktop,\nin your pocket';
 
   @override
   String get shellGetStarted => 'Start';
@@ -23777,7 +23777,7 @@ class L10nEn extends L10n {
   String get stateProviderTokenCountInvalid => 'Enter a number, like 128K';
 
   @override
-  String get appSlogan => 'Anytime, anywhere. Just Go!';
+  String get appSlogan => 'Connect to 有风 Buddy. Keep working, anywhere.';
 
   @override
   String get statePasteEmpty => 'The clipboard has no text to paste.';
@@ -30404,6 +30404,93 @@ class L10nEn extends L10n {
   String webConnectHostFirst(String name) {
     return 'Connect to “$name” to open DSH Web';
   }
+
+  @override
+  String get windChatSettingsTitle => '有风 Buddy Mobile';
+
+  @override
+  String get windChatSettingsSubtitle => 'Connect to 有风 Buddy, and work with projects, workspaces and sessions';
+
+  @override
+  String get windChatSettingsConnectTitle => 'Connect a computer';
+
+  @override
+  String get windChatSettingsConnectHint =>
+      'Open the pairing QR code in the 有风 Buddy Mobile plugin settings on your computer';
+
+  @override
+  String get windChatSettingsPairFooter =>
+      'Pairing keys and device credentials are encrypted for the signed-in 有风 account.';
+
+  @override
+  String get windChatAccountTitle => '有风 Buddy account';
+
+  @override
+  String get windChatAccountReading => 'Reading sign-in state';
+
+  @override
+  String get windChatAccountLogin => 'Sign in to 有风';
+
+  @override
+  String get windChatAccountLoginHint => 'Use the same account as 有风 Buddy';
+
+  @override
+  String get windChatAccountLoginFooter =>
+      'Sign in before scanning the 有风 Buddy Mobile QR code; pairing details are stored securely.';
+
+  @override
+  String get windChatAccountEncryptedFooter =>
+      'Pairing keys and device credentials stay in encrypted storage on this device for this account.';
+
+  @override
+  String get windChatAccountOffline => 'Signed in · offline; saved devices remain available';
+
+  @override
+  String get windChatAccountLoggedIn => 'Signed in';
+
+  @override
+  String get windChatAccountLogout => 'Sign out';
+
+  @override
+  String get windChatAccountSwitch => 'Switch 有风 account';
+
+  @override
+  String get windChatAccountSwitchHint => 'Switch between accounts with different paired computers';
+
+  @override
+  String get windChatLogoutTitle => 'Sign out of 有风?';
+
+  @override
+  String get windChatLogoutBody =>
+      'Encrypted credentials for paired computers stay on this device and return when you sign in to the same account again.';
+
+  @override
+  String get windChatLogoutConfirm => 'Sign out';
+
+  @override
+  String get windChatCommonCancel => 'Cancel';
+
+  @override
+  String get windChatLoginPageTitle => 'Sign in to 有风';
+
+  @override
+  String get windChatLoginLoadError => 'Couldn’t load the sign-in page. Check your network and try again.';
+
+  @override
+  String get windChatLoginVerifyError => 'Couldn’t verify the sign-in credential. Please sign in again.';
+
+  @override
+  String get windChatLoginRetry => 'Reload';
+
+  @override
+  String get windChatPairNeedsLoginTitle => 'Sign in to 有风 first';
+
+  @override
+  String get windChatPairNeedsLoginBody =>
+      'The pairing with 有风 Buddy Mobile on your computer is encrypted for this account. Sign in, then scan its QR code.';
+
+  @override
+  String get windChatPairLoginAction => 'Sign in to 有风';
 
   @override
   String get workshopTitle => 'Workshop';

@@ -196,10 +196,10 @@ class _WindChatGate extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('先登录有风账号', style: theme.textTheme.titleMedium),
+              Text(context.l10n.windChatPairNeedsLoginTitle, style: theme.textTheme.titleMedium),
               const SizedBox(height: 6),
               Text(
-                '电脑端“有风 Buddy 移动端”的配对关系会加密保存到这个账号。登录后再扫描电脑上的二维码。',
+                context.l10n.windChatPairNeedsLoginBody,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                   height: 1.5,
@@ -213,7 +213,7 @@ class _WindChatGate extends ConsumerWidget {
           onPressed: () =>
               Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const WindChatLoginPage())),
           icon: const Icon(AppIcons.profile, size: 18),
-          label: const Text('登录有风账号'),
+          label: Text(context.l10n.windChatPairLoginAction),
         ),
       ],
     );
