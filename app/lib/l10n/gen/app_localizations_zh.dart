@@ -11962,7 +11962,7 @@ class L10nZh extends L10n {
   String get localEnvTavernTitle => '和角色聊天';
 
   @override
-  String get localEnvTavernDetail => '接回 DeepSeek 的对话也在这里 · 不用安装';
+  String get localEnvTavernDetail => '接回已有对话也在这里 · 不用安装';
 
   @override
   String get marketDisclaimerTitle => '插件市场风险提示与免责声明';

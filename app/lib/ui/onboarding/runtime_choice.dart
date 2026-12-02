@@ -66,9 +66,9 @@ class _RuntimeChoiceViewState extends ConsumerState<RuntimeChoiceView> {
     final footprint = ref.watch(localFootprintProvider).value;
     final light = ref.watch(performanceDefaultsProvider).recommendRemote;
     final available = ref.watch(localRuntimeProvider.select((s) => s.available));
-    final suggested = !available || light || footprint?.suggestRemote == true
-        ? RuntimeOption.remote
-        : RuntimeOption.local;
+    // 有风 Buddy Mobile starts on the phone-to-computer path. Local
+    // execution remains an explicit advanced choice, never the default.
+    final suggested = RuntimeOption.remote;
     final selected = _picked == RuntimeOption.tavern
         ? RuntimeOption.tavern
         : available

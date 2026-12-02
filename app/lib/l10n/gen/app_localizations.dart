@@ -22227,7 +22227,7 @@ abstract class L10n {
   /// No description provided for @localEnvTavernDetail.
   ///
   /// In zh, this message translates to:
-  /// **'接回 DeepSeek 的对话也在这里 · 不用安装'**
+  /// **'接回已有对话也在这里 · 不用安装'**
   String get localEnvTavernDetail;
 
   /// No description provided for @marketDisclaimerTitle.

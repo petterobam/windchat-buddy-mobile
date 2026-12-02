@@ -12660,7 +12660,7 @@ class L10nEn extends L10n {
   String get localEnvTavernTitle => 'Chat with characters';
 
   @override
-  String get localEnvTavernDetail => 'Bring DeepSeek chats over here too · nothing to install';
+  String get localEnvTavernDetail => 'Existing chats are available here · no install';
 
   @override
   String get marketDisclaimerTitle => 'Plugin marketplace risks and disclaimer';
