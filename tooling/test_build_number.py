@@ -10,7 +10,7 @@ import re
 import subprocess
 import unittest
 
-from build_number import MAX_VERSION_CODE, UTC_OFFSET, build_number, check, decode
+from build_number import EPOCH, LEGACY_FLOOR, MAX_VERSION_CODE, UTC_OFFSET, build_number, check, decode
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "tooling" / "build-apk.sh"
@@ -31,16 +31,15 @@ class BuildNumberTest(unittest.TestCase):
         self.assertEqual(fallback.group(1), version.group(1))
 
     def test_reads_as_the_build_minute(self):
-        self.assertEqual(build_number(at("2026-10-25T12:34+08:00")), 10251234)
-        self.assertEqual(build_number(at("2026-01-01T00:00+08:00")), 1010000)
-        self.assertEqual(build_number(at("2027-01-02T03:04+08:00")), 101020304)
-        self.assertEqual(build_number(at("2046-12-31T23:59+08:00")), 2012312359)
+        self.assertEqual(build_number(at("2026-10-25T12:34+08:00")), LEGACY_FLOOR + 428_434)
+        self.assertEqual(build_number(at("2026-01-01T00:00+08:00")), LEGACY_FLOOR)
+        self.assertEqual(build_number(at("2027-01-02T03:04+08:00")), LEGACY_FLOOR + 527_224)
 
     def test_clock_is_utc_plus_8_whatever_the_input_zone(self):
-        self.assertEqual(build_number(at("2026-10-25T04:34Z")), 10251234)
-        self.assertEqual(build_number(at("2026-10-24T22:34-06:00")), 10251234)
+        self.assertEqual(build_number(at("2026-10-25T04:34+00:00")), LEGACY_FLOOR + 428_434)
+        self.assertEqual(build_number(at("2026-10-24T22:34-06:00")), LEGACY_FLOOR + 428_434)
         # 16:30 UTC on New Year's Eve is already next year at UTC+8.
-        self.assertEqual(build_number(at("2026-12-31T16:30Z")), 101010030)
+        self.assertEqual(build_number(at("2026-12-31T16:30+00:00")), LEGACY_FLOOR + 525_630)
 
     def test_needs_a_timezone(self):
         with self.assertRaises(ValueError):
@@ -50,19 +49,20 @@ class BuildNumberTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_number(at("2025-12-31T23:59+08:00"))
         with self.assertRaises(ValueError):
-            build_number(at("2047-01-01T00:00+08:00"))
-        self.assertLessEqual(build_number(at("2046-12-31T23:59+08:00")), MAX_VERSION_CODE)
+            build_number(at("2159-06-01T00:00+08:00"))
+        self.assertLessEqual(build_number(at("2159-01-02T00:00+08:00")), MAX_VERSION_CODE)
+        self.assertGreater(LEGACY_FLOOR, 2_026_120_303)
 
     def test_later_minute_is_always_larger(self):
         # Every minute around the boundaries that could break ordering…
         edges = ["2026-10-25T12:00", "2026-12-31T23:00", "2027-02-28T23:00", "2028-02-28T23:00",
-                 "2028-12-31T23:00", "2036-06-30T23:00", "2046-12-31T22:58"]
+                 "2028-12-31T23:00", "2036-06-30T23:00", "2060-12-31T22:58"]
         for edge in edges:
             start = at(edge + "+08:00")
             codes = [build_number(start + datetime.timedelta(minutes=m)) for m in range(62)]
             self.assertEqual(codes, sorted(set(codes)), edge)
         # …and hourly across the whole range.
-        t, end, last = at("2026-01-01T00:00+08:00"), at("2046-12-31T23:00+08:00"), 0
+        t, end, last = at("2026-01-01T00:00+08:00"), at("2060-12-31T23:00+08:00"), 0
         while t <= end:
             code = build_number(t)
             self.assertGreater(code, last, t)
@@ -70,13 +70,13 @@ class BuildNumberTest(unittest.TestCase):
             t += datetime.timedelta(hours=1, minutes=7)
 
     def test_decode_round_trips(self):
-        for text in ["2026-10-25T12:34", "2027-01-02T03:04", "2028-02-29T00:00", "2046-12-31T23:59"]:
+        for text in ["2026-10-25T12:34", "2027-01-02T03:04", "2028-02-29T00:00", "2060-12-31T23:59"]:
             t = at(text + "+08:00")
             self.assertEqual(decode(build_number(t)), t)
-        self.assertEqual(decode(10251234).tzinfo, UTC_OFFSET)
+        self.assertEqual(decode(LEGACY_FLOOR).tzinfo, EPOCH.tzinfo)
 
     def test_decode_rejects_what_is_not_a_build_minute(self):
-        for code in [0, -1, 1, 10321234, 10251260, 12312459, MAX_VERSION_CODE + 1]:
+        for code in [0, -1, 1, 2026120303, LEGACY_FLOOR - 1, MAX_VERSION_CODE + 1]:
             with self.assertRaises(ValueError, msg=code):
                 decode(code)
 
@@ -91,7 +91,11 @@ class BuildNumberTest(unittest.TestCase):
         gradle = (ROOT / "app" / "android" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
         self.assertIn("ZoneOffset.ofHours(8)", gradle)
         self.assertIn(
-            "(t.year - 2026) * 100_000_000 + t.monthValue * 1_000_000 + t.dayOfMonth * 10_000 + t.hour * 100 + t.minute",
+            "val epoch = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.ofHours(8))",
+            gradle,
+        )
+        self.assertIn(
+            "return 2_030_000_000 + ((t.toEpochSecond() - epoch.toEpochSecond()) / 60).toInt()",
             gradle,
         )
         self.assertIn("flutter.versionCode.takeIf { it > 1 } ?: buildMinuteVersionCode()", gradle)

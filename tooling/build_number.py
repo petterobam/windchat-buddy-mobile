@@ -1,31 +1,29 @@
 #!/usr/bin/env python3
 """Android versionCode for dsh-go builds: the build minute, readable.
 
-    code = (year - 2026) * 10^8 + MMDDhhmm        clock at UTC+8
+    code = 2,030,000,000 + minutes since 2026-01-01 00:00 UTC+8
 
-    2026-10-25 12:34  ->      10251234
-    2027-01-02 03:04  ->     101020304
-    2046-12-31 23:59  ->  2,012,312,359   (last one under Android's 2,100,000,000)
-
-A later minute is always a larger number, across months and years, so dev and
-release builds share one sequence: whatever is built later installs over
-whatever was built earlier. The clock is a fixed UTC+8, not the machine's zone,
-so a timezone or DST change can't make it go backwards.
+The floor is above the legacy public release's 2026120303 code. It keeps the
+first productized release upgradeable while leaving Android's 2,100,000,000
+limit more than a century away. A later minute is always a larger number, across
+months and years, so dev and release builds share one sequence: whatever is
+built later installs over whatever was built earlier. The clock is fixed UTC+8,
+not the machine's zone, so a timezone or DST change can't make it go backwards.
 
     python3 tooling/build_number.py                              # now
     python3 tooling/build_number.py --at 2026-10-25T12:34+08:00
-    python3 tooling/build_number.py --decode 10251234
-    python3 tooling/build_number.py --check 10251234             # exit 1 if not a valid versionCode
+    python3 tooling/build_number.py --decode 2030431240
+    python3 tooling/build_number.py --check 2030431240           # exit 1 if not a valid versionCode
 """
 
 import argparse
 import datetime
 import sys
 
-EPOCH_YEAR = 2026
-UTC_OFFSET = datetime.timezone(datetime.timedelta(hours=8), "UTC+8")
+EPOCH = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone(datetime.timedelta(hours=8), "UTC+8"))
+LEGACY_FLOOR = 2_030_000_000
+UTC_OFFSET = EPOCH.tzinfo
 MAX_VERSION_CODE = 2_100_000_000
-YEAR_SPAN = 100_000_000
 
 
 def build_number(at: datetime.datetime | None = None) -> int:
@@ -35,9 +33,9 @@ def build_number(at: datetime.datetime | None = None) -> int:
     if at.tzinfo is None or at.utcoffset() is None:
         raise ValueError("build time needs a timezone")
     t = at.astimezone(UTC_OFFSET)
-    if t.year < EPOCH_YEAR:
-        raise ValueError(f"{t:%Y-%m-%d %H:%M} is before {EPOCH_YEAR}")
-    code = (t.year - EPOCH_YEAR) * YEAR_SPAN + int(t.strftime("%m%d%H%M"))
+    if t < EPOCH:
+        raise ValueError(f"{t:%Y-%m-%d %H:%M} is before {EPOCH:%Y-%m-%d}")
+    code = LEGACY_FLOOR + int((t - EPOCH).total_seconds() // 60)
     if code > MAX_VERSION_CODE:
         raise ValueError(f"{code} is over Android's versionCode limit {MAX_VERSION_CODE}")
     return code
@@ -45,15 +43,11 @@ def build_number(at: datetime.datetime | None = None) -> int:
 
 def decode(code: int) -> datetime.datetime:
     """The build minute [code] stands for (UTC+8). ValueError when it isn't one."""
-    if not 0 < code <= MAX_VERSION_CODE:
-        raise ValueError(f"{code} is not a versionCode")
-    years, stamp = divmod(code, YEAR_SPAN)
-    month, rest = divmod(stamp, 1_000_000)
-    day, rest = divmod(rest, 10_000)
-    hour, minute = divmod(rest, 100)
+    if not LEGACY_FLOOR <= code <= MAX_VERSION_CODE:
+        raise ValueError(f"{code} is not a post-migration versionCode")
     try:
-        return datetime.datetime(EPOCH_YEAR + years, month, day, hour, minute, tzinfo=UTC_OFFSET)
-    except ValueError:
+        return EPOCH + datetime.timedelta(minutes=code - LEGACY_FLOOR)
+    except OverflowError:
         raise ValueError(f"{code} is not a build time") from None
 
 

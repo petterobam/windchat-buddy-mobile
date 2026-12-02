@@ -48,13 +48,16 @@ val runtimeOut = rootProject.file("../../runtime/out")
 val tawcrootOut = rootProject.file("../../runtime/out-tawcroot")
 
 // versionCode is the build minute, same encoding as tooling/build_number.py:
-// (year - 2026) * 10^8 + MMDDhhmm at UTC+8. tooling/build-apk.sh passes it as
-// --build-number; this covers builds that skip the script (flutter run, the
-// IDE), where pubspec's `+1` placeholder would be a downgrade and make
-// `flutter run` uninstall the installed app, data included.
+// 2,030,000,000 + minutes since 2026-01-01 UTC+8. The floor is above the
+// legacy public release and remains below Android's 2,100,000,000 limit for
+// more than a century. tooling/build-apk.sh passes it as --build-number; this
+// covers builds that skip the script (flutter run, the IDE), where pubspec's
+// `+1` placeholder would be a downgrade and make `flutter run` uninstall the
+// installed app, data included.
 fun buildMinuteVersionCode(): Int {
     val t = OffsetDateTime.now(ZoneOffset.ofHours(8))
-    return (t.year - 2026) * 100_000_000 + t.monthValue * 1_000_000 + t.dayOfMonth * 10_000 + t.hour * 100 + t.minute
+    val epoch = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.ofHours(8))
+    return 2_030_000_000 + ((t.toEpochSecond() - epoch.toEpochSecond()) / 60).toInt()
 }
 
 android {
