@@ -14,12 +14,13 @@ OUTPUT="$ROOT/dist/mobile"
 UPLOAD=0
 PUBLIC_ANDROID_URL=${MOBILE_ANDROID_URL:-https://aigc-oss.huacemedia.com/upload/wind-chat/install/mobile/windchat-buddy-mobile.apk}
 ABI=all
+COMPANION=1
 
 usage() {
   cat <<'EOF'
 usage: tooling/package-mobile.sh [--android|--ios|--all] [--debug|--release]
        [--version X.Y.Z] [--build-number N] [--abi arm64|x64|all]
-       [--output DIR] [--upload]
+       [--output DIR] [--upload] [--no-companion]
 
 Default: Android release build only, no signing, upload or publish.
 --upload is refused for debug builds and needs the AIGC backend OSS env.
@@ -43,6 +44,7 @@ while (($#)); do
     --abi) ABI=${2:?}; shift 2 ;;
     --abi=*) ABI=${1#*=}; shift ;;
     --upload) UPLOAD=1; shift ;;
+    --no-companion) COMPANION=0; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -62,6 +64,7 @@ MANIFEST=latest.json; [[ $MODE == debug ]] && MANIFEST=latest.debug.json
 if ((ANDROID)); then
   [[ $ABI == arm64 || $ABI == x64 || $ABI == all ]] || { echo "invalid ABI: $ABI" >&2; exit 2; }
   args=(--"$MODE" -f "$ABI" --build-name "$VERSION" --build-number "$BUILD_NUMBER")
+  ((COMPANION)) || args+=(--no-companion)
   "$ROOT/tooling/build-apk.sh" "${args[@]}"
   if [[ $ABI == arm64 || $ABI == all ]]; then
     cp "$APP/build/app/outputs/flutter-apk/app-arm64-$MODE.apk" "$DEST/android/windchat-buddy-mobile-$VERSION-arm64.apk"
