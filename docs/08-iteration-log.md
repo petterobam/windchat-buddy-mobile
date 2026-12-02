@@ -140,10 +140,15 @@
 
 ### 未决事项
 
-- Android 真机解锁后完成默认界面截图巡检。
-- 真实 WindChat 登录与电脑二维码配对回归。
+- 使用真实 WindChat 账号完成登录并验证回调和 Secure Storage（需要账号凭据或由用户完成登录）。
+- 电脑端安装 `windchat-buddy-mobile` 后完成真实二维码配对和会话/工作区回归。
 - iOS Simulator/真机构建。
 - 消息、会议和推送服务端移动接口接入。
+
+### 补充验证
+
+- WLAN OnePlus 7 Pro（Android 12）已安装 `com.huace.windchatbuddy.mobile`，启动、设置入口、连接页和 AIGC Auth 登录页均正常。
+- 上游 DSH Go 自带更新源已默认关闭，避免安装未改名的 DSH Go 覆盖本 Fork；缓存的上游更新提示也会在启动时清除。
 
 ## 5. 变更记录模板
 

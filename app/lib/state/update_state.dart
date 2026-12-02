@@ -342,6 +342,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   String _userAgent = updaterUserAgent(version: AppInfo.version.split('+').first);
 
   bool get _noticeOnly => ref.read(operatingSystemProvider) == 'ohos';
+  bool get _hasUpdateSources => ref.read(updateSourcesProvider).metadataEndpoints().isNotEmpty;
 
   UpdateInstaller get _installer => ref.read(updateInstallerProvider);
   PrivilegedInstaller get _privileged => ref.read(privilegedInstallerProvider);
@@ -394,10 +395,16 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     final current = AppVersion.tryParse(app?.versionName)?.withBuild(app?.versionCode) ?? state.current;
     final flavor = ApkFlavor.fromName(ref.read(updateFlavorNameProvider)) ?? ApkFlavor.fromAbi(app?.abi);
     ReleaseInfo? cached;
-    try {
-      final raw = prefs.getString(_latestKey);
-      if (raw != null) cached = parseUpdateManifest(jsonDecode(raw));
-    } catch (_) {}
+    if (_hasUpdateSources) {
+      try {
+        final raw = prefs.getString(_latestKey);
+        if (raw != null) cached = parseUpdateManifest(jsonDecode(raw));
+      } catch (_) {}
+    } else {
+      // Drop an offer cached by the upstream DSH Go build before this fork
+      // disabled that release channel. Installing it would replace this app.
+      unawaited(prefs.remove(_latestKey));
+    }
     final latest = cached != null && cached.version.isNewerThan(current) ? cached : null;
     if (latest == null) {
       // Updated (or nothing pending): drop the offer and any leftover APK.
@@ -559,10 +566,16 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     if (!ref.mounted) return;
     _prefs = prefs;
     ReleaseInfo? cached;
-    try {
-      final raw = prefs.getString(_latestKey);
-      if (raw != null) cached = parseUpdateManifest(jsonDecode(raw));
-    } catch (_) {}
+    if (_hasUpdateSources) {
+      try {
+        final raw = prefs.getString(_latestKey);
+        if (raw != null) cached = parseUpdateManifest(jsonDecode(raw));
+      } catch (_) {}
+    } else {
+      // Drop an offer cached by the upstream DSH Go build before this fork
+      // disabled that release channel. Installing it would replace this app.
+      unawaited(prefs.remove(_latestKey));
+    }
     final latest = cached != null && cached.version.isNewerThan(current) ? cached : null;
     if (latest == null) unawaited(prefs.remove(_latestKey));
     final checked = prefs.getInt(_checkedKey);
@@ -624,6 +637,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     await ready;
     final prefs = _prefs;
     if (!ref.mounted || prefs == null || !state.checkable || !state.autoCheck || state.busy) return false;
+    if (ref.read(updateSourcesProvider).metadataEndpoints().isEmpty) return false;
     DateTime? at(String key) {
       final ms = prefs.getInt(key);
       return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);

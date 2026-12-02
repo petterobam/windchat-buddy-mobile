@@ -118,7 +118,7 @@ DSH Remote 的配对是独立的设备授权，安全边界与 WindChat 登录�
 
 ### 5.1 已跑通界面截图
 
-以下截图来自 Android 36 arm64 模拟器，使用 `com.huace.windchatbuddy.mobile` debug APK：
+以下截图来自 Android 36 arm64 模拟器；WLAN 真机截图保存在 `physical-*.png`。均使用 `com.huace.windchatbuddy.mobile` debug APK：
 
 | 欢迎页 | 设置入口 |
 | --- | --- |
@@ -127,6 +127,12 @@ DSH Remote 的配对是独立的设备授权，安全边界与 WindChat 登录�
 | 账号与连接页 | AIGC Auth 登录页 |
 | --- | --- |
 | ![有风 Buddy 账号与 DSH Remote 连接页](assets/mobile/remote-account-zh.png) | ![有风 Chat 登录页](assets/mobile/login-zh.png) |
+
+WLAN 真机（OnePlus 7 Pro / Android 12）：
+
+| 设置入口 | 连接页 | 登录页 |
+| --- | --- | --- |
+| ![真机设置入口](assets/mobile/physical-settings-hosts-zh.png) | ![真机连接页](assets/mobile/physical-remote-account-zh.png) | ![真机登录页](assets/mobile/physical-login-zh.png) |
 
 ## 6. 本机 Android 调试
 
@@ -170,7 +176,8 @@ APK=app/build/app/outputs/flutter-apk/app-arm64-debug.apk
 - Gradle 依赖走阿里云 Maven 镜像；
 - `sqlite3` 原生资产从 GitHub Release 下载不稳定时，需要预先填充 `.dart_tool/hooks_runner/shared/sqlite3/build/download-*/`，文件 SHA-256 必须与 package 中的清单一致；
 - 构建产出约 161 MB，无线 ADB 安装时间较长；设备锁屏时部分厂商 ROM 会阻止安装完成，调试前需解锁。
-- Android 36 arm64 模拟器已作为无锁调试通道完成界面巡检；WLAN 真机仍需解锁后复验。
+- Android 36 arm64 模拟器与 WLAN 真机均已完成界面巡检。
+- 上游 DSH Go 自带更新源会尝试安装未改名的 DSH Go，已在该 Fork 默认关闭；未来需要接入有风 Buddy Mobile 自己的发布源后才能重新启用。
 
 ## 7. 验证记录
 
@@ -183,8 +190,9 @@ APK=app/build/app/outputs/flutter-apk/app-arm64-debug.apk
 - [x] Android arm64 debug APK 构建成功
 - [x] WindChat 回调 token 解析、`/auth/me`、refresh 和账号隔离单测
 - [x] Android 模拟器完成默认界面、设置入口、账号/连接页和 AIGC Auth 登录页巡检
-- [ ] 原版默认界面在 WLAN Android 真机上的启动截图与主要页面巡检（设备锁屏阻塞）
-- [ ] 新登录页在真机完成一次真实登录（登录页加载已验证，真实账号登录待执行）
+- [x] 原版默认界面在 WLAN Android 真机（OnePlus 7 Pro / Android 12）上的启动、设置入口、连接页和登录页巡检
+- [x] 新登录页在模拟器和 WLAN 真机正常加载
+- [ ] 使用真实有风账号完成一次登录（需要账号凭据或由用户在登录页完成）
 - [ ] 与已发布 `windchat-buddy-mobile` 插件完成真实二维码配对
 - [ ] 会话、工作区、项目、审批、问题、断线恢复回归
 - [ ] iOS Simulator/真机构建

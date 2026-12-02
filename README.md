@@ -1,6 +1,6 @@
 # 有风 Buddy Mobile
 
-> 状态：Android 源码、debug 构建与模拟器界面巡检已跑通；WLAN 真机登录/配对回归进行中
+> 状态：Android 源码、debug 构建、模拟器及 WLAN 真机界面巡检已跑通；真实登录/配对回归进行中
 > 仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy-mobile.git`
 > Desktop 对接仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy.git`
 > 当前实现说明：[docs/10-selected-mobile-implementation.md](docs/10-selected-mobile-implementation.md)

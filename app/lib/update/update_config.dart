@@ -147,14 +147,25 @@ const _mirrorsDefine = String.fromEnvironment('DSH_UPDATE_MIRRORS', defaultValue
 const _betaTokenDefine = String.fromEnvironment('DSH_BETA_CHANNEL_TOKEN');
 const _betaOriginDefine = String.fromEnvironment('DSH_BETA_CHANNEL_ORIGIN', defaultValue: updateMirrorOrigin);
 
+/// WindChat's fork must not consume the upstream DSH Go release channel:
+/// installing DSH Go would replace this product with the unbranded app.
+/// A branded release feed can be supplied later by setting this define false
+/// and providing `DSH_UPDATE_*` values.
+const useUpstreamUpdateFeed = bool.fromEnvironment('WINDCHAT_USE_UPSTREAM_UPDATE_FEED', defaultValue: false);
+
 /// The configuration the app ships with (see the library comment for overrides).
-UpdateSources defaultUpdateSources() => buildUpdateSources(
-  mirror: _mirrorDefine,
-  feed: _feedDefine == _unset ? null : _feedDefine,
-  accelerators: _mirrorsDefine == _unset ? null : _mirrorsDefine,
-  channelToken: _betaTokenDefine,
-  channelOrigin: _betaOriginDefine,
-);
+UpdateSources defaultUpdateSources() {
+  if (!useUpstreamUpdateFeed) {
+    return const UpdateSources(useGithubApi: false, mirrors: []);
+  }
+  return buildUpdateSources(
+    mirror: _mirrorDefine,
+    feed: _feedDefine == _unset ? null : _feedDefine,
+    accelerators: _mirrorsDefine == _unset ? null : _mirrorsDefine,
+    channelToken: _betaTokenDefine,
+    channelOrigin: _betaOriginDefine,
+  );
+}
 
 /// [defaultUpdateSources] from the defines' values: [mirror] is the origin of
 /// a copy of the release files ('' = none); [feed] another manifest to ask
