@@ -1,6 +1,6 @@
 # 10. 已选移动端实现与集成说明
 
-> 状态：Android 0.1.1 与 Desktop 连接插件 0.1.7 已发布，真实配对/撤销/离线备份导出闭环已验收
+> 状态：Android 0.1.1 与 Desktop 连接插件 0.1.8 已发布，真实配对/撤销/离线备份导出闭环已验收
 > 更新日期：2026-12-03
 > 本仓库：`windchat-buddy-mobile`（Codeup）
 > 桌面端仓库：`windchat-buddy`（仅保留 Desktop/Host 对接）
@@ -17,10 +17,10 @@
 | 插件 ID | `windchat-buddy-mobile` |
 | 类型 | 官方工具插件（官方工具 / tool） |
 | 市场摘要 | 客户端 |
-| 当前版本 | `0.1.7` |
+| 当前版本 | `0.1.8` |
 | 许可证 | MIT，保留上游版权和来源 |
-| OSS | `https://aigc-oss.huacemedia.com/upload/wind-chat/plugins/dsh-windchat-buddy-mobile/0.1.7.zip` |
-| SHA-256 | `c687c35bf77d8035a7bf7f02c857223fb4b9a658c315a3e3ed47d4c175173621` |
+| OSS | `https://aigc-oss.huacemedia.com/upload/wind-chat/plugins/dsh-windchat-buddy-mobile/0.1.8.zip` |
+| SHA-256 | `ba8be6ee76515a87ffa15917093731d7e60d466209948ece2a1229427130a7ad` |
 
 电脑端安装该插件后，在插件设置中生成二维码。插件负责 DSH Remote 协议、Host 出站连接、设备配对和会话 RPC；手机端不直接改 DSH 内核。
 
