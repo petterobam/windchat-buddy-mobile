@@ -19781,6 +19781,23 @@ class L10nZh extends L10n {
   String get backupRestore => '恢复到当前工作区';
 
   @override
+  String get backupShare => '分享备份文件';
+
+  @override
+  String get backupSave => '保存备份文件';
+
+  @override
+  String get backupExportShared => '备份文件已打开系统分享面板。';
+
+  @override
+  String backupExportSaved(String where) {
+    return '备份文件已保存到 $where。';
+  }
+
+  @override
+  String get backupExportSavedGeneric => '备份文件已保存到所选位置。';
+
+  @override
   String get backupDeleteConfirm => '删除手机上的这条备份及其恢复记录？不会删除主机上的对话。';
 
   @override

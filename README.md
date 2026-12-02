@@ -2,7 +2,7 @@
 
 <img src="docs/brand/assets/windbuddy-icon.png" width="128" alt="有风 Buddy Mobile 图标">
 
-> 状态：Android 源码、debug 构建、模拟器及 WLAN 真机巡检已跑通；飞书企业登录已接通，品牌图标、启动动画与花小呆活动脉冲已替换；扫码配对稳定性与模型同步继续回归
+> 状态：Android 0.1.1 已发布到官网 OSS；飞书企业登录、模型代理、真实扫码配对、设备撤销/重连拒绝、离线备份导出与重新配对均已真机验收
 > 仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy-mobile.git`
 > Desktop 对接仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy.git`
 > 当前实现说明：[docs/10-selected-mobile-implementation.md](docs/10-selected-mobile-implementation.md)
@@ -17,6 +17,8 @@
 - 设置页“主机”分组提供“有风 Buddy 移动端”入口，内含 WindChat 登录、切换账号、扫描电脑二维码和远程主机管理。
 - WindChat Auth 使用 Desktop 同一套 AIGC Auth（App ID `18`），登录 token 写入 Android Keystore / iOS Keychain。
 - DSH Remote 的设备身份、Host pin 和 token 按 WindChat 用户账号分区加密保存；切换账号不会串用配对关系。
+- 已保存的对话备份可在断网或设备被撤销后离线导出为 ZIP（`backup.json` + `session.dsh.gz`），支持系统分享与保存到下载目录。
+- 电脑端撤销设备会立即关闭 Peer/stream 并持久拒绝自动重连；重新扫码配对成功后解除撤销。
 
 ## 目录
 

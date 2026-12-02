@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show FileSystemException;
+import 'dart:io' show File, FileSystemException;
 
 import 'package:dsh_remote/dsh_remote.dart'
     show
@@ -14,6 +14,8 @@ import 'package:dsh_remote/dsh_remote.dart'
         SessionSummary;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
@@ -21,6 +23,7 @@ import '../../remote/relay/dsh_remote_backend.dart';
 import '../../remote/session_backup/backup_store.dart';
 import '../../state/hosts_state.dart';
 import '../../state/connection_state.dart' show hostNameProvider;
+import '../../state/artifacts.dart' show filesChannelProvider, savedInChosenPlace;
 import '../../state/read_list_identity.dart';
 import '../../state/sessions_state.dart';
 import '../../state/session_backup_state.dart';
@@ -113,6 +116,46 @@ class _SessionBackupPageState extends ConsumerState<SessionBackupPage> {
         ),
       ) ??
       false;
+
+  String _exportName(SessionBackup backup) {
+    final date = backup.createdAt.toUtc().toIso8601String().substring(0, 10);
+    return 'session-backup-$date-${backup.id.substring(0, backup.id.length < 8 ? backup.id.length : 8)}.zip';
+  }
+
+  Future<void> _exportBackup(SessionBackup backup, SessionBackupStore store, {required bool share}) =>
+      _run(() async {
+        final bytes = encodeSessionBackupArchive(backup, await store.read(backup));
+        final name = _exportName(backup);
+        if (share) {
+          await SharePlus.instance.share(
+            ShareParams(
+              files: [XFile.fromData(bytes, mimeType: 'application/zip', name: name)],
+              fileNameOverrides: [name],
+            ),
+          );
+          if (mounted) setState(() => _message = context.l10n.backupExportShared);
+          return;
+        }
+        final temp = await (await getTemporaryDirectory()).createTemp('session-backup-export-');
+        try {
+          final file = File('${temp.path}/$name');
+          await file.writeAsBytes(bytes, flush: true);
+          final where = await ref.read(filesChannelProvider).saveToDownloads(file.path, name: name, mime: 'application/zip');
+          if (mounted) {
+            setState(
+              () => _message = savedInChosenPlace(where)
+                  ? context.l10n.backupExportSavedGeneric
+                  : context.l10n.backupExportSaved(where),
+            );
+          }
+        } finally {
+          try {
+            await temp.delete(recursive: true);
+          } catch (_) {
+            // A locked temporary copy is harmless and stays inside app cache.
+          }
+        }
+      });
 
   Future<void> _backup(RemoteHostSession session, Workspace workspace, List<SessionSummary> summaries) =>
       _run(() async {
@@ -408,6 +451,8 @@ class _SessionBackupPageState extends ConsumerState<SessionBackupPage> {
                         if (value == 'restore' && session != null && workspace != null) {
                           unawaited(_restore(session, workspace, b, store));
                         }
+                        if (value == 'share') unawaited(_exportBackup(b, store, share: true));
+                        if (value == 'save') unawaited(_exportBackup(b, store, share: false));
                         if (value == 'delete') {
                           unawaited(
                             _run(() async {
@@ -419,6 +464,9 @@ class _SessionBackupPageState extends ConsumerState<SessionBackupPage> {
                         }
                       },
                       itemBuilder: (_) => [
+                        PopupMenuItem(value: 'share', child: Text(l10n.backupShare)),
+                        PopupMenuItem(value: 'save', child: Text(l10n.backupSave)),
+                        const PopupMenuDivider(),
                         PopupMenuItem(
                           value: 'restore',
                           enabled: transfer?.canImport == true && workspace != null,

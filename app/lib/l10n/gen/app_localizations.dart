@@ -36378,6 +36378,36 @@ abstract class L10n {
   /// **'恢复到当前工作区'**
   String get backupRestore;
 
+  /// No description provided for @backupShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'分享备份文件'**
+  String get backupShare;
+
+  /// No description provided for @backupSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存备份文件'**
+  String get backupSave;
+
+  /// No description provided for @backupExportShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份文件已打开系统分享面板。'**
+  String get backupExportShared;
+
+  /// No description provided for @backupExportSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份文件已保存到 {where}。'**
+  String backupExportSaved(String where);
+
+  /// No description provided for @backupExportSavedGeneric.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份文件已保存到所选位置。'**
+  String get backupExportSavedGeneric;
+
   /// No description provided for @backupDeleteConfirm.
   ///
   /// In zh, this message translates to:

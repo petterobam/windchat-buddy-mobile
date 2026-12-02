@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:cryptography/dart.dart';
 import 'package:dsh_remote/dsh_remote.dart' show SessionImportResult, SessionTransferData;
@@ -12,6 +13,31 @@ import '../secret_store.dart';
 String newBackupId() {
   final random = Random.secure();
   return List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+}
+
+/// Builds a user-exportable ZIP without contacting the Host. The decrypted
+/// transfer payload stays compatible with restore; metadata identifies where it
+/// came from and which checksum/version the phone verified when it was saved.
+Uint8List encodeSessionBackupArchive(
+  SessionBackup backup,
+  SessionTransferData data, {
+  DateTime? exportedAt,
+}) {
+  final archive = Archive()
+    ..addFile(
+      ArchiveFile.bytes(
+        'backup.json',
+        utf8.encode(
+          jsonEncode({
+            ...backup.toJson(),
+            'exportedAt': (exportedAt ?? DateTime.now().toUtc()).toIso8601String(),
+            'payload': 'session.dsh.gz',
+          }),
+        ),
+      ),
+    )
+    ..addFile(ArchiveFile.bytes('session.dsh.gz', data.gzipBytes));
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
 class BackupPeer {

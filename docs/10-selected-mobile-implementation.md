@@ -1,7 +1,7 @@
 # 10. 已选移动端实现与集成说明
 
-> 状态：已选定依赖、已导入源码、已建立 Android debug 构建链路
-> 更新日期：2026-12-01
+> 状态：Android 0.1.1 与 Desktop 连接插件 0.1.7 已发布，真实配对/撤销/离线备份导出闭环已验收
+> 更新日期：2026-12-03
 > 本仓库：`windchat-buddy-mobile`（Codeup）
 > 桌面端仓库：`windchat-buddy`（仅保留 Desktop/Host 对接）
 
@@ -17,10 +17,10 @@
 | 插件 ID | `windchat-buddy-mobile` |
 | 类型 | 官方工具插件（官方工具 / tool） |
 | 市场摘要 | 客户端 |
-| 首版版本 | `0.1.0` |
+| 当前版本 | `0.1.7` |
 | 许可证 | MIT，保留上游版权和来源 |
-| OSS | `https://aigc-oss.huacemedia.com/upload/wind-chat/plugins/dsh-windchat-buddy-mobile/0.1.0.zip` |
-| SHA-256 | `b4a01e30ab04ecffb8b996c3dce047853dc582072344ffc7e697160ae1539533` |
+| OSS | `https://aigc-oss.huacemedia.com/upload/wind-chat/plugins/dsh-windchat-buddy-mobile/0.1.7.zip` |
+| SHA-256 | `c687c35bf77d8035a7bf7f02c857223fb4b9a658c315a3e3ed47d4c175173621` |
 
 电脑端安装该插件后，在插件设置中生成二维码。插件负责 DSH Remote 协议、Host 出站连接、设备配对和会话 RPC；手机端不直接改 DSH 内核。
 
@@ -35,7 +35,7 @@
 | 协议 | 复用 `ds-harness-remote` 的 DSH Remote 设备配对与传输协议 |
 | 许可证 | AGPL-3.0；必须保留源码、许可证和第三方声明 |
 | Android 包名 | `com.huace.windchatbuddy.mobile` |
-| 首版版本 | `0.1.0` |
+| 当前版本 | `0.1.1` |
 
 `dsh-Go` 包含完整的 DSH Remote 客户端、会话页面、工作区入口、审批、问题、文件、终端、通知、WebRTC 与安全存储。选择整仓 Fork 而不是从零重写，是为了先复用已跑通的远程能力，再逐步替换品牌、账号、设置布局和消息/会议模块。
 

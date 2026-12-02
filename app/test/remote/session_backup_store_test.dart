@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:cryptography/cryptography.dart';
 import 'package:dsh_app/remote/secret_store.dart';
@@ -92,6 +93,26 @@ void main() {
     expect(reopened.backups, isEmpty);
     expect(reopened.restores, isEmpty);
     expect(secrets.values, {_keyName: encodedKey});
+  });
+
+  test('exports an offline backup ZIP with readable metadata and the verified payload', () {
+    final bytes = encodeSessionBackupArchive(
+      backup,
+      data,
+      exportedAt: DateTime.utc(2026, 12, 3, 6, 5),
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final metadataFile = archive.findFile('backup.json');
+    final payloadFile = archive.findFile('session.dsh.gz');
+    expect(metadataFile, isNotNull);
+    expect(payloadFile, isNotNull);
+    final metadata = jsonDecode(utf8.decode(metadataFile!.content as List<int>)) as Map<String, dynamic>;
+    expect(metadata['id'], backup.id);
+    expect(metadata['sessionId'], backup.sessionId);
+    expect(metadata['sha256'], backup.sha256);
+    expect(metadata['payload'], 'session.dsh.gz');
+    expect(metadata['exportedAt'], '2026-12-03T06:05:00.000Z');
+    expect(payloadFile!.content as List<int>, data.gzipBytes);
   });
 
   test('encrypts gzip content, catalog metadata and pending identifiers on disk', () async {

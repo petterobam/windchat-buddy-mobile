@@ -20857,6 +20857,23 @@ class L10nEn extends L10n {
   String get backupRestore => 'Restore to current workspace';
 
   @override
+  String get backupShare => 'Share backup file';
+
+  @override
+  String get backupSave => 'Save backup file';
+
+  @override
+  String get backupExportShared => 'Backup file opened in the system share sheet.';
+
+  @override
+  String backupExportSaved(String where) {
+    return 'Backup file saved to $where.';
+  }
+
+  @override
+  String get backupExportSavedGeneric => 'Backup file saved in the selected location.';
+
+  @override
   String get backupDeleteConfirm =>
       'Delete this local backup and its restore records? Conversations on hosts will not be deleted.';
 

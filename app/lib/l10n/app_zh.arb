@@ -11767,6 +11767,18 @@
   "backupOnPhone": "手机上的备份",
   "backupEmpty": "还没有备份。备份仅保存在本机，卸载 App 会丢失。",
   "backupRestore": "恢复到当前工作区",
+  "backupShare": "分享备份文件",
+  "backupSave": "保存备份文件",
+  "backupExportShared": "备份文件已打开系统分享面板。",
+  "backupExportSaved": "备份文件已保存到 {where}。",
+  "@backupExportSaved": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "backupExportSavedGeneric": "备份文件已保存到所选位置。",
   "backupDeleteConfirm": "删除手机上的这条备份及其恢复记录？不会删除主机上的对话。",
   "shellDeletePermanently": "永久删除",
   "shellDeleteNoUndo": "无法撤销，与归档不同",
