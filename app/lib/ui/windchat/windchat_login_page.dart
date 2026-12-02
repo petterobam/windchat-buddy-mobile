@@ -8,6 +8,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../l10n/l10n.dart';
 import '../../windchat/mobile_product_state.dart';
 import '../../windchat/windchat_auth.dart';
+import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
 /// The Mobile sign-in path for the same AIGC Auth deployment as Desktop.
@@ -136,7 +137,7 @@ class _WindChatLoginPageState extends ConsumerState<WindChatLoginPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.error_outline_rounded, size: 38, color: colors.warning),
+                        Icon(AppIcons.error, size: 38, color: colors.warning),
                         const SizedBox(height: 14),
                         Text(message, textAlign: TextAlign.center),
                         const SizedBox(height: 18),

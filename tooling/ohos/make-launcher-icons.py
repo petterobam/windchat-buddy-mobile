@@ -14,6 +14,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parents[2]
 ANDROID_RES = ROOT / 'app/android/app/src/main/res'
 ENTRY_RES = ROOT / 'app/ohos/entry/src/main/resources'
@@ -23,12 +25,14 @@ NS = '{http://schemas.android.com/apk/res/android}'
 SIZE = 1024
 # The shortcut guide's foreground: shown at 450 px on the 1024 px layer.
 SHORTCUT_GLYPH = 450
-# 桌面图标's alternates, the app's own icon being the fourth: which brand master
-# each draws (AppIconArt in app_icon_picker.dart), and the flat colour of the mono one.
-ALTERNATE_ICONS = {
-    'night': ('glyph-dark.svg', None),
-    'frost': ('glyph-light.svg', None),
-    'ink': ('glyph-mono.svg', '#F5F7FB'),
+# 桌面图标's four product artworks.  The layered image carries the complete
+# plush icon as its background and leaves the foreground transparent, so every
+# launcher mask shows the same artwork as Android and iOS.
+BRAND_ICONS = {
+    'mist': 'windbuddy-icon.png',
+    'night': 'windbuddy-icon-night.png',
+    'frost': 'windbuddy-icon-frost.png',
+    'ink': 'windbuddy-icon-ink.png',
 }
 
 
@@ -72,21 +76,27 @@ def shortcuts():
         layered(ENTRY_RES / f'base/media/shortcut_{name}.json', 'shortcut_background', f'shortcut_{name}_foreground')
 
 
-def alternate_icons():
-    """The launcher's 108 grid, as Android's layers and the app's own layered icon."""
-    for name, (master, colour) in ALTERNATE_ICONS.items():
-        gradient = ET.parse(ANDROID_RES / f'drawable/ic_launcher_{name}_background.xml').getroot().find('.//gradient')
-        start, end = (f'#{item.get(f"{NS}color")[3:]}' for item in gradient.findall('item'))
-        x1, y1, x2, y2 = (gradient.get(f'{NS}{key}') for key in ('startX', 'startY', 'endX', 'endY'))
-        render('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><defs>'
-               f'<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">'
-               f'<stop offset="0" stop-color="{start}"/><stop offset="1" stop-color="{end}"/></linearGradient></defs>'
-               '<rect width="108" height="108" fill="url(#g)"/></svg>', APP_MEDIA / f'{name}_background.png')
-        glyph = re.sub(r'viewBox="[^"]*"', 'viewBox="0 0 108 108"', (BRAND / master).read_text(), count=1)
-        render(glyph.replace('currentColor', colour or 'currentColor'), APP_MEDIA / f'{name}_foreground.png')
+def brand_layers(background_name, foreground_name, source):
+    """Write one full-art background and a transparent parallax foreground."""
+    art = Image.open(BRAND / source).convert('RGB')
+    if art.size != (SIZE, SIZE):
+        art = art.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+    art.save(APP_MEDIA / f'{background_name}.png', optimize=True)
+    Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0)).save(
+        APP_MEDIA / f'{foreground_name}.png', optimize=True)
+
+
+def brand_icons():
+    """The app's own icon and every alternate use the product artwork."""
+    brand_layers('background', 'foreground', BRAND_ICONS['mist'])
+    layered(APP_MEDIA / 'layered_image.json', 'background', 'foreground')
+    for name, source in BRAND_ICONS.items():
+        if name == 'mist':
+            continue
+        brand_layers(f'{name}_background', f'{name}_foreground', source)
         layered(APP_MEDIA / f'icon_{name}.json', f'{name}_background', f'{name}_foreground')
 
 
 if __name__ == '__main__':
     shortcuts()
-    alternate_icons()
+    brand_icons()

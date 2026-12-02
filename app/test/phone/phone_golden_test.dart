@@ -34,11 +34,13 @@ void phoneGolden(
       await pumpPhone(tester, home(), native: native?.call(), size: size, brightness: brightness);
       if (before != null) await before(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${name}_$mode.png'));
+      await tester.pump();
     });
   }
 }
 
 void main() {
+  setUpAll(loadGoldenFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   // Turned on, accessibility still off on a sideloaded vivo: the usual first visit.
@@ -141,15 +143,28 @@ void main() {
     }
   }
 
-  phoneGolden(
-    'phone_unlock_holding',
-    () => const PhoneUnlockConfirmPage(unlock: PhoneUnlock.ownApp),
-    before: (tester) async {
-      // Halfway through the hold.
+  for (final brightness in Brightness.values) {
+    final mode = brightness.name;
+    testWidgets('phone_unlock_holding ($mode)', (tester) async {
+      await tester.runAsync(loadGoldenFonts);
+      await pumpPhone(
+        tester,
+        const PhoneUnlockConfirmPage(unlock: PhoneUnlock.ownApp),
+        size: const Size(390, 844),
+        brightness: brightness,
+      );
       final gesture = await tester.startGesture(tester.getCenter(find.byType(HoldToConfirmButton)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 750));
-      addTearDown(gesture.up);
-    },
-  );
+      try {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/phone_unlock_holding_$mode.png'),
+        );
+      } finally {
+        await gesture.up();
+        await tester.pump();
+      }
+    });
+  }
 }

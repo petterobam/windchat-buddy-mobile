@@ -10,6 +10,7 @@ import 'package:dsh_app/state/safe_mode_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/engine/engine_status.dart';
 import 'package:dsh_app/ui/remote/remote_screen.dart';
+import 'package:dsh_app/windchat/windchat_auth.dart';
 import 'package:dsh_app/ui/safe_mode/engine_failure_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -20,6 +21,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../remote/support/fake_relay.dart';
 import '../shell/golden_harness.dart';
 import 'support.dart';
+
+class _SignedOutWindChatAuth extends WindChatAuthController {
+  @override
+  Future<WindChatAuthState> build() async => const WindChatAuthState();
+}
 
 const execError = '/bin/sh: 1: exec: /usr/local/bin/dsh: Bad address';
 
@@ -118,6 +124,7 @@ void main() {
                 runtimeBridgeProvider.overrideWithValue(bridge),
                 localRuntimeProvider.overrideWith(() => runtime),
                 settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
+          windChatAuthProvider.overrideWith(_SignedOutWindChatAuth.new),
               ],
               home: Scaffold(
                 body: MediaQuery(
@@ -165,6 +172,7 @@ void main() {
           runtimeBridgeProvider.overrideWithValue(bridge),
           localRuntimeProvider.overrideWith(() => runtime),
           settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
+          windChatAuthProvider.overrideWith(_SignedOutWindChatAuth.new),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
           networkKicksProvider.overrideWithValue(const Stream.empty()),
           relayBackendProvider.overrideWithValue(relay),

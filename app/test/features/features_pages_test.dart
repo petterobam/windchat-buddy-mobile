@@ -273,8 +273,8 @@ void main() {
       expect(opened, isEmpty);
 
       // Settings shortcuts open the same pages as 设置.
-      await _reveal(tester, find.text('远程主机'));
-      final remote = find.ancestor(of: find.text('远程主机'), matching: find.byType(FeatureTileFor));
+      await _reveal(tester, find.text(appL10n.windChatSettingsTitle));
+      final remote = find.ancestor(of: find.text(appL10n.windChatSettingsTitle), matching: find.byType(FeatureTileFor));
       expect(tester.widget<FeatureTileFor>(remote).item.native!(null), isA<RemoteScreen>());
       expect(find.text('Agent 循环'), findsNothing, reason: 'settings live in 设置');
       expect(opened, isEmpty);
@@ -292,11 +292,11 @@ void main() {
       Rect card(String title) =>
           tester.getRect(find.ancestor(of: find.text(title), matching: find.byType(FeatureTileFor)).first);
       final all = tester.getRect(find.ancestor(of: find.text('全部设置'), matching: find.byType(GlassSurface)).first);
-      expect(all.left, card('模型').left);
+      expect(all.left, card(appL10n.windChatModelsTitle).left);
       expect(all.right, card('权限').right);
       expect(all.left, card('手机操控').left);
-      expect(all.right, card('远程主机').right);
-      expect(all.top - card('远程主机').bottom, 12, reason: 'the grid\'s own gap');
+      expect(all.right, card(appL10n.windChatSettingsTitle).right);
+      expect(all.top - card(appL10n.windChatSettingsTitle).bottom, 12, reason: 'the grid\'s own gap');
       final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
       expect(all.left, 16);
       expect(width - all.right, 16);

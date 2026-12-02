@@ -105,6 +105,7 @@ class _Room {
     );
     until ??= () => web.controllers.isNotEmpty && page.loads.isNotEmpty;
     await settle(tester, until: until);
+    await tester.pump();
   }
 
   /// Real socket and file work, then the frames it causes.

@@ -6,7 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:dsh_client/src/models.dart' show WorkspaceProjectTag;
+import 'package:dsh_client/dsh_client.dart' show WorkspaceProjectTag;
 
 import '../../l10n/l10n.dart';
 import '../../state/connection_state.dart';

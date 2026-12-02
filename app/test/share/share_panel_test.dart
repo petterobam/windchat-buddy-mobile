@@ -168,6 +168,9 @@ Future<_Panel> _open(
   String? operatingSystem,
 }) async {
   await tester.runAsync(loadTestFonts);
+  // Drain the font-change frame before building the tree, so an async system
+  // font notification cannot outlive the golden's widget tree.
+  await tester.pump();
   usePhoneView(tester);
   if (size != null) tester.view.physicalSize = size * 2;
   if (textScale != 1) {
@@ -302,6 +305,7 @@ void _expectWhole(WidgetTester tester, String text) {
 }
 
 void main() {
+  setUpAll(loadTestFonts);
   _selectionTests();
   _wholeScopeAfterUpdateTests();
   // ── Goldens ───────────────────────────────────────────────────────────────

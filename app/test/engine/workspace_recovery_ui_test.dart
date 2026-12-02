@@ -10,6 +10,7 @@ import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/state/workspaces_state.dart';
 import 'package:dsh_app/ui/engine/engine_screen.dart';
 import 'package:dsh_app/ui/remote/remote_screen.dart';
+import 'package:dsh_app/windchat/windchat_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +23,11 @@ import '../shell/golden_harness.dart';
 
 const _tile = ValueKey('workspace-recovery');
 const _confirm = ValueKey('workspace-recovery-confirm');
+class _SignedOutWindChatAuth extends WindChatAuthController {
+  @override
+  Future<WindChatAuthState> build() async => const WindChatAuthState();
+}
+
 const _channel = MethodChannel('dsh/runtime');
 
 class _Active extends ActiveHostController {
@@ -126,6 +132,7 @@ void main() {
           localRuntimeLogsProvider.overrideWithBuild((ref, notifier) => const []),
           settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
           activeHostProvider.overrideWith(_Active.new),
+          windChatAuthProvider.overrideWith(_SignedOutWindChatAuth.new),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
           relayBackendProvider.overrideWithValue(relay),
           networkKicksProvider.overrideWithValue(const Stream.empty()),

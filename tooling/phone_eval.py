@@ -11,7 +11,11 @@ import statistics
 import sys
 import uuid
 
-DEFAULT_CASES = Path(__file__).resolve().parents[1] / "docs/phone-eval/cases.json"
+_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CASES = _ROOT / "docs/phone-eval/cases.json"
+if not DEFAULT_CASES.exists():
+    # The product fork carries the upstream import under docs/upstream-dsh-go.
+    DEFAULT_CASES = _ROOT / "docs/upstream-dsh-go/docs/phone-eval/cases.json"
 MAX_LINE = 4096
 MAX_FILE = 16 * 1024 * 1024
 METRICS = ("model_calls", "input_tokens", "output_tokens", "cached_input_tokens", "misoperations", "main_interruptions")

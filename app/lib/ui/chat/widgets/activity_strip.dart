@@ -230,8 +230,9 @@ class _ActivityStripState extends State<ActivityStrip> {
             duration: AppMotion.of(context, AppMotion.standard),
             curve: AppMotion.std,
             builder: (context, t, _) => Padding(
-              // The 20 dp flower plus its 6 dp gap puts the text at 40 dp,
-              // matching the dock's textStart. Without it the text sits at 14.
+              // The dock aligns its leading icon at 9 dp and its text at
+              // 40 dp. The flower keeps that text start while its artwork
+              // alone moves 5 dp toward the edge.
               padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
               child: Row(
                 children: [
@@ -246,10 +247,13 @@ class _ActivityStripState extends State<ActivityStrip> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               // 自己一层:脉冲每帧在动,不连累玻璃里的其余内容重绘。
-                              RepaintBoundary(
-                                child: WhaleTail(level: widget.speedLevel, color: whale, height: 20),
+                              Transform.translate(
+                                offset: const Offset(-5, 0),
+                                child: RepaintBoundary(
+                                  child: WhaleTail(level: widget.speedLevel, color: whale, height: 20),
+                                ),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 11),
                             ],
                           ),
                         ),

@@ -225,7 +225,7 @@ void main() {
       await _pump(tester, const AllFeaturesPage(), android: false);
       expect(find.text('手机操控'), findsNothing);
       expect(find.text(_zh.catalogSystemActions), findsOneWidget);
-      expect(find.text(_zh.catalogModels), findsOneWidget);
+      expect(find.text(_zh.windChatModelsTitle), findsOneWidget);
       expect(find.byKey(const ValueKey('all-settings')), findsOneWidget);
     });
   });

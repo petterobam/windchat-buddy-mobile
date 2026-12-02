@@ -5,7 +5,6 @@
 // tries a day; a body with exactly the contract's fields; and the counts
 // coming from where they happen.
 
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:dsh_app/phone/phone_channel.dart';
@@ -82,19 +81,6 @@ class _RefusedThenOffline extends FakeUsageHttp {
   Future<int> post(Uri url, String json, {Duration timeout = const Duration(seconds: 10)}) {
     offline = requests.isNotEmpty;
     return super.post(url, json, timeout: timeout);
-  }
-}
-
-/// Keeps the first answer until the test gives it.
-class _FirstHeld extends FakeUsageHttp {
-  final first = Completer<int>();
-
-  @override
-  Future<int> post(Uri url, String json, {Duration timeout = const Duration(seconds: 10)}) {
-    if (requests.isNotEmpty) return super.post(url, json, timeout: timeout);
-    urls.add(url);
-    requests.add(jsonDecode(json) as Map<String, Object?>);
-    return first.future;
   }
 }
 

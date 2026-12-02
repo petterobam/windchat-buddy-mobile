@@ -55,6 +55,7 @@ void _golden(
       await pumpFrames(tester, 8);
       if (before != null) await before(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${name}_$mode.png'));
+      await tester.pump();
     });
   }
 }

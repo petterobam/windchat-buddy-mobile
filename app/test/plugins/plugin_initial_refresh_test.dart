@@ -97,5 +97,7 @@ void main() {
     expect(container.read(installedPluginsProvider).value?.map((bundle) => bundle.name), ['other-host-plugin']);
     expect(reads, 1);
     expect(other.argsOf('pluginManager/listBundles'), hasLength(1));
+    container.dispose();
+    await tester.pump();
   });
 }

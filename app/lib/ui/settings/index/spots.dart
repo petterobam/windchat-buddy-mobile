@@ -1192,12 +1192,6 @@ abstract final class Spots {
   );
 
   // 远程主机.
-  static final addSshHost = SettingSpot(
-    'add-ssh-host',
-    page: SettingsPageId.remote,
-    title: (l) => l.remoteAddSshHost,
-    keywords: (l) => l.searchKwAddSshHost,
-  );
   static final remoteAutoConnect = SettingSpot(
     'remote-auto-connect',
     page: SettingsPageId.remote,
@@ -1348,7 +1342,6 @@ final _rows = <SettingSpot>[
   Spots.workspaceRecovery,
   Spots.engineReset,
   Spots.engineUninstall,
-  Spots.addSshHost,
   Spots.remoteAutoConnect,
   Spots.remoteCompactHistory,
   Spots.remoteSessionBackup,

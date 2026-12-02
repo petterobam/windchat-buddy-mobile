@@ -465,7 +465,14 @@ class MobileAnalyticsController extends Notifier<MobileAnalyticsState> {
       'name': name,
       'subject': {'type': subjectType, 'id': subjectId},
       'context': <String, Object?>{},
-      if (status != null) 'outcome': {'status': status, if (errorCode != null) 'error_code': errorCode},
+      ...?(status == null
+          ? null
+          : {
+              'outcome': {
+                'status': status,
+                ...?(errorCode == null ? null : {'error_code': errorCode}),
+              },
+            }),
       'attributes': {
         ...attributes,
         if (_identity != null) ...{
