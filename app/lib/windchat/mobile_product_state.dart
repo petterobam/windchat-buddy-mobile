@@ -295,7 +295,13 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       }
       final identity = await ref.read(mobileIdentityStoreProvider).readOrCreate();
       final api = ref.read(mobileProductApiProvider);
-      await api.registerDevice(token, identity);
+      try {
+        await api.registerDevice(token, identity);
+      } on MobileApiException catch (error) {
+        // Device registration and telemetry are additive. A pre-rollout server
+        // without the mobile endpoint must not block model access or pairing.
+        if (error.statusCode != 404 && error.statusCode != 405) rethrow;
+      }
       final prepared = await api.prepareModels(token);
       final prefs = await SharedPreferences.getInstance();
       final remembered = prefs.getString('$_selectedPrefix$userId');
