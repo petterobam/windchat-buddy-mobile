@@ -307,6 +307,15 @@ void _expectWhole(WidgetTester tester, String text) {
   }
 }
 
+Future<void> _expectGolden(WidgetTester tester, String path) async {
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
+  // The engine can report a font-database change on a later message turn.
+  // Keep the tree alive until that callback has run; disposing first leaves a
+  // transient frame callback that Flutter's test binding reports as a failure.
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+  await tester.pump();
+}
+
 void main() {
   setUpAll(loadTestFonts);
   _selectionTests();
@@ -317,34 +326,34 @@ void main() {
     final mode = brightness.name;
     testWidgets('golden: the first page ($mode)', (tester) async {
       await _open(tester, brightness: brightness);
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/share_panel_$mode.png'));
+      await _expectGolden(tester, 'goldens/share_panel_$mode.png');
     });
 
     testWidgets('golden: 图片 ($mode)', (tester) async {
       await _open(tester, brightness: brightness);
       await _key(tester, 'share-to-image');
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/share_image_$mode.png'));
+      await _expectGolden(tester, 'goldens/share_image_$mode.png');
     });
   }
 
   testWidgets('golden: the first page (en)', (tester) async {
     useEnglish();
     await _open(tester);
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/en_share_panel_light.png'));
+    await _expectGolden(tester, 'goldens/en_share_panel_light.png');
   });
 
   testWidgets('golden: 链接 before and after it is made', (tester) async {
     await _open(tester, state: _fixture(), reply: 'a6');
     await _key(tester, 'share-to-link');
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/share_link_light.png'));
+    await _expectGolden(tester, 'goldens/share_link_light.png');
     await _key(tester, 'share-link-make');
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/share_link_ready_light.png'));
+    await _expectGolden(tester, 'goldens/share_link_ready_light.png');
   });
 
   testWidgets('golden: 文件', (tester) async {
     await _open(tester, state: _fixture(), reply: 'a6', scope: ShareScope.whole);
     await _key(tester, 'share-to-file');
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/share_file_light.png'));
+    await _expectGolden(tester, 'goldens/share_file_light.png');
   });
 
   // ── Scope and privacy ─────────────────────────────────────────────────────
