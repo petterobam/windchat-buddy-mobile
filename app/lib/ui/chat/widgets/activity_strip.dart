@@ -253,7 +253,7 @@ class _ActivityStripState extends State<ActivityStrip> {
                                   child: WhaleTail(level: widget.speedLevel, color: whale, height: 20),
                                 ),
                               ),
-                              const SizedBox(width: 11),
+                              const SizedBox(width: 6),
                             ],
                           ),
                         ),
