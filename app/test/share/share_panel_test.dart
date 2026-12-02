@@ -167,9 +167,12 @@ Future<_Panel> _open(
   Size? size,
   String? operatingSystem,
 }) async {
-  await tester.runAsync(loadTestFonts);
-  // Drain the font-change frame before building the tree, so an async system
-  // font notification cannot outlive the golden's widget tree.
+  await tester.runAsync(() async {
+    await loadTestFonts();
+    // FontLoader's system-font notification is delivered on a later message
+    // turn. Let it arrive, then drain its frame before building the tree.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  });
   await tester.pump();
   usePhoneView(tester);
   if (size != null) tester.view.physicalSize = size * 2;

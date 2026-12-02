@@ -49,6 +49,8 @@ void _golden(
   for (final brightness in only) {
     final mode = brightness == Brightness.dark ? 'dark' : 'light';
     testWidgets('$name ($mode)', (tester) async {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
       useWin(tester, win, keyboard: keyboard);
       mockClipboard(tester);
       await tester.pumpWidget(build(brightness));
