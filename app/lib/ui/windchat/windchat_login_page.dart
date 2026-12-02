@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../l10n/l10n.dart';
@@ -45,6 +46,9 @@ class _WindChatLoginPageState extends ConsumerState<WindChatLoginPage> {
             }
             final uri = Uri.tryParse(request.url);
             if (uri != null && uri.scheme != 'http' && uri.scheme != 'https' && uri.scheme != 'about') {
+              if (const {'lark', 'feishu', 'sslocal', 'bytedance', 'intent'}.contains(uri.scheme)) {
+                unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
+              }
               return NavigationDecision.prevent;
             }
             return NavigationDecision.navigate;

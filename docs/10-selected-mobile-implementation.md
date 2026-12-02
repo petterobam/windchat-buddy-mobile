@@ -134,6 +134,8 @@ WLAN 真机（OnePlus 7 Pro / Android 12）：
 | --- | --- | --- |
 | ![真机设置入口](assets/mobile/physical-settings-hosts-zh.png) | ![真机连接页](assets/mobile/physical-remote-account-zh.png) | ![真机登录页](assets/mobile/physical-login-zh.png) |
 
+![真机完成飞书登录后的账号状态](assets/mobile/physical-account-signed-in-zh.png)
+
 ## 6. 本机 Android 调试
 
 已验证环境：
@@ -192,7 +194,8 @@ APK=app/build/app/outputs/flutter-apk/app-arm64-debug.apk
 - [x] Android 模拟器完成默认界面、设置入口、账号/连接页和 AIGC Auth 登录页巡检
 - [x] 原版默认界面在 WLAN Android 真机（OnePlus 7 Pro / Android 12）上的启动、设置入口、连接页和登录页巡检
 - [x] 新登录页在模拟器和 WLAN 真机正常加载
-- [ ] 使用真实有风账号完成一次登录（需要账号凭据或由用户在登录页完成）
+- [x] WLAN 真机完成一次真实企业飞书授权登录；账号卡显示“欧阳洁”，登录凭据已进入 Secure Storage
+- [x] 飞书授权从 App 内跳转飞书客户端，授权后返回 App 并关闭登录页
 - [ ] 与已发布 `windchat-buddy-mobile` 插件完成真实二维码配对
 - [ ] 会话、工作区、项目、审批、问题、断线恢复回归
 - [ ] iOS Simulator/真机构建
