@@ -18,7 +18,9 @@ import 'windchat_auth.dart';
 /// rotating WindChat access token as the rest of the mobile app, and never
 /// receive or persist a personal MaaS key.
 abstract final class MobileProductConfig {
-  static const origin = WindChatAuthConfig.origin;
+  /// Product APIs live on the 有风 Buddy application host, not the AIGC Auth
+  /// origin used for sign-in. They share the same bearer token.
+  static const origin = 'https://chat.huacemedia.com';
   static const apiBase = '$origin/api';
   static const usageEndpoint = '$apiBase/buddy/usage/v1/events';
   static const deviceEndpoint = '$apiBase/buddy/mobile/v1/devices/register';

@@ -32,6 +32,7 @@ void main() {
     final prepared = await api.prepareModels('windchat-access');
 
     expect(captured.url.path, '/api/mobile/model-access/v1/prepare');
+    expect(captured.url.host, 'chat.huacemedia.com');
     expect(captured.headers['authorization'], 'Bearer windchat-access');
     expect(prepared.credential, 'short-lived-proxy-token');
     expect(prepared.models.map((model) => model.id), ['deepseek-v4-flash', 'deepseek-v4-pro']);
