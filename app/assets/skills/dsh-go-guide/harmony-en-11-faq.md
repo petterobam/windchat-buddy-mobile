@@ -67,7 +67,7 @@ Adding the app's sign-in patch alone does not enable the services that headless 
 The top of the system actions page says where things stand:
 
 - **On, waiting for the local engine**: start the local engine.
-- **On, works once you're back in 有风 Buddy**: the system doesn't let background apps do these, so come back to 有风 Buddy.
+- On; works once you're back in 有风 Buddy: the system doesn't let background apps do these, so come back to 有风 Buddy.
 - **On, can't connect right now, retrying**: give it a moment.
 - **Not available in this version**: this version doesn't support system actions.
 - **You're connected to a remote host**: switch to **This phone**.
@@ -100,14 +100,15 @@ See [Pets](06-pets.md).
 
 ## A plugin is installed but doesn't show up
 
-Check that the plugin is enabled, and restart the engine if asked. A plugin's native UI needs the 有风 Buddy bridge on the host: this phone's engine has it built in, remote hosts usually don't. A display place may also be turned off in the plugin's details. Plugin panels without a native UI appear in the Plugins group of All features, opening in the app or as Web entries. See [Plugins](08-plugins.md).
+Check that the plugin is enabled, and restart the engine if asked. A plugin's native UI needs the dsh-go bridge on the host: this phone's engine has it built in, remote hosts usually don't. A display place may also be turned off in the plugin's details. Plugin panels without a native UI appear in the Plugins group of All features, opening in the app or as Web entries. See [Plugins](08-plugins.md).
 
 ## What the app sends
 
-<!-- nav: commonSettings,hubPrivacy,usageStatsTitle -->
-`Settings › Privacy and sharing › Send anonymous usage stats` · [Open](dshgo://open/usage-stats)
+有风 Buddy Mobile product analytics is always on and has no user-facing off switch. It reports only device and version facts, platform, and feature outcomes such as model sync, pairing and workspace opens, plus the state needed for offline delivery; it never reports chat text, filenames, full paths, prompts, attachments, meeting captions or tokens. Device registration is always retained.
 
-Usage statistics aren't sent on HarmonyOS for now. The switch is off and locked, and neither the welcome screen nor an upgrade notice offers it.
+On Android, daily totals also include foreground activity, the first day of collection, reported model usage, feature outcomes, and crashes or hangs confirmed by Android. These reports distinguish a real zero from missing data and cannot measure who is online now. Daily reports already received by the server cannot be withdrawn.
+
+These statistics never include accounts, API keys, chat content, character cards, files, prompts, host addresses or the model used, or device identifiers such as phone number or IMEI.
 
 ## The guide doesn't match what I see
 
