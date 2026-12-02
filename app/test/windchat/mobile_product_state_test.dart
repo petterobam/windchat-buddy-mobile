@@ -46,4 +46,37 @@ void main() {
       throwsA(isA<MobileApiException>().having((error) => error.unauthorized, 'unauthorized', isTrue)),
     );
   });
+
+  test('rolling deployment falls back to Desktop model metadata APIs', () async {
+    final calls = <String>[];
+    final api = MobileProductApi(
+      client: MockClient((request) async {
+        calls.add('${request.method} ${request.url.path}');
+        if (request.url.path == '/api/mobile/model-access/v1/prepare') {
+          return http.Response('not found', 404);
+        }
+        if (request.url.path == '/api/model-access/prepare') {
+          return http.Response('{"state":"existing"}', 200);
+        }
+        if (request.url.path == '/api/models') {
+          return http.Response(
+            jsonEncode({
+              'default_model': 'deepseek-v4-flash',
+              'models': [
+                {'id': 'deepseek-v4-flash', 'name': 'V4 Flash'},
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('unexpected', 500);
+      }),
+    );
+
+    final prepared = await api.prepareModels('token');
+
+    expect(calls, ['POST /api/mobile/model-access/v1/prepare', 'POST /api/model-access/prepare', 'GET /api/models']);
+    expect(prepared.credential, isEmpty);
+    expect(prepared.models.single.id, 'deepseek-v4-flash');
+  });
 }

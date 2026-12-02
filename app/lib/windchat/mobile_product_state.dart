@@ -145,18 +145,11 @@ class MobileProductApi {
 
   Future<MobilePreparedModels> prepareModels(String token) async {
     final response = await _client.post(Uri.parse(MobileProductConfig.modelAccessEndpoint), headers: _headers(token));
+    if (response.statusCode == 404 || response.statusCode == 405) {
+      return _prepareModelsWithDesktopCompatibility(token);
+    }
     final body = _check(response, '华策模型同步失败');
-    final rawModels = body['models'];
-    final models = rawModels is List
-        ? [
-            for (final item in rawModels)
-              if (item is Map)
-                MobileModelInfo(
-                  id: item['id']?.toString() ?? '',
-                  name: item['name']?.toString() ?? item['id']?.toString() ?? '',
-                ),
-          ].where((item) => item.id.isNotEmpty).toList(growable: false)
-        : const <MobileModelInfo>[];
+    final models = _models(body);
     final credential = body['credential']?.toString() ?? '';
     if (credential.isEmpty || models.isEmpty) {
       throw const MobileApiException('模型凭据或模型列表缺失');
@@ -169,6 +162,42 @@ class MobileProductApi {
       models: models,
       defaultModel: body['default_model']?.toString() ?? models.first.id,
     );
+  }
+
+  /// Existing AIGC deployments already expose Desktop's prepare + models APIs.
+  /// During a rolling deployment Mobile still gets model metadata and a usable
+  /// selection, while the short-lived proxy endpoint is added server-side.
+  Future<MobilePreparedModels> _prepareModelsWithDesktopCompatibility(String token) async {
+    final prepared = await _client.post(
+      Uri.parse('${MobileProductConfig.apiBase}/model-access/prepare'),
+      headers: _headers(token),
+    );
+    _check(prepared, '华策模型同步失败');
+    final response = await _client.get(Uri.parse('${MobileProductConfig.apiBase}/models'), headers: _headers(token));
+    final body = _check(response, '华策模型同步失败');
+    final models = _models(body);
+    if (models.isEmpty) throw const MobileApiException('模型列表为空');
+    return MobilePreparedModels(
+      credential: '',
+      expiresAt: DateTime.now().add(const Duration(minutes: 5)),
+      proxyBaseUrl: '',
+      models: models,
+      defaultModel: body['default_model']?.toString() ?? models.first.id,
+    );
+  }
+
+  List<MobileModelInfo> _models(Map<String, Object?> body) {
+    final rawModels = body['models'];
+    return rawModels is List
+        ? [
+            for (final item in rawModels)
+              if (item is Map)
+                MobileModelInfo(
+                  id: item['id']?.toString() ?? '',
+                  name: item['name']?.toString() ?? item['id']?.toString() ?? '',
+                ),
+          ].where((item) => item.id.isNotEmpty).toList(growable: false)
+        : const <MobileModelInfo>[];
   }
 
   Future<void> sendEvents(String token, MobileDeviceIdentity identity, List<Map<String, Object?>> events) async {
