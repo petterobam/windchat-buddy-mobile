@@ -345,8 +345,8 @@ List<MarketEntry> marketSection(MarketCatalog official, MarketSection section, M
   ];
 }
 
-/// The app's own version, for `dshGo.minApp`.
-final appVersionProvider = Provider<AppVersion>((ref) => AppVersion.tryParse(AppInfo.version)!);
+/// The DSH Go compatibility version, for `dshGo.minApp`.
+final appVersionProvider = Provider<AppVersion>((ref) => AppVersion.tryParse(AppInfo.compatibilityVersion)!);
 
 /// The version [entry] needs when this app is older: it shows but doesn't
 /// install. Null when it can be installed.

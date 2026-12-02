@@ -198,28 +198,41 @@ void main() {
         return (text: body as String, etag: null);
       };
 
-      final full = await fetchOfficialMarket(get: serve(indexOf: index, sidecarOf: sidecar), refresh: true);
+      final full = await fetchOfficialMarket(
+        get: serve(indexOf: index, sidecarOf: sidecar),
+        refresh: true,
+      );
       expect(full.byName['@dsh-go/media']!.section, MarketSection.official);
       SharedPreferences.setMockInitialValues({});
 
-      final unpublished = await fetchOfficialMarket(get: serve(indexOf: () => http(404), sidecarOf: () => http(404)));
+      final unpublished = await fetchOfficialMarket(
+        get: serve(indexOf: () => http(404), sidecarOf: () => http(404)),
+      );
       expect(unpublished.entries, isEmpty);
 
       await expectLater(
-        fetchOfficialMarket(get: serve(indexOf: () => http(503), sidecarOf: sidecar)),
+        fetchOfficialMarket(
+          get: serve(indexOf: () => http(503), sidecarOf: sidecar),
+        ),
         throwsA(isA<MarketFetchException>().having((e) => e.statusCode, 'status', 503)),
       );
       await expectLater(
-        fetchOfficialMarket(get: serve(indexOf: () => throw const MarketFetchException('offline'), sidecarOf: sidecar)),
+        fetchOfficialMarket(
+          get: serve(indexOf: () => throw const MarketFetchException('offline'), sidecarOf: sidecar),
+        ),
         throwsA(isA<MarketFetchException>()),
       );
       // The sidecar unreachable: an error, not 暂无.
       await expectLater(
-        fetchOfficialMarket(get: serve(indexOf: index, sidecarOf: () => throw const MarketFetchException('offline'))),
+        fetchOfficialMarket(
+          get: serve(indexOf: index, sidecarOf: () => throw const MarketFetchException('offline')),
+        ),
         throwsA(isA<MarketFetchException>()),
       );
       for (final missing in <Object>[() => http(404), '{"schema": 2}']) {
-        final bare = await fetchOfficialMarket(get: serve(indexOf: index, sidecarOf: missing));
+        final bare = await fetchOfficialMarket(
+          get: serve(indexOf: index, sidecarOf: missing),
+        );
         expect(bare.entries, hasLength(5));
         expect(bare.entries.every((e) => e.listing == null && e.section == null), isTrue);
       }
@@ -317,12 +330,12 @@ void main() {
 
     testWidgets('three sections; cards carry the section and the risk', (tester) async {
       await pumpScreen(tester);
-      for (final title in ['官方', '适配 DSH Go', '全部']) {
+      for (final title in ['官方', '适配 有风 Buddy', '全部']) {
         expect(find.widgetWithText(Semantics, title), findsWidgets, reason: title);
       }
       expect(inCard('生图生视频', '官方'), findsOneWidget);
       expect(inCard('生图生视频', '中风险'), findsNothing, reason: 'low risk shows no tag');
-      expect(inCard('天气', '适配 DSH Go'), findsOneWidget);
+      expect(inCard('天气', '适配 有风 Buddy'), findsOneWidget);
       expect(inCard('天气', '中风险'), findsOneWidget);
       expect(inCard('原生助手', '高风险'), findsOneWidget);
       // The tags' colours: amber for medium, red for high.
@@ -347,7 +360,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
       expect(find.text('官方'), findsNothing);
-      expect(find.text('适配 DSH Go'), findsWidgets);
+      expect(find.text('适配 有风 Buddy'), findsWidgets);
       expect(card('天气'), findsOneWidget);
     });
 
@@ -454,9 +467,9 @@ void main() {
     testWidgets('an app older than minApp shows the plugin but no install', (tester) async {
       await pumpScreen(tester);
       await openSheet(tester, '同声翻译');
-      final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, '需要 DSH Go 9.0.0 或更高版本'));
+      final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, '需要 有风 Buddy 9.0.0 或更高版本'));
       expect(button.onPressed, isNull);
-      expect(find.text('需要 DSH Go'), findsOneWidget);
+      expect(find.text('需要 有风 Buddy'), findsOneWidget);
       expect(find.text('安装到本机'), findsNothing);
     });
 
@@ -477,6 +490,8 @@ void main() {
       );
       await pumpScreen(tester);
       await tester.scrollUntilVisible(find.text('提交插件'), 400, scrollable: page);
+      await tester.ensureVisible(find.text('提交插件'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('提交插件'));
       await tester.pumpAndSettle();
       expect(launched, [Uri.parse(marketSubmitUrl).toString()]);

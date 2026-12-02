@@ -28,7 +28,6 @@ import '../plugins/plugin_detail_sheet.dart';
 import '../plugins/plugins_screen.dart';
 import '../plugins/seats/plugin_seat_page.dart';
 import '../plugins/seats/seat_links.dart';
-import '../providers/providers_page.dart';
 import '../remote/remote_screen.dart';
 import '../session/session_artifacts.dart';
 import '../session/session_detail_page.dart';
@@ -387,11 +386,11 @@ final featureSections = <FeatureSection>[
   FeatureSection.localized((l10n) => l10n.commonSettings, [
     FeatureItem.localized(
       id: 'models',
-      title: (l10n) => l10n.catalogModels,
-      summary: (l10n) => l10n.catalogModelsSummary,
+      title: (l10n) => l10n.windChatModelsTitle,
+      summary: (l10n) => l10n.windChatModelsHint,
       icon: AppIcons.providers,
       tile: FeatureKind.models,
-      native: (_) => const ProvidersPage(),
+      native: (_) => const RemoteScreen(),
     ),
     FeatureItem.localized(
       id: 'permission',
@@ -410,8 +409,8 @@ final featureSections = <FeatureSection>[
     ),
     FeatureItem.localized(
       id: 'remote',
-      title: (l10n) => l10n.commonRemoteHost,
-      summary: (l10n) => l10n.catalogRemoteSummary,
+      title: (l10n) => l10n.windChatSettingsTitle,
+      summary: (l10n) => l10n.windChatSettingsSubtitle,
       icon: AppIcons.remoteHosts,
       native: (_) => const RemoteScreen(),
     ),

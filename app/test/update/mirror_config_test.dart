@@ -46,7 +46,7 @@ void main() {
       expect([for (final e in endpoints) e.url.host], isNot(contains('go.dshtui.com')));
     });
 
-    test('the shipped fork disables the upstream DSH Go release feed', () {
+    test('the shipped fork disables the upstream 有风 Buddy release feed', () {
       final shipped = defaultUpdateSources();
       expect(shipped.channel, isNull);
       expect(shipped.feed, isNull);

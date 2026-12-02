@@ -145,11 +145,14 @@ void main() {
       final (runtime, _) = await pump(tester, onRemote: () => remote++);
       expect(find.text('DSH 在哪里运行？'), findsOneWidget);
       expect(find.text('存储约 750 MB · 内存约 300 MB'), findsOneWidget);
-      expect(find.text('推荐'), findsNothing);
-      expect(tester.getSemantics(find.byKey(_local)), isSemantics(isSelected: true));
-      expect(tester.getSemantics(find.byKey(_remote)), isSemantics(isSelected: false));
+      expect(find.text('推荐'), findsOneWidget);
+      expect(tester.getSemantics(find.byKey(_local)), isSemantics(isSelected: false));
+      expect(tester.getSemantics(find.byKey(_remote)), isSemantics(isSelected: true));
       expect(runtime.calls, isEmpty);
 
+      await tester.tap(find.byKey(_local));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.getSemantics(find.byKey(_local)), isSemantics(isSelected: true));
       await tester.tap(find.widgetWithText(FilledButton, '继续'));
       await tester.pump();
       expect(runtime.calls, ['install']);
@@ -246,6 +249,8 @@ void main() {
         onRemote: () {},
         prefs: const OnboardingPrefs(loaded: true, welcomeSeen: true, localDeclined: true),
       );
+      await tester.tap(find.byKey(_local));
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.widgetWithText(FilledButton, '继续'));
       await tester.pump();
       expect(container.read(onboardingPrefsProvider).localDeclined, isFalse);
@@ -294,7 +299,7 @@ void main() {
     List<Override> remote() => [
       secretStoreProvider.overrideWithValue(secrets),
       networkKicksProvider.overrideWithValue(const Stream.empty()),
-      relayBackendProvider.overrideWithValue(FakeRelayBackend()),
+      relayBackendProvider.overrideWithValue(FakeRelayBackend(user: sampleRelayUser)),
       sshTransportFactoryProvider.overrideWithValue(server.connect),
       hostLinkStatusProvider.overrideWith((ref, host) => Stream.value(HostLinkStatus.idle)),
     ];
@@ -333,15 +338,19 @@ void main() {
 
     testWidgets('远程主机 → pick a host → home, nothing installed', (tester) async {
       final (runtime, container) = await pumpGate(tester);
-      expect(find.text('想怎么用 dsh-Go？'), findsOneWidget);
+      expect(find.text('想怎么用 有风 Buddy？'), findsOneWidget);
       await chooseRemote(tester);
       expect(find.byType(RemoteScreen), findsOneWidget);
 
-      await tester.tap(find.text('电脑'));
+      await tester.tap(find.text('家里的 Mac'));
+      await _frames(tester);
+      if (find.text('信任这台主机？').evaluate().isNotEmpty) {
+        await tester.tap(find.text('信任并连接'));
+      }
       await _frames(tester);
       expect(find.byType(RemoteScreen), findsNothing);
       expect(find.text('home'), findsOneWidget);
-      expect(container.read(activeHostProvider), HostRef.ssh(sampleSsh.id));
+      expect(container.read(activeHostProvider), const HostRef.relay('mac', name: '家里的 Mac'));
       expect(container.read(onboardingPrefsProvider).localDeclined, isTrue);
       expect(runtime.calls, isEmpty);
     });
@@ -352,7 +361,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await _frames(tester);
       expect(find.byType(RemoteScreen), findsNothing);
-      expect(find.text('想怎么用 dsh-Go？'), findsOneWidget);
+      expect(find.text('想怎么用 有风 Buddy？'), findsOneWidget);
       expect(container.read(onboardingPrefsProvider).localDeclined, isFalse);
       expect(runtime.calls, isEmpty);
     });

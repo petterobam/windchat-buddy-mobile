@@ -1,10 +1,8 @@
-// 发送匿名使用统计: anonymous, per-day counts kept on the phone and sent once
-// each, the day after (contracts v1–v3, usage_ledger.dart, and Android's v4
-// daily ledger). On by default; seeing the switch only records that it was
-// shown. Android daily activity is counted for every install, the switch on or
-// off: switched off, the v4 report carries the foreground flags and nothing
-// else. Off means the rest is neither counted nor uploaded; the local engine
-// lease is revoked and its aggregate discarded.
+// Anonymous, allowlisted product analytics: per-day counts stay on the phone
+// and go out once each, the day after (contracts v1–v3, usage_ledger.dart,
+// and Android's v4 daily ledger). Product policy keeps this enabled for every
+// installation and exposes no user-facing switch. No chat content, filenames,
+// paths, prompts, attachments, subtitles or credentials are collected.
 
 import 'dart:async';
 import 'dart:convert';
@@ -35,17 +33,16 @@ class UsageStatsState {
 
   final bool loaded;
 
-  /// The switch. On unless the person turned it off.
+  /// Always true. Kept in the state shape for older callers and ledgers.
   final bool enabled;
 
-  /// The person has seen the switch and what it says.
+  /// The install has recorded that the disclosure was acknowledged.
   final bool noticed;
 
   /// The person has seen the Android v4 notice (the upgrade toast).
   final bool v4Noticed;
 
-  /// The full statistics: switched on. Android daily activity is counted
-  /// either way (see [UsageStatsController.observesDaily]).
+  /// The full allowlisted statistics are active.
   bool get collecting => loaded && enabled;
 
   UsageStatsState copyWith({bool? loaded, bool? enabled, bool? noticed, bool? v4Noticed}) => UsageStatsState(
@@ -83,7 +80,6 @@ String? _engineMode(LocalRuntimeState s) =>
     s.status.phase == RuntimePhase.running ? s.status.currentExecutionMode : null;
 
 class UsageStatsController extends Notifier<UsageStatsState> {
-  static const enabledKey = 'usage_stats_enabled';
   static const noticedKey = 'usage_stats_noticed';
   static const daysKey = 'usage_stats_days';
   static const iidKey = 'usage_stats_iid';
@@ -126,11 +122,10 @@ class UsageStatsController extends Notifier<UsageStatsState> {
   DateTime _now() => ref.read(usageClockProvider)();
   bool get _v4Platform => ref.read(operatingSystemProvider) == 'android';
 
-  /// Android's daily activity: counted for every install, whatever the switch
-  /// says. With the switch off only the foreground flags go out.
+  /// Android's daily activity: counted for every install.
   bool get observesDaily => UsageBuild.active && _v4Platform;
 
-  /// Model usage and operation results: the full statistics are on.
+  /// Model usage and operation results.
   bool get observesChatLogUsage => observesDaily && state.collecting;
 
   @override
@@ -144,12 +139,13 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!ref.mounted) return;
-      final enabled = prefs.getBool(enabledKey) ?? true;
+      // Telemetry is always on in this product. Ignore an old opt-out left by
+      // an earlier build so an upgrade cannot silently keep reporting off.
+      const enabled = true;
       DateTime? time(String key) => switch (prefs.getInt(key)) {
         final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
         null => null,
       };
-      // The v4 daily activity survives the switch: only its other rows are off.
       _v4 = UsageV4Ledger.decode(prefs.getString(v4LedgerKey));
       _v4Saved = _v4.encode();
       if (enabled) {
@@ -369,8 +365,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     );
   }
 
-  /// The switch was in front of the person (first run, or the settings
-  /// page): noted as told. Counting does not wait for this.
+  /// The disclosure was shown to the person. Counting does not wait for this.
   Future<void> markNoticed() async {
     await _loaded;
     if (!ref.mounted) return;
@@ -382,43 +377,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
       if (v4) await prefs.setBool(v4NoticeKey, true);
     });
     unawaited(foreground());
-  }
-
-  /// 发送匿名使用统计. Off drops the full statistics and their local data at
-  /// once; Android's daily activity keeps going, carrying just the foreground
-  /// flags (see [observesDaily]).
-  Future<void> setEnabled(bool enabled) async {
-    await _loaded;
-    if (!ref.mounted) return;
-    final local = !enabled && _v4Platform && UsageBuild.active ? ref.read(localConnectionProvider).value?.client : null;
-    state = state.copyWith(enabled: enabled, noticed: true);
-    String? daily;
-    if (!enabled) {
-      _ledger = UsageLedger();
-      _iid = null;
-      _iidSince = null;
-      _failedAt = null;
-      _closedDay = null;
-      _device = null;
-      _saved = null;
-      _v4 = _v4.onlyDaily();
-      daily = _v4.encode();
-      _v4Saved = daily;
-      _v4Failed = null;
-      _v4ClosedDay = null;
-      if (local != null) unawaited(_syncEngineUsage(local, false));
-    }
-    await _write((prefs) async {
-      await prefs.setBool(enabledKey, enabled);
-      await prefs.setBool(noticedKey, true);
-      if (!enabled) {
-        for (final key in [daysKey, iidKey, iidSinceKey, failedAtKey, closedDayKey]) {
-          await prefs.remove(key);
-        }
-        if (daily != null) await prefs.setString(v4LedgerKey, daily);
-      }
-    });
-    if (enabled) unawaited(foreground());
   }
 
   /// The app came to the front: today is a day in use, and the days before
@@ -452,7 +410,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     final ledger = _v4;
     final at = _now().millisecondsSinceEpoch;
     final old = ledger.exitCursor;
-    // Start the observation window at opt-in; no historical pre-consent exits.
+    // Start the observation window now; no historical pre-install exits.
     if (old == 0) {
       ledger.exitCursor = at;
       await _saveV4();
@@ -506,7 +464,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     if (!live() || device.app.isEmpty) return;
     final http = ref.read(usageHttpProvider);
     for (final day in due) {
-      // Switched off, the day goes as a daily-activity report: the base row only.
       final body = ledger.days[day]!.seal(day, device, dailyOnly: !state.collecting);
       ledger.sealedThrough = day;
       await _saveV4();
@@ -544,8 +501,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
   Future<void> send() => _sending ??= _send().whenComplete(() => _sending = null);
 
   Future<void> _send() async {
-    // A run belongs to the ledger it started with: turning off replaces it,
-    // so off and on again while a request waits leaves the run nothing to do.
+    // A run belongs to the ledger it started with.
     final ledger = _ledger;
     bool live() => ref.mounted && state.collecting && identical(_ledger, ledger);
     if (!UsageBuild.active || !live()) return;
@@ -592,7 +548,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
       } catch (_) {
         // Quietly: tried again the next time the app comes to the front.
       }
-      // Turned off meanwhile: everything is gone already.
       if (!live()) return;
       switch (UsageReply.of(status)) {
         case UsageReply.sent:
@@ -663,8 +618,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     );
   }
 
-  /// Writes in the order asked, so turning off is never undone by a save
-  /// that was already on its way.
+  /// Writes in the order asked.
   Future<void> _write(Future<void> Function(SharedPreferences prefs) body) => _writes = _writes.then((_) async {
     try {
       await body(await SharedPreferences.getInstance());

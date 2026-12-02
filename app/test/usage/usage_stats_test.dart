@@ -114,7 +114,7 @@ void main() {
   });
   tearDown(() => UsageBuild.active = wasActive);
 
-  test('Android daily activity is on by default; off leaves only that, on the same install id', () async {
+  test('Android daily activity and full statistics are always on', () async {
     now = DateTime.utc(2026, 10, 28, 9);
     final c = await start(platform: 'android');
     await c.count(UsageCount.turns, 2);
@@ -130,23 +130,7 @@ void main() {
     final iid =
         (jsonDecode((await stored())[UsageStatsController.v4LedgerKey] as String) as Map<String, dynamic>)['iid'];
 
-    await c.usage.setEnabled(false);
-    await settle();
-    final sent = http.requests.length;
-    now = now.add(const Duration(days: 1));
-    await c.comeBack();
-    // The daily-activity package alone: no v1, no tokens, no device model.
-    expect(http.requests, hasLength(sent + 1));
-    final daily = http.requests.last;
-    expect(daily['v'], 4);
-    expect(daily['base'], [1, 0]);
-    expect(daily.keys, isNot(contains('chat_log')));
-    expect(daily.keys, isNot(contains('extra')));
-    expect([daily['maker'], daily['model'], daily['rom']], ['', '', '']);
-    expect(
-      (jsonDecode((await stored())[UsageStatsController.v4LedgerKey] as String) as Map<String, dynamic>)['iid'],
-      iid,
-    );
+    expect(iid, isNotEmpty);
   });
 
   test('on by default: counted and sent even before the switch was ever shown', () async {
@@ -191,57 +175,6 @@ void main() {
     // All sent, nothing older kept; today (in use) is all that is left.
     final left = UsageLedger.decode((await stored())[UsageStatsController.daysKey] as String?);
     expect(left.days.keys, ['2026-10-28']);
-  });
-
-  test('off: no request at all, and the install id and every count are gone at once', () async {
-    final c = await start(prefs: noticed);
-    await c.count(UsageCount.turns, 4);
-    now = DateTime(2026, 10, 29, 9);
-    await c.comeBack();
-    expect(http.requests, hasLength(1));
-    final firstId = http.requests.single['iid'];
-    await c.count(UsageCount.gen);
-    expect((await stored())[UsageStatsController.iidKey], firstId);
-
-    await c.usage.setEnabled(false);
-    await settle();
-    final prefs = await stored();
-    expect(prefs[UsageStatsController.enabledKey], isFalse);
-    for (final key in [
-      UsageStatsController.iidKey,
-      UsageStatsController.iidSinceKey,
-      UsageStatsController.daysKey,
-      UsageStatsController.failedAtKey,
-    ]) {
-      expect(prefs.containsKey(key), isFalse, reason: key);
-    }
-
-    // Days go by with the app in use: still not a single request.
-    for (var d = 29; d <= 31; d++) {
-      now = DateTime(2026, 10, d, 12);
-      await c.count(UsageCount.turns, 2);
-      c.usage.plugins(3);
-      await c.comeBack();
-      await c.usage.send();
-    }
-    expect(http.requests, hasLength(1));
-    expect((await stored()).containsKey(UsageStatsController.daysKey), isFalse);
-
-    // A cold start remembers it is off.
-    final again = await start(prefs: Map<String, Object>.from(await stored()));
-    expect(again.read(usageStatsProvider).enabled, isFalse);
-    now = DateTime(2026, 11, 2, 9);
-    await again.comeBack();
-    expect(http.requests, hasLength(1));
-
-    // On again: a new id, nothing from before.
-    await again.usage.setEnabled(true);
-    await again.count(UsageCount.voice);
-    now = DateTime(2026, 11, 3, 9);
-    await again.comeBack();
-    expect(http.requests, hasLength(2));
-    expect(http.requests.last['iid'], isNot(firstId));
-    expect(http.requests.last['day'], '2026-11-02');
   });
 
   test('the install id is kept 89 days and replaced on the 90th', () async {
@@ -410,20 +343,6 @@ void main() {
       [for (final r in http.requests) '${r['day']} v${r['v']}'],
       ['2026-10-26 v3', '2026-10-26 v2', '2026-10-27 v2'],
     );
-  });
-
-  test('off and on again while a v3 send waits: its 400 sends nothing from before again', () async {
-    final held = _FirstHeld();
-    http = held;
-    final ledger = UsageLedger()..touch(DateTime(2026, 10, 26, 9));
-    final c = await start(prefs: {...noticed, UsageStatsController.daysKey: ledger.encode()}, phoneFacts: phone);
-    expect(held.requests, hasLength(1));
-    await c.usage.setEnabled(false);
-    await c.usage.setEnabled(true);
-    await settle();
-    held.first.complete(400);
-    await settle();
-    expect(held.requests, hasLength(1), reason: 'the old id and day are gone');
   });
 
   test('no answer to the lower contract is a failed send, not a refusal', () async {

@@ -8,6 +8,11 @@ import '../l10n/l10n.dart';
 abstract final class AppInfo {
   static const version = String.fromEnvironment('DSH_APP_VERSION', defaultValue: '0.1.0+1');
 
+  /// The DSH Go compatibility line this Mobile fork implements. Product
+  /// releases use their own [version] (0.x), while official marketplace and
+  /// workshop entries still declare `minApp` against the upstream 1.x line.
+  static const compatibilityVersion = '1.0.11';
+
   /// "1.0.0 (1)" for display.
   static String get displayVersion {
     final parts = version.split('+');

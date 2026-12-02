@@ -185,19 +185,4 @@ void main() {
     );
     expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
   });
-
-  test('turned off, the server hears nothing', () async {
-    final c = await start({UsageStatsController.noticedKey: true});
-    final usage = c.read(usageStatsProvider.notifier);
-    usage.count(UsageCount.turns);
-    await settle();
-    await usage.setEnabled(false);
-    for (var d = 29; d <= 31; d++) {
-      now = DateTime(2026, 10, d, 9);
-      usage.count(UsageCount.turns);
-      resume!();
-      await settle();
-    }
-    expect(received, isEmpty);
-  });
 }

@@ -94,10 +94,10 @@ class BrandLockup extends StatelessWidget {
   /// Gap between the glyph and the word / word size.
   static const gapScale = 0.36;
 
-  /// A square illustrated mark carries more visual weight above its baseline
-  /// than the old contour glyph did; adjust its baseline by this fraction of
-  /// its height.
-  static const baselineLift = 0.06;
+  /// The new square mark is already optically centred inside its box, so the
+  /// baseline needs no extra lift. Keep this token for callers that tune future
+  /// mark assets without changing the layout formula.
+  static const baselineLift = 0.0;
 
   /// x-height and cap height of the system sans, in ems (Roboto: 1082 and 1456 of
   /// 2048 units).

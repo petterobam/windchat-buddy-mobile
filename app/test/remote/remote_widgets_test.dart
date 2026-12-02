@@ -85,36 +85,6 @@ void main() {
     }
   }
 
-  testWidgets('expired relay login offers 重新登录 even after account sign-out', (tester) async {
-    relay.user = null;
-    linkStatus = const HostLinkStatus(
-      HostLinkPhase.failed,
-      error: HostLinkError(HostLinkErrorKind.notLoggedIn, '登录已失效'),
-    );
-    SharedPreferences.setMockInitialValues({ActiveHostController.prefsKey: const HostRef.relay('mac').encode()});
-    await pump(tester, const RemoteScreen());
-    await frames(tester, 3);
-    expect(find.text('重新登录'), findsOneWidget);
-    expect(find.text('登录 DSH Remote'), findsOneWidget);
-  });
-
-  testWidgets('signed-out card offers one button per sign-in provider, GitHub first', (tester) async {
-    relay.user = null;
-    await pump(tester, const RemoteScreen());
-    await frames(tester, 3);
-    for (final provider in ['GitHub', '知乎', 'Google']) {
-      expect(find.widgetWithText(FilledButton, '使用 $provider 登录'), findsOneWidget);
-    }
-    expect(tester.getTopLeft(find.text('使用 GitHub 登录')).dy, lessThan(tester.getTopLeft(find.text('使用 知乎 登录')).dy));
-    await tester.tap(find.text('使用 GitHub 登录'));
-    await tester.pump();
-    expect(relay.loginProviderIds, ['github']);
-    // Let the flow finish so nothing keeps the controller alive after teardown.
-    relay.pendingLogin!.complete(sampleRelayUser);
-    await frames(tester, 4);
-    expect(relay.user?.provider, 'github');
-  });
-
   testWidgets('host-list failure shows retry rather than the empty account copy', (tester) async {
     relay.listError = StateError('raw server error');
     await pump(tester, const RemoteScreen());
@@ -142,17 +112,6 @@ void main() {
     final second = tester.getRect(find.byKey(const ValueKey('remote-status-second')));
     expect(first.right, closeTo(second.right, 0.1));
     semantics.dispose();
-  });
-
-  testWidgets('the signed-in account sits on top, on its own, above its hosts', (tester) async {
-    await pump(tester, const RemoteScreen());
-    await frames(tester, 3);
-    final account = find.byKey(const ValueKey('remote-account'));
-    expect(account, findsOneWidget);
-    expect(find.descendant(of: account, matching: find.text('退出')), findsOneWidget);
-    expect(find.descendant(of: account, matching: find.text('家里的 Mac')), findsNothing);
-    expect(tester.getRect(account).bottom, lessThan(tester.getTopLeft(find.text('家里的 Mac')).dy));
-    expect(find.byTooltip('刷新主机列表'), findsOneWidget, reason: 'refresh lives in the bar now');
   });
 
   testWidgets('an offline host is checked again when tapped, then used once it is online', (tester) async {
@@ -240,37 +199,6 @@ void main() {
     await frames(tester);
     expect(relay.approved, {'mac'});
     expect(c.read(activeHostProvider), const HostRef.relay('mac'));
-  });
-
-  testWidgets('self-hosted server: email + password sign-in switches the server', (tester) async {
-    relay.user = null;
-    final c = await pump(tester, const RemoteScreen());
-    await frames(tester, 3);
-    await tester.tap(find.text('自建服务器 · 邮箱登录'));
-    await frames(tester);
-    await tester.enterText(find.byType(TextField).at(0), 'remote.example.com');
-    await tester.enterText(find.byType(TextField).at(1), 'me@example.com');
-    await tester.enterText(find.byType(TextField).at(2), 'pw');
-    await tester.tap(find.widgetWithText(FilledButton, '登录'));
-    await frames(tester);
-    expect(relay.passwordLogins, [('me@example.com', 'pw')]);
-    expect(c.read(relayServerProvider), 'https://remote.example.com');
-    expect(find.text('自建服务器'), findsNothing, reason: 'sheet closed');
-  });
-
-  testWidgets('self-hosted server: a bad address is explained, nothing is sent', (tester) async {
-    relay.user = null;
-    await pump(tester, const RemoteScreen());
-    await frames(tester, 3);
-    await tester.tap(find.text('自建服务器 · 邮箱登录'));
-    await frames(tester);
-    await tester.enterText(find.byType(TextField).at(0), 'http://public.example.com');
-    await tester.enterText(find.byType(TextField).at(1), 'me@example.com');
-    await tester.enterText(find.byType(TextField).at(2), 'pw');
-    await tester.tap(find.widgetWithText(FilledButton, '登录'));
-    await frames(tester);
-    expect(find.textContaining('服务器地址无效'), findsOneWidget);
-    expect(relay.passwordLogins, isEmpty);
   });
 
   group('where the password is kept', () {

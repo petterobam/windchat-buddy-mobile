@@ -30406,7 +30406,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get windChatSettingsTitle => '有风 Buddy Mobile';
+  String get windChatSettingsTitle => 'Connect to my 有风 Buddy';
 
   @override
   String get windChatSettingsSubtitle => 'Connect to 有风 Buddy, and work with projects, workspaces and sessions';

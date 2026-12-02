@@ -111,7 +111,7 @@ void useSavedHost() {
 List<Override> remoteOverrides() => [
   secretStoreProvider.overrideWithValue(MemorySecretStore()),
   networkKicksProvider.overrideWithValue(const Stream.empty()),
-  relayBackendProvider.overrideWithValue(FakeRelayBackend()),
+  relayBackendProvider.overrideWithValue(FakeRelayBackend(user: sampleRelayUser)),
   sshTransportFactoryProvider.overrideWithValue(FakeSshServer().connect),
   hostLinkStatusProvider.overrideWith((ref, host) => Stream.value(HostLinkStatus.idle)),
 ];
@@ -168,7 +168,7 @@ Future<GateRig> pumpGate(
   return GateRig(fake, account, ProviderScope.containerOf(tester.element(find.byType(RootGate))), starts);
 }
 
-/// 外观's 继续, then 跳过 on 想让 DSH Go 帮你做哪些事: on to what comes next.
+/// 外观's 继续, then 跳过 on 想让 有风 Buddy 帮你做哪些事: on to what comes next.
 Future<void> pastAppearance(WidgetTester tester) async {
   await tester.tap(find.widgetWithText(FilledButton, '继续'));
   await frames(tester);
@@ -178,6 +178,8 @@ Future<void> pastAppearance(WidgetTester tester) async {
 
 /// On the choice: 「本机」 is suggested on a roomy phone; 继续.
 Future<void> chooseThisPhone(WidgetTester tester, {bool keepNotice = false}) async {
+  await tester.tap(find.byKey(const ValueKey('runtime-option-local')));
+  await frames(tester, 2);
   await tester.tap(find.widgetWithText(FilledButton, '继续'));
   await frames(tester);
   if (!keepNotice) await closeUsagePrivacyNotice(tester);

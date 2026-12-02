@@ -188,6 +188,9 @@ void main() {
       await tester.pump();
     }
     expect(font(), startsWith('tavern-card-font-'));
+    // FontLoader reports the loaded family over the system-font channel; let
+    // that callback enqueue and drain its relayout before the tree is torn down.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
   });
 }

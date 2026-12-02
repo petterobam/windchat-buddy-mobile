@@ -11,6 +11,7 @@ import 'package:dsh_app/ui/providers/provider_detail_page.dart';
 import 'package:dsh_app/ui/providers/provider_form_page.dart';
 import 'package:dsh_app/ui/providers/provider_widgets.dart' show Monogram;
 import 'package:dsh_app/ui/providers/providers_page.dart';
+import 'package:dsh_app/ui/remote/remote_screen.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -33,15 +34,15 @@ Future<void> _pump(WidgetTester tester, Widget home, List<Override> overrides) a
 }
 
 void main() {
-  testWidgets('the settings hub has a 模型 row in AI', (tester) async {
+  testWidgets('the settings hub has a 华策模型 row in AI', (tester) async {
     await _pump(tester, const SettingsScreen(), providerOverrides(sampleBackend()));
-    await tester.scrollUntilVisible(find.text('模型'), 200);
+    await tester.scrollUntilVisible(find.text('华策模型'), 200);
     await settle(tester);
-    final group = find.ancestor(of: find.text('模型'), matching: find.byType(Column));
+    final group = find.ancestor(of: find.text('华策模型'), matching: find.byType(Column));
     expect(find.descendant(of: group, matching: find.text('权限')), findsWidgets);
-    await tester.tap(find.text('模型'));
+    await tester.tap(find.text('华策模型'));
     await settle(tester);
-    expect(find.byType(ProvidersPage), findsOneWidget);
+    expect(find.byType(RemoteScreen), findsWidgets);
   });
 
   group('list', () {

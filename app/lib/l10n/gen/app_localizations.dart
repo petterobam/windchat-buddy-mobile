@@ -52617,7 +52617,7 @@ abstract class L10n {
   /// No description provided for @windChatSettingsTitle.
   ///
   /// In zh, this message translates to:
-  /// **'有风 Buddy 移动端'**
+  /// **'连接我的有风 Buddy'**
   String get windChatSettingsTitle;
 
   /// No description provided for @windChatSettingsSubtitle.

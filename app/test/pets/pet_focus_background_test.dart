@@ -51,14 +51,24 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: PetStage(sessionId: 'a', child: SizedBox.expand())),
+        child: const MaterialApp(
+          home: PetStage(sessionId: 'a', child: SizedBox.expand()),
+        ),
       ),
     );
     await tester.pump();
     expect(container.read(petFocusProvider)?.sessionId, 'a');
     expect(container.read(petFocusProvider)?.running, isTrue);
 
-    addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    addTearDown(() {
+      if (tester.binding.lifecycleState == AppLifecycleState.paused) {
+        for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+      } else {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      }
+    });
     for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
       tester.binding.handleAppLifecycleStateChanged(state);
     }

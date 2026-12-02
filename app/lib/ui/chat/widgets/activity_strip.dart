@@ -230,9 +230,9 @@ class _ActivityStripState extends State<ActivityStrip> {
             duration: AppMotion.of(context, AppMotion.standard),
             curve: AppMotion.std,
             builder: (context, t, _) => Padding(
-              // 9 + whale: the tail's own air makes up the difference; without
-              // it both ends are 14.
-              padding: EdgeInsets.fromLTRB(14 - 5 * t, 6, 14, 6),
+              // The 20 dp flower plus its 6 dp gap puts the text at 40 dp,
+              // matching the dock's textStart. Without it the text sits at 14.
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
               child: Row(
                 children: [
                   if (t > 0)

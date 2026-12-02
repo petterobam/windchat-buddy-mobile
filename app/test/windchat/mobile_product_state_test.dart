@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dsh_app/usage/usage_ledger.dart' show UsageDevice;
 import 'package:dsh_app/windchat/mobile_product_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -78,5 +79,43 @@ void main() {
     expect(calls, ['POST /api/mobile/model-access/v1/prepare', 'POST /api/model-access/prepare', 'GET /api/models']);
     expect(prepared.credential, isEmpty);
     expect(prepared.models.single.id, 'deepseek-v4-flash');
+  });
+
+  test('analytics retries older usage schema with mobile client kind', () async {
+    final bodies = <String>[];
+    final api = MobileProductApi(
+      client: MockClient((request) async {
+        bodies.add(request.body);
+        if (bodies.length == 1) {
+          return http.Response('{"detail":[{"loc":["body","events",0,"source"]}]}', 422);
+        }
+        return http.Response(
+          '{"accepted":1,"duplicates":0,"intervals_accepted":0,"intervals_duplicates":0,"rejected":[],"snapshot_accepted":false,"server_time":"2026-12-03T00:00:00Z"}',
+          200,
+        );
+      }),
+    );
+    final identity = MobileDeviceIdentity(
+      installationId: '123e4567-e89b-42d3-a456-426614174301',
+      deviceId: '123e4567-e89b-42d3-a456-426614174302',
+      device: const UsageDevice(app: '0.1.0', abi: 'arm64-v8a'),
+    );
+
+    await api.sendEvents('token', identity, [
+      {
+        'event_id': 'event-12345678',
+        'occurred_at': '2026-12-03T00:00:00Z',
+        'source': 'mobile',
+        'name': 'mobile.app_open',
+        'subject': {'type': 'app', 'id': 'mobile'},
+        'context': <String, Object?>{},
+        'attributes': {'platform': 'android'},
+      },
+    ]);
+
+    expect(bodies, hasLength(2));
+    expect(bodies[0], contains('"source":"mobile"'));
+    expect(bodies[1], contains('"source":"desktop_plugin"'));
+    expect(bodies[1], contains('"client_kind":"mobile"'));
   });
 }

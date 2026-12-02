@@ -28813,7 +28813,7 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get windChatSettingsTitle => '有风 Buddy 移动端';
+  String get windChatSettingsTitle => '连接我的有风 Buddy';
 
   @override
   String get windChatSettingsSubtitle => '连接电脑端，操作项目、工作区与会话';

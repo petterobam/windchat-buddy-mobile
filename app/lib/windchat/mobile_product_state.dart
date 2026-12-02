@@ -201,17 +201,40 @@ class MobileProductApi {
   }
 
   Future<void> sendEvents(String token, MobileDeviceIdentity identity, List<Map<String, Object?>> events) async {
-    final response = await _client.post(
+    Future<http.Response> post(List<Map<String, Object?>> batch) => _client.post(
       Uri.parse(MobileProductConfig.usageEndpoint),
-      headers: {..._headers(token), 'X-Buddy-Installation-Id': identity.installationId},
+      headers: {
+        ..._headers(token),
+        'X-Buddy-Installation-Id': identity.installationId,
+        'X-DSH-Desktop-Installation-Id': identity.installationId,
+      },
       body: jsonEncode({
         'schema_version': 1,
         'batch_id': _uuid(),
-        'events': events,
+        'events': batch,
         'intervals': const [],
         'snapshot': null,
       }),
     );
+    var response = await post(events);
+    // Until the mobile-aware schema reaches production, older servers reject
+    // source=mobile. Re-label the same allowlisted events as plugin telemetry
+    // with client_kind=mobile so the durable queue can still drain.
+    if (response.statusCode == 422 && response.body.contains('"source"')) {
+      response = await post([
+        for (final event in events)
+          {
+            ...event,
+            'source': 'desktop_plugin',
+            'attributes': {
+              ...(event['attributes'] is Map
+                  ? (event['attributes']! as Map).cast<String, Object?>()
+                  : const <String, Object?>{}),
+              'client_kind': 'mobile',
+            },
+          },
+      ]);
+    }
     _check(response, '移动端事件上报失败');
   }
 
@@ -391,6 +414,7 @@ class MobileAnalyticsController extends Notifier<MobileAnalyticsState> {
   Future<void> _load() async {
     if (_loaded) return;
     final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) return;
     final raw = prefs.getString(_queueKey);
     if (raw != null && raw.isNotEmpty) {
       try {
@@ -417,10 +441,11 @@ class MobileAnalyticsController extends Notifier<MobileAnalyticsState> {
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_queueKey, jsonEncode(_queue));
+    if (!ref.mounted) return;
     state = MobileAnalyticsState(queueLength: _queue.length, lastError: state.lastError);
   }
 
-  String? get _userId => ref.read(windChatAuthProvider).value?.user?.id;
+  String? get _userId => ref.mounted ? ref.read(windChatAuthProvider).value?.user?.id : null;
 
   void track(
     String name, {
@@ -470,8 +495,10 @@ class MobileAnalyticsController extends Notifier<MobileAnalyticsState> {
     _flushing = true;
     try {
       final token = await ref.read(windChatAuthProvider.notifier).validAccessToken();
+      if (!ref.mounted) return;
       if (token == null) return;
       _identity ??= await ref.read(mobileIdentityStoreProvider).readOrCreate();
+      if (!ref.mounted) return;
       final identity = _identity!;
       final deviceFacts = <String, Object?>{
         'app_version': AppInfo.version.split('+').first,
@@ -494,12 +521,13 @@ class MobileAnalyticsController extends Notifier<MobileAnalyticsState> {
           },
       ];
       await ref.read(mobileProductApiProvider).sendEvents(token, identity, batch);
+      if (!ref.mounted) return;
       final ids = batch.map((event) => event['event_id']).toSet();
       _queue.removeWhere((event) => ids.contains(event['event_id']));
       state = MobileAnalyticsState(queueLength: _queue.length);
       await _save();
     } catch (error) {
-      state = MobileAnalyticsState(queueLength: _queue.length, lastError: '$error');
+      if (ref.mounted) state = MobileAnalyticsState(queueLength: _queue.length, lastError: '$error');
     } finally {
       _flushing = false;
     }
