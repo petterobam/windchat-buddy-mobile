@@ -99,11 +99,10 @@ void main() {
       expect(c.phase, LaunchPhase.playing);
       expect(channel.calls, isNot(contains('reveal')));
       await tester.pump();
-      // No plate to dissolve: the whale starts from the plain mark, centred on the system's square.
-      expect(whaleOf(tester).scene.icon, isNull);
-      expect(whaleOf(tester).cover, _systemRect);
+      // No plate to dissolve: the brand mark starts on the measured square.
+      expect(motionOf(tester).icon, _systemRect);
       await tester.pump(const Duration(milliseconds: 120));
-      expect(whaleMs(tester), closeTo(120, 1));
+      expect(motionMs(tester), closeTo(120, 1));
       await finish(tester, c);
     });
 
@@ -114,7 +113,6 @@ void main() {
       expect(_iconOpacity(tester), 0);
       await tester.pump();
       expect(c.phase, LaunchPhase.playing);
-      expect(whaleOf(tester).scene.icon, isNull);
       await finish(tester, c);
     });
 
@@ -136,9 +134,8 @@ void main() {
         expect(_iconOpacity(tester), 1);
         await c.handOver(_systemRect, removed: true);
         await tester.pump();
-        // The whale starts on that same icon, in the same square, and dissolves its plate.
-        expect(whaleOf(tester).scene.icon, same(c.snapshot.icon));
-        expect(whaleOf(tester).cover, _systemRect);
+        // The brand motion starts in that same square and keeps the native hand-over continuous.
+        expect(motionOf(tester).icon, _systemRect);
         await finish(tester, c);
       });
     }

@@ -1,5 +1,5 @@
 // The activity pill above the composer (light + dark): every state it can be
-// in, the four whale-tail speed levels, and its behaviour (long-press stats,
+// in, the four flower-pulse speed levels, and its behaviour (long-press stats,
 // copy rotation, level changes waiting for the loop, reduced motion, the
 // compaction state coming from the run pulse).
 // Regenerate with
@@ -105,7 +105,6 @@ Future<void> pumpSheet(
 void main() {
   setUpAll(() async {
     await loadTestFonts();
-    await WhaleSprites.load();
   });
 
   setUp(() => runClock = () => now);

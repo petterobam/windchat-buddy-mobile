@@ -1,25 +1,35 @@
 # 品牌与吉祥物素材
 
-DSH Go 的源码以 AGPL-3.0 发布（见 [LICENSE](LICENSE)），但下面这些品牌和美术素材**不在 AGPL-3.0 授权范围内**。它们的版权归 ccch1mneyyy（DSH-TUI）所有，保留所有权利。
+有风 Buddy Mobile 的源码以 AGPL-3.0 发布（见 [LICENSE](LICENSE)）。品牌图形与角色素材的发布权、商标权和角色授权独立于代码许可证，正式上架前应由项目方按华策品牌规范确认。
 
-你可以为了构建、测试和运行本仓库而使用它们。如果你以修改版或衍生作品的身份再发布，请换成自己的名称和素材。
+## 当前品牌（有风 Buddy Mobile）
 
-| 素材 | 位置 | 来源 |
+| 素材 | 位置 | 说明 |
 |---|---|---|
-| DSH Go 品牌标识（鱼尾与气泡） | `app/assets/brand/`；由它生成的 `app/lib/ui/shell/brand_glyph.g.dart`、启动图标 `app/android/app/src/main/res/mipmap-*/`、`drawable/ic_launcher_*`，鸿蒙的 `app/ohos/AppScope/resources/base/media/`、`app/ohos/entry/src/main/resources/base/media/`（`tooling/ohos/make-launcher-icons.py`） | DSH Go 自己的品牌图形 |
-| Deepy 小鲸鱼（像素鲸鱼桌宠） | 源文件 `app/tool/pet_src/deepy-whale/`；宠物包 `app/assets/pets/deepy-whale/` | DSH-TUI 的吉祥物。源文件按 [Clawd on Desk](https://github.com/rullerzhou-afk/clawd-on-desk) 的主题包格式制作，只沿用了它的格式 |
-| 小粉鱼（半身桌宠） | 原图与构建脚本 `app/tool/pet_src/pink-fish/`；宠物包 `app/assets/pets/pink-fish/` | ccch1mneyyy 用 AI 生成的原创形象；动画帧由 GPT 生图在原图上逐帧绘制 |
-| 鲸娘（像素鲸鱼娘表情） | 源文件 `app/tool/pet_src/whale-girl/`（`index.html` 是 https://dshtui.com/pets/whale-girl-emoji/ 原页面，里面有事件对应关系和逐帧时长）；宠物包 `app/assets/pets/whale-girl/`；求 Star 弹窗的贴纸 `app/assets/star/star_whale.webp`、满月纪念贴纸 `app/assets/star/star_month1.webp` | DSH-TUI 的吉祥物，最初发布在 dshtui.com |
+| 有风 Buddy / 花小呆毛绒图标 | `app/assets/brand/windbuddy-*.png`；生成母版 `app/assets/brand/source/`；启动图标 `app/android/app/src/main/res/mipmap-*/`、`drawable/ic_launcher_*`；iOS AppIcon / LaunchIcon；鸿蒙图标 `app/ohos/` | 以花小呆为角色入口，华策红印章虚化为底图，青金风带表达 Agent 调度。设计与使用规则见 [docs/brand/README.md](docs/brand/README.md) |
+| 华策印章参考图 | `app/assets/brand/source/huace-seal.jpg` | 项目方提供的公司标识参考；正式图标中作为虚化背景使用 |
+| 电脑端连接插件图标 | `icon.png`、`packages/plugin/icon.png`、插件仓库 `docs/logo.png` | 与移动端共享底色和花小呆，右下为手机连接徽章 |
 
-鲸鱼尾巴图形（`app/assets/whale/`，源文件 `app/tool/whale_src/`）：其中一个是 DeepSeek 的官方图标，版权和商标归 DeepSeek 所有，仅用于表明本应用连接的是 DeepSeek 服务；其余几张是基于它的二创。它们同样不在 AGPL-3.0 授权范围内。如果权利人提出要求，我们会替换。
+品牌栅格母版由华策 MaaS 生图模型 `openai/gpt-image-2` 根据项目方提供的花小呆与华策印章参考图生成；`app/tool/make_windbuddy_brand.py` 只做裁切、留白、插件徽章和平台尺寸派生。生图参数、Key 来源和失败排查见 [docs/brand/image-generation.md](docs/brand/image-generation.md)。
 
-这些鲸鱼形象是 DSH-TUI 自己的非官方形象，和 DeepSeek 没有关系，也不代表 DeepSeek。
+## 上游遗留素材
 
-go.dshtui.com 首页（`site/home/`）由社区开发者 ClayGao233 / 采云师烧饼制作，网页本身的来源和使用条件见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。其中的 `dist/assets/dsh-go.svg`（`app/assets/brand/tile.svg` 的副本）、`dist/assets/dsh-go-pop.svg`（由品牌图形改出的立体版）、`dist/assets/author/share.png`（`docs/assets/social-preview.png` 的副本）和功能展示图里的品牌图形、鲸娘形象同样适用本页的条件。
+以下素材来自 DSH-TUI / DeepSeek 生态，不属于有风 Buddy 的新品牌，也不在本项目的商标授权范围内。移动端已不再用它们作为启动动画、应用图标或运行中的活动指示器；仍保留在源码中的部分仅供上游兼容、测试或历史参考。
+
+| 素材 | 位置 | 来源与处理 |
+|---|---|---|
+| Deepy 小鲸鱼（像素桌宠） | `app/tool/pet_src/deepy-whale/`、`app/assets/pets/deepy-whale/` | DSH-TUI 吉祥物；后续由花小呆官方角色素材替换 |
+| 小粉鱼（半身桌宠） | `app/tool/pet_src/pink-fish/`、`app/assets/pets/pink-fish/` | ccch1mneyyy 的原创形象；后续由花小呆表情/动作包替换 |
+| 鲸娘（像素鲸鱼娘表情） | `app/tool/pet_src/whale-girl/`、`app/assets/pets/whale-girl/`、`app/assets/star/star_whale.webp`、`star_month1.webp` | DSH-TUI 吉祥物；新品牌不再新增使用，待花小呆授权素材替换 |
+| 旧 DSH Go 鱼尾品牌 | Git 历史中的 `app/assets/brand/glyph-*.svg`、`tile.svg`、`brand_glyph.g.dart`、`make_brand_mark.py` | 已从当前工作树移除；不再作为有风 Buddy 的启动、侧栏或分享图形 |
+
+旧鲸鱼素材的版权归各自作者，具体第三方声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。如果继续保留用于兼容测试，不得在对外发布的 App、商店截图、官网或插件广场中作为有风 Buddy 品牌出现。
+
+go.dshtui.com 首页（`site/home/`）由社区开发者 ClayGao233 / 采云师烧饼制作，网页本身的来源和使用条件见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。其中的旧版 DSH Go 品牌图形、`dist/assets/dsh-go-pop.svg`、`dist/assets/author/share.png`（`docs/assets/social-preview.png` 的副本）和功能展示图里的鲸娘形象同样适用本页的条件；它们不得用于有风 Buddy Mobile 的新品牌物料。
 
 仓库首页 README 用到的展示素材 `docs/assets/`（首图、社交预览图、桌宠动图、社群二维码）同样适用本页的条件：可以随本仓库一起查看和转载介绍，不要用在你自己发布的产品上。
 
-宠物包由 `app/tool/make_pet_pack.py` 从 `app/tool/pet_src/` 生成，品牌图形的代码由 `app/tool/make_brand_mark.py` 从 `app/assets/brand/` 生成。工具脚本本身和其他源码一样，以 AGPL-3.0 发布。
+宠物包由 `app/tool/make_pet_pack.py` 从 `app/tool/pet_src/` 生成。当前品牌图形母版保存在 `app/assets/brand/source/`，平台文件由 `app/tool/make_windbuddy_brand.py` 派生。工具脚本本身和其他源码一样，以 AGPL-3.0 发布。
 
 伙伴小屋的 Live2D 素材不在这个仓库和 APK 里：Cubism Core（Live2D 专有许可）、Cubism Web Framework（Live2D Open Software License）和角色模型都打成单独的素材包，用时才放进手机，见 [docs/design/companion.md](docs/design/companion.md)。模型的作者和授权写在素材包的 `character.json` 里，App 菜单底部原样显示。
 

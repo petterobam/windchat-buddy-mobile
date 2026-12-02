@@ -46,7 +46,7 @@ Android: follow the guide to turn off battery optimization, keep the "engine run
 
 On supported Android app versions, **Silent audio protection** and **Background location protection** can be enabled separately. Both switches are off by default and work only while a local task runs and the app is in the background. They may use more battery and do not prevent the system from pausing or stopping a task. Older app versions don’t show these switches.
 
-Turning on location protection asks for approximate location if it hasn’t already been granted. On Android 10 and later, select “Allow all the time.” If the prompt doesn’t offer it or you only allowed access while using the app, tap **Current status** to open system settings and choose “Allow all the time” under Location in DSH Go’s Permissions. Denying access leaves the preference on but location protection inactive. If system location services are off, tap the status to open their settings. This feature doesn’t save or send coordinates. Turning the switch off stops location updates without revoking system permission; revoke it in system settings.
+Turning on location protection asks for approximate location if it hasn’t already been granted. On Android 10 and later, select “Allow all the time.” If the prompt doesn’t offer it or you only allowed access while using the app, tap **Current status** to open system settings and choose “Allow all the time” under Location in 有风 Buddy’s Permissions. Denying access leaves the preference on but location protection inactive. If system location services are off, tap the status to open their settings. This feature doesn’t save or send coordinates. Turning the switch off stops location updates without revoking system permission; revoke it in system settings.
 
 Android: a separate service keeps the remote connection active without an app-imposed time limit when you switch apps or lock the screen. It does not start the local engine. Network changes, force stop, and system restrictions can still interrupt the connection. Remote silent audio and background location protections are optional and off by default. Location uses approximate access only, requires your permission, and does not save or send coordinates.
 
@@ -54,7 +54,7 @@ iOS: this page offers separate audio and location protection switches, both off 
 
 The iOS 26 system continued task remains the default path; the system can refuse, cancel or expire it. Enhanced protection is also best-effort, not unlimited background execution or survival after force quit. Keep long tasks in the foreground or use a remote host when reliable execution matters.
 
-For notifications, also turn on the alerts you want in the app's **Notifications** and allow DSH Go notifications in system settings. Alerts from remote hosts need the app running and the connection online.
+For notifications, also turn on the alerts you want in the app's **Notifications** and allow 有风 Buddy notifications in system settings. Alerts from remote hosts need the app running and the connection online.
 
 ## The engine keeps failing to start
 
@@ -101,7 +101,7 @@ See [Pets](06-pets.md).
 
 ## A plugin is installed but doesn't show up
 
-Check that the plugin is enabled, and restart the engine if asked. A plugin's native UI needs the dsh-go bridge on the host: this phone's engine has it built in, remote hosts usually don't. A display place may also be turned off in the plugin's details. Plugin panels without a native UI appear in the Plugins group of All features, opening in the app or as Web entries. See [Plugins](08-plugins.md).
+Check that the plugin is enabled, and restart the engine if asked. A plugin's native UI needs the 有风 Buddy bridge on the host: this phone's engine has it built in, remote hosts usually don't. A display place may also be turned off in the plugin's details. Plugin panels without a native UI appear in the Plugins group of All features, opening in the app or as Web entries. See [Plugins](08-plugins.md).
 
 ## What the app sends
 

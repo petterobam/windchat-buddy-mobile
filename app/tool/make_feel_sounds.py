@@ -317,7 +317,7 @@ def mic(up):
 
 
 def launch():
-    # The launch screen's whale (lib/launch/whale_motion.dart), on its timeline: the icon hops into
+    # The launch screen's brand motion (lib/launch/brand_motion.dart), on its timeline: the seal blooms,
     # the water, a whale leaps out and becomes the mark, a bead lands, the letters come up out of the
     # waterline, a light crosses. Water is bubbles; the music only marks the turns.
     mix = silence(5.0)

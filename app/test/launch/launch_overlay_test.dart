@@ -1,15 +1,15 @@
 // 启动画面: the overlay sampled frame by frame. Its first frame must be the system picture
 // (same square, same pixels' place), it follows Android 12+'s measured splash before the
-// splash fades, it plays only after the hand-over, and it plays the whale through before it goes
+// splash fades, it plays the branded motion through before it goes
 // — unless tapped away, or with 减少动画, when it goes the moment the app is ready.
 
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/feel/feel.dart';
 import 'package:dsh_app/launch/launch_state.dart';
-import 'package:dsh_app/launch/whale_motion.dart';
+import 'package:dsh_app/launch/brand_motion.dart';
 import 'package:dsh_app/ui/launch/launch_overlay.dart';
-import 'package:dsh_app/ui/launch/whale_painter.dart';
+import 'package:dsh_app/ui/launch/brand_launch_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +25,7 @@ double _iconOpacity(WidgetTester tester) =>
 /// Where the system centres a 320 px icon on the 780 × 1688 px phone: (230, 684) px.
 const _systemRect = Rect.fromLTWH(115, 342, 160, 160);
 
-final _total = WhaleMotion.total.inMilliseconds;
+final _total = BrandMotion.total.inMilliseconds;
 
 /// Lets a test end mid-launch: tapped away, and nothing is left waiting.
 Future<void> _finish(WidgetTester tester, LaunchController c) async {
@@ -75,7 +75,7 @@ void main() {
       // Whole physical pixels: the icon's pixels land 1:1 on the screen's.
       expect(_systemRect.left * 2 % 1, 0);
       expect(_systemRect.top * 2 % 1, 0);
-      expect(whaleCanvas, findsNothing);
+      expect(motionCanvas, findsNothing);
       expect(c.phase, LaunchPhase.cover);
       expect(channel.marks, ['firstFrame']);
       await _finish(tester, c);
@@ -100,12 +100,11 @@ void main() {
       expect(rectOf(tester, _icon), _systemRect);
       await tester.pump();
       expect(c.phase, LaunchPhase.playing);
-      // The whale takes over from the system's icon, in its square.
-      expect(_icon, findsNothing);
-      expect(whaleOf(tester).cover, _systemRect);
-      expect(whaleOf(tester).scene.icon, icon);
+      // The brand motion takes over on the system's icon square.
+      expect(motionOf(tester).icon, _systemRect);
+      expect(find.byKey(LaunchOverlay.motionKey), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 640));
-      expect(whaleMs(tester), closeTo(640, 1));
+      expect(motionMs(tester), closeTo(640, 1));
       await _finish(tester, c);
     });
 
@@ -119,7 +118,7 @@ void main() {
       await tester.pump();
       expect(c.phase, LaunchPhase.playing);
       await tester.pump(const Duration(milliseconds: 640));
-      expect(whaleMs(tester), closeTo(640, 1));
+      expect(motionMs(tester), closeTo(640, 1));
       c.engineReady();
       await tester.pump();
       // The engine answering is only noted: the motion plays on.
@@ -146,17 +145,16 @@ void main() {
       await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: launchApp(c)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 640));
-      expect(whaleMs(tester), closeTo(640, 1));
+      expect(motionMs(tester), closeTo(640, 1));
       await _finish(tester, c);
     });
 
-    testWidgets('dark: the night page colour and the dark whale', (tester) async {
+    testWidgets('dark: the motion still uses the branded studio palette', (tester) async {
       final c = await start(tester, dark: true, sdk: 30, systemSplash: false);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
       expect(c.phase, LaunchPhase.playing);
-      expect(whaleOf(tester).scene.dark, isTrue);
-      expect(whaleOf(tester).scene.colours, same(WhaleColours.dark));
+      expect(motionOf(tester), isA<BrandLaunchMotion>());
       await _finish(tester, c);
     });
   });
@@ -186,7 +184,7 @@ void main() {
       expect(channel.calls, contains('reveal'));
       expect(c.phase, LaunchPhase.playing);
       await tester.pump();
-      expect(whaleOf(tester).cover, vendor);
+      expect(motionOf(tester).icon, vendor);
       await _finish(tester, c);
     });
 
@@ -196,9 +194,9 @@ void main() {
       expect(c.phase, LaunchPhase.playing);
       expect(channel.calls, isNot(contains('reveal')));
       await tester.pump();
-      expect(whaleOf(tester).cover, _systemRect);
+      expect(motionOf(tester).icon, _systemRect);
       await tester.pump(const Duration(milliseconds: 640));
-      expect(whaleMs(tester), closeTo(640, 1));
+      expect(motionMs(tester), closeTo(640, 1));
       await _finish(tester, c);
     });
 
@@ -212,8 +210,8 @@ void main() {
       await handing;
       expect(c.phase, LaunchPhase.playing);
       await tester.pump();
-      // No plate to dissolve: the whale's scene has no system icon.
-      expect(whaleOf(tester).scene.icon, isNull);
+      // No plate to dissolve: the brand motion starts from the measured square.
+      expect(motionOf(tester).icon, _systemRect);
       await _finish(tester, c);
     });
 
@@ -239,7 +237,7 @@ void main() {
       return c;
     }
 
-    testWidgets('ready mid-motion: the whale plays to its end, then the layer goes', (tester) async {
+    testWidgets('ready mid-motion: the brand motion plays to its end, then the layer goes', (tester) async {
       final c = await played(tester);
       await tester.pump(const Duration(milliseconds: 200));
       c.ready();
@@ -248,7 +246,7 @@ void main() {
       expect(channel.marks, containsAllInOrder(['firstFrame', 'handedOver', 'ready']));
       await tester.pump(Duration(milliseconds: _total - 300));
       expect(c.phase, LaunchPhase.playing);
-      expect(whaleMs(tester), closeTo(_total - 100, 20));
+      expect(motionMs(tester), closeTo(_total - 100, 20));
       await tester.pump(const Duration(milliseconds: 150));
       expect(c.phase, LaunchPhase.leaving);
       // The home under it already takes taps.
@@ -260,7 +258,7 @@ void main() {
       expect(c.phase, LaunchPhase.gone);
       expect(channel.calls, contains('done'));
       await tester.pump();
-      expect(whaleCanvas, findsNothing);
+      expect(motionCanvas, findsNothing);
       expect(find.text('home'), findsOneWidget);
     });
 
@@ -275,8 +273,8 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 150));
       expect(fade.opacity.value, inExclusiveRange(0, 1));
-      // The whale holds where it was while the layer fades.
-      expect(whaleMs(tester), closeTo(1200, 20));
+      // The brand motion holds where it was while the layer fades.
+      expect(motionMs(tester), closeTo(1200, 20));
       c.ready();
       await tester.pump(const Duration(milliseconds: 160));
       expect(c.phase, LaunchPhase.gone);
@@ -348,7 +346,7 @@ void main() {
     expect(c.phase, LaunchPhase.playing);
     await tester.pump(const Duration(milliseconds: 800));
     expect(rectOf(tester, _icon), _systemRect);
-    expect(whaleCanvas, findsNothing);
+    expect(motionCanvas, findsNothing);
     c.ready();
     await tester.pump();
     expect(c.phase, LaunchPhase.gone);

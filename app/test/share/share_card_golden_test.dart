@@ -23,6 +23,8 @@ void main() {
   for (final template in ShareTemplate.values) {
     softShadowTest('reply card (${template.name})', (tester) async {
       await pumpShareCard(tester, ShareCard(content: sampleReplyContent(), template: template));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
       await expectLater(find.byKey(_cardKey), matchesGoldenFile('goldens/card_reply_${template.name}.png'));
     });
   }
@@ -72,7 +74,7 @@ void main() {
         ),
       );
       expect(find.byType(QrCodeView), findsNothing);
-      expect(find.text('手机上的 DSH'), findsOneWidget);
+      expect(find.text('手机上的有风 Buddy'), findsOneWidget);
       await expectLater(find.byKey(_cardKey), matchesGoldenFile('goldens/card_plugin_link_${template.name}.png'));
     });
   }

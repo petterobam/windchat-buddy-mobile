@@ -115,8 +115,8 @@ enum Haptic {
 
   // ── Arrivals: a swell over the visual wind-up, then the beat as it goes ──
 
-  /// The launch screen's whale (lib/launch/whale_motion.dart): the icon drops into the water, the
-  /// whale breaks out of it, it lands as the mark, the bead settles against it. Every gap under a
+  /// The launch screen's brand motion (lib/launch/brand_motion.dart): the seal blooms, the
+  /// mascot settles, and the lockup rises. Every gap under a
   /// second: Android's compositions take no longer pause between primitives.
   launch([
     Beat(430, .32, .30),

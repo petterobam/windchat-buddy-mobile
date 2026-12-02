@@ -1,11 +1,13 @@
 # 有风 Buddy Mobile
 
-> 状态：Android 源码、debug 构建、模拟器及 WLAN 真机界面巡检已跑通；真实登录/配对回归进行中
+<img src="docs/brand/assets/windbuddy-icon.png" width="128" alt="有风 Buddy Mobile 图标">
+
+> 状态：Android 源码、debug 构建、模拟器及 WLAN 真机巡检已跑通；飞书企业登录已接通，品牌图标、启动动画与花小呆活动脉冲已替换；扫码配对稳定性与模型同步继续回归
 > 仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy-mobile.git`
 > Desktop 对接仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy.git`
 > 当前实现说明：[docs/10-selected-mobile-implementation.md](docs/10-selected-mobile-implementation.md)
 
-`windchat-buddy-mobile` 是连接电脑端有风 Buddy 的 iOS/Android 原生客户端。手机通过 `dsh-windchat-buddy-mobile` 官方工具插件使用 DSH Remote 协议，操作电脑上的项目、工作区、会话和审批；后续直接接入有风 Buddy 的消息、群聊、会议、字幕和纪要服务。
+`windchat-buddy-mobile` 是连接电脑端有风 Buddy 的 iOS/Android 原生客户端。手机通过 `dsh-windchat-buddy-mobile` 官方工具插件连接电脑端有风 Buddy，操作项目、工作区、会话和审批；后续直接接入有风 Buddy 的消息、群聊、会议、字幕和纪要服务。
 
 ## 当前实现
 

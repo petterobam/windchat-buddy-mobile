@@ -66,7 +66,10 @@ Future<void> _pump(
     goldenApp(
       home: _page(),
       brightness: brightness,
-      overrides: [launcherIconChannelProvider.overrideWithValue(launcher), operatingSystemProvider.overrideWithValue(os)],
+      overrides: [
+        launcherIconChannelProvider.overrideWithValue(launcher),
+        operatingSystemProvider.overrideWithValue(os),
+      ],
     ),
   );
   await tester.pumpAndSettle();
@@ -278,38 +281,16 @@ void main() {
   });
 
   group('the previews match the shipped icons', () {
-    const res = 'android/app/src/main/res';
-
-    test('background gradients', () {
-      for (final icon in AppIcon.values) {
-        final file = icon == AppIcon.mist ? 'ic_launcher_background' : 'ic_launcher_${icon.name}_background';
-        final xml = File('$res/drawable/$file.xml').readAsStringSync();
-        double attr(String a) => double.parse(RegExp('android:$a="([-0-9.]+)"').firstMatch(xml)!.group(1)!);
-        final colors = [
-          for (final m in RegExp('android:color="#([0-9A-Fa-f]{8})"').allMatches(xml))
-            Color(int.parse(m.group(1)!, radix: 16)),
-        ];
-        final art = AppIconArt.of(icon);
-        expect(colors, [art.from, art.to], reason: file);
-        expect(Offset(attr('startX'), attr('startY')), AppIconArt.start, reason: file);
-        expect(Offset(attr('endX'), attr('endY')), AppIconArt.end, reason: file);
+    test('every launcher choice resolves to a distinct 1024 px artwork', () {
+      final assets = {for (final icon in AppIcon.values) AppIconArt.of(icon).asset};
+      expect(assets, hasLength(4));
+      for (final asset in assets) {
+        final file = File(asset);
+        expect(file.existsSync(), isTrue, reason: asset);
+        final bytes = file.readAsBytesSync();
+        final data = ByteData.sublistView(bytes);
+        expect((data.getUint32(16), data.getUint32(20)), (1024, 1024), reason: asset);
       }
-    });
-
-    testWidgets("墨's glyph colour", (tester) async {
-      final bytes = File('$res/mipmap-xxxhdpi/ic_launcher_ink_foreground.png').readAsBytesSync();
-      final rgba = await tester.runAsync(() async {
-        final frame = await (await ui.instantiateImageCodec(bytes)).getNextFrame();
-        return (await frame.image.toByteData())!;
-      });
-      // Inside the body (108 grid (53.5, 70)), at 4 px per unit.
-      final at = (280 * 432 + 214) * 4;
-      final pixel = [for (var i = 0; i < 4; i++) rgba!.getUint8(at + i)];
-      final mono = AppIconArt.of(AppIcon.ink).mono!;
-      expect(pixel[3], 255);
-      expect(pixel[0], closeTo((mono.r * 255).round(), 2));
-      expect(pixel[1], closeTo((mono.g * 255).round(), 2));
-      expect(pixel[2], closeTo((mono.b * 255).round(), 2));
     });
   });
 

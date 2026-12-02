@@ -20,7 +20,10 @@ class ChatSuggestion {
       _prompt = prompt,
       _defaultIndex = null;
 
-  const ChatSuggestion._default(this.icon, this._defaultIndex, this.tint) : _label = null, _prompt = null, _detail = null;
+  const ChatSuggestion._default(this.icon, this._defaultIndex, this.tint)
+    : _label = null,
+      _prompt = null,
+      _detail = null;
 
   final IconData icon;
   final SuggestionTint tint;
@@ -236,9 +239,9 @@ class ChatEmptyState extends StatelessWidget {
       color: theme.colorScheme.onSurface,
     );
     final greetingStyle = emptySpec.useReadingFontForGreeting
-        ? themeStyle.readingTextStyle(baseGreeting).copyWith(
-            fontSize: (compact ? 24 : 32) * themeStyle.typography.headingScale,
-          )
+        ? themeStyle
+              .readingTextStyle(baseGreeting)
+              .copyWith(fontSize: (compact ? 24 : 32) * themeStyle.typography.headingScale)
         : baseGreeting;
     final effectiveSlotGap = compact ? 10.0 : slotGap;
     final effectiveOptionsGap = compact ? 8.0 : optionsGap;
@@ -300,7 +303,7 @@ class ChatEmptyState extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // The pet stands on the composer below: one mascot a screen,
-              // so the still whale tail fades while the pet is drawn. Its
+              // so the still flower pulse fades while the pet is drawn. Its
               // room stays, so nothing moves when the pet comes and goes.
               if (emptySpec.heroStyle != ThemeHeroStyle.hidden)
                 enter(
@@ -387,9 +390,7 @@ class ChatEmptyState extends StatelessWidget {
                     collapsedShape: const Border(),
                     leading: const Icon(AppIcons.tip, size: 18),
                     title: Text(AppLocale.isEnglish ? 'Quick start' : '快速上手'),
-                    children: [
-                      _suggestionsBlock(order, tipList, editorial),
-                    ],
+                    children: [_suggestionsBlock(order, tipList, editorial)],
                   ),
                 )
               else if (suggestions.isNotEmpty || tipList.isNotEmpty)
@@ -488,12 +489,7 @@ class ChatEmptyState extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (suggestions.isNotEmpty)
-        SuggestionCards(
-          suggestions: suggestions,
-          enabled: connected,
-          onSuggestion: onSuggestion,
-          firstIndex: order,
-        ),
+        SuggestionCards(suggestions: suggestions, enabled: connected, onSuggestion: onSuggestion, firstIndex: order),
       if (connected && tipList.isNotEmpty) ...[
         const SizedBox(height: tipGap),
         FadeSlideIn(

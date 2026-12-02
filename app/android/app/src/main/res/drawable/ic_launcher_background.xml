@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher background: the blue diagonal gradient of the app icon art, light top-left to
-     deep bottom-right (sampled from the source art; #8BA1DE / #4F68B7 at the visible corners). -->
+<!-- 有风 Buddy launcher background: deep film-studio teal with the Huace seal kept in the
+     adaptive foreground as a soft, low-contrast watermark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -10,14 +10,13 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:type="linear"
-                android:startX="7.57"
-                android:startY="-5.87"
-                android:endX="100.43"
-                android:endY="113.87">
-                <item android:offset="0" android:color="#FF9AB0E8" />
-                <item android:offset="1" android:color="#FF405AAD" />
-            </gradient>
+                android:type="radial"
+                android:centerX="41"
+                android:centerY="29"
+                android:gradientRadius="76"
+                android:startColor="#FF0E3A45"
+                android:centerColor="#FF082431"
+                android:endColor="#FF06131F" />
         </aapt:attr>
     </path>
 </vector>

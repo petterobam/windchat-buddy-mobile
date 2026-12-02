@@ -3,20 +3,17 @@ import 'package:flutter/rendering.dart';
 
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
-import 'brand_glyph.g.dart';
 
-/// The dsh-go mark: a fish tail with its bubble.
+/// 有风 Buddy's HuaxiaoDai mark: the fluffy company flower mascot in its
+/// front-facing pose, without the heart or hand-held object.
 ///
-/// Vector paths generated from the brand masters in `assets/brand/`
-/// (`brand_glyph.g.dart`, by `tool/make_brand_mark.py`), in the launcher icon's
-/// 108 grid, so the mark and the themed launcher layer
-/// (`android/app/src/main/res/drawable/ic_launcher_monochrome.xml`) never drift
-/// apart.
+/// The illustrated source is `assets/brand/windbuddy-mark.png`; the full launcher
+/// icon is `windbuddy-icon.png`. The raster masters are generated with the Huace
+/// MaaS image model and reduced to platform sizes by `tool/make_windbuddy_brand.py`.
 ///
-/// - By default the colour glyph: soft blue and lilac glass, one tuning for light
-///   pages and one for dark, picked by the theme.
-/// - [color]: one flat tint (a quiet footer, white on the poster card).
-/// - [tile]: the launcher tile, the glyph on the icon's gradient rounded square.
+/// - By default the full-color mark.
+/// - [color]: a one-colour tint for quiet footers and monochrome UI.
+/// - [tile]: the complete launcher icon.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 28, this.color, this.tile = false});
 
@@ -30,16 +27,11 @@ class BrandMark extends StatelessWidget {
   /// Draw the launcher tile (splash, about, update).
   final bool tile;
 
-  /// Width / height of the glyph.
-  static const aspect = BrandGlyph.aspect;
+  /// Width / height of the mark.
+  static const aspect = 1.0;
 
-  /// The glyph's visual centre, the area centroid of its ink, as fractions of its
-  /// width and height from the top left. A little below the box's centre: the body
-  /// carries the weight.
-  static final visualCentre = Offset(
-    (BrandGlyph.centroid.dx - BrandGlyph.box.left) / BrandGlyph.box.width,
-    (BrandGlyph.centroid.dy - BrandGlyph.box.top) / BrandGlyph.box.height,
-  );
+  /// The mark's visual centre as fractions of its width and height from the top left.
+  static const visualCentre = Offset(0.5, 0.5);
 
   /// How far to move a glyph of height [size] so its visual centre, not its box,
   /// sits on the centre of the space it is centred in.
@@ -48,68 +40,19 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = tile
-        ? _Style.tile
-        : color != null
-        ? _Style.mono
-        : Theme.of(context).brightness == Brightness.dark
-        ? _Style.dark
-        : _Style.light;
-    return Semantics(
-      label: AppInfo.wordmark,
-      image: true,
-      child: CustomPaint(
-        size: tile ? Size.square(size) : Size(size * aspect, size),
-        painter: _BrandPainter(style, color),
-      ),
+    final asset = tile ? 'assets/brand/windbuddy-icon.png' : 'assets/brand/windbuddy-mark.png';
+    Widget image = Image.asset(
+      asset,
+      width: size * aspect,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      color: tile ? null : color,
+      colorBlendMode: tile || color == null ? null : BlendMode.srcIn,
     );
+    if (tile) image = ClipRRect(borderRadius: BorderRadius.circular(size * 0.235), child: image);
+    return Semantics(label: AppInfo.wordmark, image: true, child: image);
   }
-}
-
-enum _Style { light, dark, mono, tile }
-
-class _BrandPainter extends CustomPainter {
-  const _BrandPainter(this.style, this.color);
-
-  final _Style style;
-  final Color? color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    if (style == _Style.tile) {
-      const box = BrandGlyph.tileBox;
-      canvas.scale(size.width / box.width, size.height / box.height);
-      canvas.translate(-box.left, -box.top);
-      canvas.drawPath(BrandGlyph.tile, Paint()..shader = BrandGlyph.tileFill);
-      _glass(canvas, dark: true);
-    } else {
-      const box = BrandGlyph.box;
-      canvas.scale(size.height / box.height);
-      canvas.translate(-box.left, -box.top);
-      if (style == _Style.mono) {
-        final paint = Paint()..color = color!;
-        canvas.drawPath(BrandGlyph.body, paint);
-        canvas.drawPath(BrandGlyph.bubble, paint);
-      } else {
-        _glass(canvas, dark: style == _Style.dark);
-      }
-    }
-    canvas.restore();
-  }
-
-  /// The colour glyph: the tail's gradient over the whole silhouette, the fin (behind
-  /// the stem) and the belly (in front of it) over that, then the bubble.
-  static void _glass(Canvas canvas, {required bool dark}) {
-    canvas
-      ..drawPath(BrandGlyph.body, Paint()..shader = dark ? BrandGlyph.tailDark : BrandGlyph.tailLight)
-      ..drawPath(BrandGlyph.fin, Paint()..shader = dark ? BrandGlyph.finDark : BrandGlyph.finLight)
-      ..drawPath(BrandGlyph.belly, Paint()..shader = dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight)
-      ..drawPath(BrandGlyph.bubble, Paint()..shader = dark ? BrandGlyph.bubbleDark : BrandGlyph.bubbleLight);
-  }
-
-  @override
-  bool shouldRepaint(_BrandPainter old) => old.style != style || old.color != color;
 }
 
 /// The glyph and a wordmark on one line.
@@ -151,6 +94,11 @@ class BrandLockup extends StatelessWidget {
   /// Gap between the glyph and the word / word size.
   static const gapScale = 0.36;
 
+  /// A square illustrated mark carries more visual weight above its baseline
+  /// than the old contour glyph did; adjust its baseline by this fraction of
+  /// its height.
+  static const baselineLift = 0.06;
+
   /// x-height and cap height of the system sans, in ems (Roboto: 1082 and 1456 of
   /// 2048 units).
   static const xHeight = 0.528;
@@ -181,7 +129,7 @@ class BrandLockup extends StatelessWidget {
         _GlyphBaseline(
           // A baseline this far below the glyph's top puts its visual centre on the
           // word's x-height (or cap-height) centre when the row aligns baselines.
-          baseline: glyph * BrandMark.visualCentre.dy + centreRise(label, drawn),
+          baseline: glyph * (BrandMark.visualCentre.dy + baselineLift) + centreRise(label, drawn),
           child: BrandMark(size: glyph, color: glyphColor),
         ),
         SizedBox(width: drawn * gapScale),

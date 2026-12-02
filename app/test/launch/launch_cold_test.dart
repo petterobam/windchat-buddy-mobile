@@ -10,7 +10,7 @@ import 'package:dsh_app/launch/custom_launch.dart';
 import 'package:dsh_app/launch/launch_media.dart';
 import 'package:dsh_app/launch/launch_motion.dart';
 import 'package:dsh_app/launch/launch_state.dart';
-import 'package:dsh_app/launch/whale_motion.dart';
+import 'package:dsh_app/launch/brand_motion.dart';
 import 'package:dsh_app/ui/launch/launch_overlay.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,10 +84,10 @@ void main() {
     expect(warm!.coldEngine, isFalse);
   });
 
-  final total = WhaleMotion.total.inMilliseconds;
+  final total = BrandMotion.total.inMilliseconds;
 
   group('cold start', () {
-    testWidgets('plays the whole whale although the app was ready early, then goes at once', (tester) async {
+    testWidgets('plays the whole brand motion although the app was ready early, then goes at once', (tester) async {
       final c = await start(tester, cold: true);
       expect(c.phase, LaunchPhase.playing);
       await wait(tester, 200);
@@ -98,7 +98,7 @@ void main() {
       // Through the leap, the landing, the letters and the light: still there just before the end.
       await wait(tester, total - 300);
       expect(c.phase, LaunchPhase.playing);
-      expect(whaleCanvas, findsOneWidget);
+      expect(motionCanvas, findsOneWidget);
       // The motion has come to rest: it leaves.
       await wait(tester, 120);
       expect(c.phase, LaunchPhase.leaving);
@@ -118,7 +118,7 @@ void main() {
       expect(channel.calls, contains('done'));
     });
 
-    testWidgets('the engine answering is noted, and doesn\'t cut the whale short', (tester) async {
+    testWidgets('the engine answering is noted, and doesn\'t cut the brand motion short', (tester) async {
       final c = await start(tester, cold: true);
       await wait(tester, 200);
       c.ready();
@@ -129,7 +129,7 @@ void main() {
       expect(channel.marks, containsAllInOrder(['firstFrame', 'ready', 'engine']));
     });
 
-    testWidgets('the engine already running (a warm start of it): still the whole whale', (tester) async {
+    testWidgets('the engine already running (a warm start of it): still the whole brand motion', (tester) async {
       final c = await start(tester, cold: false);
       await wait(tester, 200);
       c.ready();
@@ -205,7 +205,7 @@ void main() {
       expect(c.phase, LaunchPhase.leaving);
     });
 
-    testWidgets('custom that can\'t be read: the whale instead, played through', (tester) async {
+    testWidgets('custom that can\'t be read: the brand motion instead, played through', (tester) async {
       // A clip without its poster doesn't open.
       final c = await start(tester, cold: false, custom: _custom);
       c.ready();
@@ -215,7 +215,7 @@ void main() {
       await tester.pump();
       expect(c.mediaFailed, isTrue);
       expect(c.phase, LaunchPhase.playing);
-      expect(whaleCanvas, findsOneWidget);
+      expect(motionCanvas, findsOneWidget);
       await wait(tester, total + 40);
       expect(c.phase, LaunchPhase.leaving);
     });
@@ -324,7 +324,9 @@ void main() {
     });
 
     testWidgets('系统的减少动画 with a custom picture: its first frame, not played, not waited for', (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       final c = await start(tester, cold: true, reduceMotion: true, custom: _custom);
       final clip = _Clip();
@@ -341,7 +343,7 @@ void main() {
     ) async {
       final c = await start(tester, cold: false, reduceMotion: true);
       await wait(tester, 200);
-      expect(whaleCanvas, findsNothing);
+      expect(motionCanvas, findsNothing);
       c.ready();
       await tester.pump();
       expect(c.phase, LaunchPhase.gone);

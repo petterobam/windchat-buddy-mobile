@@ -1,8 +1,8 @@
 // 启动画面: the layer over the whole app at a cold start (lib/launch/launch_state.dart has the
-// story). Its first frame is the system's launch picture redrawn pixel for pixel; then a small
-// whale leaps out of the water and becomes the mark (lib/launch/whale_motion.dart), or the user's
-// own launch screen fades in and plays once. Once that has played and the app is usable, the whole
-// layer fades away; a tap ends it at any moment.
+// story). Its first frame is the system's launch picture redrawn pixel for pixel; then the
+// HuaxiaoDai mark settles out of a blurred Huace seal (lib/launch/brand_motion.dart), or the
+// user's own launch screen fades in and plays once. Once that has played and the app is usable,
+// the whole layer fades away; a tap ends it at any moment.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -18,12 +18,12 @@ import '../../launch/custom_launch.dart';
 import '../../launch/launch_media.dart';
 import '../../launch/launch_motion.dart';
 import '../../launch/launch_state.dart';
-import '../../launch/whale_motion.dart';
+import '../../launch/brand_motion.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
-import 'whale_painter.dart';
+import 'brand_launch_motion.dart';
 
 /// Where the launch screen goes: over everything in the app (MaterialApp.builder), for as long
 /// as [LaunchController.active] has one. Always in the tree, so the app under it keeps its place.
@@ -144,22 +144,21 @@ class LaunchOverlay extends StatefulWidget {
   /// The layer's tap target (a tap skips the launch screen).
   static const skipKey = ValueKey('launch-skip');
 
-  /// The default motion's canvas (lib/ui/launch/whale_painter.dart).
-  static const whaleKey = ValueKey('launch-whale');
+  /// The default motion's canvas (lib/ui/launch/brand_launch_motion.dart).
+  static const motionKey = ValueKey('launch-brand-motion');
 
   @override
   State<LaunchOverlay> createState() => _LaunchOverlayState();
 }
 
 class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateMixin {
-  late final AnimationController _play = AnimationController(vsync: this, duration: WhaleMotion.total);
+  late final AnimationController _play = AnimationController(vsync: this, duration: BrandMotion.total);
   late final AnimationController _custom = AnimationController(vsync: this, duration: LaunchMotion.customIn);
   late final AnimationController _leave = AnimationController(vsync: this, duration: LaunchMotion.leave);
   late final Animation<double> _shown = ReverseAnimation(CurvedAnimation(parent: _leave, curve: AppMotion.std));
   late final Animation<double> _customShown = CurvedAnimation(parent: _custom, curve: AppMotion.std);
   bool _mediaPlaying = false;
   bool _hushed = false;
-  WhaleScene? _whale;
 
   LaunchController get _c => widget.controller;
 
@@ -191,7 +190,6 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
     _play.dispose();
     _custom.dispose();
     _leave.dispose();
-    _whale?.dispose();
     super.dispose();
   }
 
@@ -215,7 +213,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
           _startCustom();
         } else if (!_reduced && !_play.isAnimating && _play.value == 0) {
           unawaited(_play.forward().then((_) => _c.motionDone()));
-          // Felt and heard on the whale's timeline (whale_motion.dart), once: a layer remounted
+          // Felt and heard on the brand timeline (brand_motion.dart), once: a layer remounted
           // mid-motion plays the picture again, not the haptic and sound.
           if (!_c.launchFelt) {
             _c.launchFelt = true;
@@ -260,8 +258,8 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
         },
       );
       unawaited(_custom.forward());
-      // No launch haptic or sound: both are timed to the whale's splashes and landing, which a
-      // picture of the person's own doesn't have; a clip brings its own sound.
+      // No launch haptic or sound: both belong to the branded motion, which a picture of the
+      // person's own doesn't have; a clip brings its own sound.
     }
   }
 
@@ -286,16 +284,9 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
     final leaving = _c.phase == LaunchPhase.leaving;
     final cover = _c.phase == LaunchPhase.cover;
     final custom = _c.custom;
-    // The default motion, once the system has handed over: the whale. Before it, with 减少动画, or
-    // under the user's own picture: the system's icon, still.
-    final whale = !cover && !_c.showsCustom && !reduced;
-    final scene = whale
-        ? (_whale ??= WhaleScene(
-            dark: snapshot.dark,
-            icon: _c.systemIcon ? snapshot.icon : null,
-            text: Theme.of(context).textTheme.bodyMedium,
-          ))
-        : null;
+    // The default motion, once the system has handed over. Before it, with 减少动画, or under
+    // the user's own picture: the system's icon, still.
+    final motion = !cover && !_c.showsCustom && !reduced;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dshSystemOverlay(snapshot.dark ? Brightness.dark : Brightness.light),
       child: IgnorePointer(
@@ -318,26 +309,22 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
                     fit: StackFit.expand,
                     children: [
                       LaunchBackground(snapshot: snapshot),
-                      if (scene != null)
+                      LaunchMark(
+                        snapshot: snapshot,
+                        icon: square,
+                        // The system's picture had the icon: it is there from the start. Else
+                        // nothing at first (the page alone, like the system's); with 减少动画 it is
+                        // simply there once the launch screen takes over. A custom picture takes
+                        // its place instead.
+                        iconOpacity: _c.systemIcon
+                            ? 1
+                            : cover || _c.showsCustom
+                            ? 0
+                            : 1,
+                      ),
+                      if (motion)
                         RepaintBoundary(
-                          child: CustomPaint(
-                            key: LaunchOverlay.whaleKey,
-                            painter: WhalePainter(scene: scene, cover: square, progress: _play),
-                          ),
-                        )
-                      else
-                        LaunchMark(
-                          snapshot: snapshot,
-                          icon: square,
-                          // The system's picture had the icon: it is there from the start. Else
-                          // nothing at first (the page alone, like the system's); with 减少动画 it is
-                          // simply there once the launch screen takes over. A custom picture takes
-                          // its place instead.
-                          iconOpacity: _c.systemIcon
-                              ? 1
-                              : cover || _c.showsCustom
-                              ? 0
-                              : 1,
+                          child: BrandLaunchMotion(key: LaunchOverlay.motionKey, progress: _play, icon: square),
                         ),
                       if (custom != null && _c.media != null)
                         FadeTransition(

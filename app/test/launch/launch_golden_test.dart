@@ -1,7 +1,6 @@
 // 启动画面 goldens, light and dark: the hand-over frame (the system splash redrawn), then the
-// whale's story at its turns: the icon dropping in, the shadow under the water, the breach, the
-// blow and the bead, the whale's outline becoming the mark's, the letters coming up, the lockup at
-// rest. Drawn with the shipped launcher icon.
+// brand story at its turns: the seal waking, the icon settling, the orbit opening, the wordmark
+// arriving and the final lockup. Drawn with the shipped launcher icon.
 //
 //   flutter test --update-goldens test/launch/launch_golden_test.dart
 
@@ -48,15 +47,13 @@ void main() {
       await finish(tester, c);
     });
 
-    // The plate fading off the icon as it crouches; dropping into the water; its shadow under the
-    // surface; the breach; the blow and the bead flung free; its outline halfway to the mark's; the
-    // mark lit along its edge, the bead coming down; the letters; at rest.
-    for (final ms in [120, 420, 780, 1120, 1480, 1800, 2080, 3050, 4300]) {
-      testWidgets('the whale at $ms ms ($mode)', (tester) async {
+    // Seal wake, icon breath, orbit bloom, wordmark rise, light sweep and rest.
+    for (final ms in [120, 420, 780, 1120, 1480, 1800, 2100, 2350]) {
+      testWidgets('the brand lockup at $ms ms ($mode)', (tester) async {
         final c = await handedOver(tester);
         await tester.pump(Duration(milliseconds: ms));
-        expect(whaleMs(tester), closeTo(ms, 1));
-        await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/launch_whale_${ms}_$mode.png'));
+        expect(motionMs(tester), closeTo(ms, 1));
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/launch_brand_${ms}_$mode.png'));
         await finish(tester, c);
       });
     }
