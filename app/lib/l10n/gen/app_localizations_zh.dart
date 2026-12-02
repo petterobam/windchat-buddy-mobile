@@ -18901,7 +18901,7 @@ class L10nZh extends L10n {
   String get remotePairTitle => '扫码配对电脑';
 
   @override
-  String get remotePairSubtitle => '不用注册 Remote 账号，也不会传 DeepSeek 密码或登录凭据';
+  String get remotePairSubtitle => '只通过有风账号登录并扫描电脑端二维码，登录凭据不会上传到电脑';
 
   @override
   String get remotePairNeedsDeepSeek => '先登录 DeepSeek 账号';
@@ -28892,6 +28892,24 @@ class L10nZh extends L10n {
 
   @override
   String get windChatPairLoginAction => '登录有风账号';
+
+  @override
+  String get windChatModelsTitle => '华策模型';
+
+  @override
+  String get windChatModelsHint => '模型列表由有风 Chat 同步，手机只保存选择，不保存 MaaS Key。';
+
+  @override
+  String get windChatModelsReady => '模型可用，点击切换';
+
+  @override
+  String get windChatModelsSyncing => '正在同步华策模型…';
+
+  @override
+  String get windChatModelsFailed => '模型暂不可用，点击重试';
+
+  @override
+  String get windChatModelsWaiting => '登录后自动同步';
 
   @override
   String get workshopTitle => '创意工坊';

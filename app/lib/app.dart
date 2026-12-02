@@ -32,6 +32,7 @@ import 'ui/shell/root_gate.dart';
 import 'ui/theme/theme.dart';
 import 'ui_config/ui_config_state.dart';
 import 'usage/usage_stats.dart';
+import 'windchat/mobile_product_state.dart';
 
 class DshApp extends ConsumerStatefulWidget {
   const DshApp({super.key, this.home});
@@ -84,6 +85,11 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
     // Anonymous usage statistics live as long as the app, in either 界面
     // (release builds: today is noted, and earlier days go out).
     ref.read(usageStatsProvider);
+    // Product analytics and model/device sync are always on for Mobile. The
+    // latter waits for a signed-in WindChat identity, then registers this
+    // installation and fetches a short-lived proxy credential.
+    ref.read(mobileAnalyticsProvider);
+    ref.read(mobileModelAccessProvider);
     // 公测版: the star prompt counts time in front from launch, in either 界面.
     if (ref.read(starPromptGateProvider)) ref.read(starPromptProvider);
     // 伙伴小屋: her invitation ledger is read now, so it is known before the room opens.

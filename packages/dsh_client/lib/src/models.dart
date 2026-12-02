@@ -874,6 +874,7 @@ class Workspace {
     required this.sessionIds,
     this.createdAt,
     this.updatedAt,
+    this.projectTags = const [],
   });
 
   factory Workspace.fromJson(Object? json) {
@@ -883,6 +884,10 @@ class Workspace {
       path: asString(map['path']) ?? '',
       title: asString(map['title']) ?? '',
       sessionIds: asStringList(map['sessionIds']),
+      projectTags: [
+        for (final raw in [...asListOrEmpty(map['projectCatalog']), ...asListOrEmpty(map['projectTags'])])
+          if (WorkspaceProjectTag.fromJson(raw) case final tag?) tag,
+      ],
       createdAt: DateTime.tryParse(asString(map['createdAt']) ?? ''),
       updatedAt: DateTime.tryParse(asString(map['updatedAt']) ?? ''),
     );
@@ -896,6 +901,27 @@ class Workspace {
   final List<String> sessionIds;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  /// Optional ProjectCatalog labels supplied by a Host plugin. They are labels,
+  /// never a second navigation hierarchy: the DSH workspace/session list stays
+  /// the primary structure.
+  final List<WorkspaceProjectTag> projectTags;
+}
+
+class WorkspaceProjectTag {
+  const WorkspaceProjectTag({required this.id, required this.label, this.color});
+
+  static WorkspaceProjectTag? fromJson(Object? json) {
+    final map = asMapOrEmpty(json);
+    final id = asString(map['id']) ?? asString(map['projectId']);
+    final label = asString(map['label']) ?? asString(map['name']) ?? id;
+    if (id == null || id.isEmpty || label == null || label.isEmpty) return null;
+    return WorkspaceProjectTag(id: id, label: label, color: asString(map['color']));
+  }
+
+  final String id;
+  final String label;
+  final String? color;
 }
 
 /// Frames of the `workspace/follow` stream.

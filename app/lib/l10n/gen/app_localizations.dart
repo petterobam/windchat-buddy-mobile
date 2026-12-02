@@ -34701,7 +34701,7 @@ abstract class L10n {
   /// No description provided for @remotePairSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'不用注册 Remote 账号，也不会传 DeepSeek 密码或登录凭据'**
+  /// **'只通过有风账号登录并扫描电脑端二维码，登录凭据不会上传到电脑'**
   String get remotePairSubtitle;
 
   /// No description provided for @remotePairNeedsDeepSeek.
@@ -52775,6 +52775,42 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'登录有风账号'**
   String get windChatPairLoginAction;
+
+  /// No description provided for @windChatModelsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'华策模型'**
+  String get windChatModelsTitle;
+
+  /// No description provided for @windChatModelsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型列表由有风 Chat 同步，手机只保存选择，不保存 MaaS Key。'**
+  String get windChatModelsHint;
+
+  /// No description provided for @windChatModelsReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型可用，点击切换'**
+  String get windChatModelsReady;
+
+  /// No description provided for @windChatModelsSyncing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在同步华策模型…'**
+  String get windChatModelsSyncing;
+
+  /// No description provided for @windChatModelsFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型暂不可用，点击重试'**
+  String get windChatModelsFailed;
+
+  /// No description provided for @windChatModelsWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录后自动同步'**
+  String get windChatModelsWaiting;
 
   /// No description provided for @workshopTitle.
   ///

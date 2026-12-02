@@ -19937,7 +19937,7 @@ class L10nEn extends L10n {
 
   @override
   String get remotePairSubtitle =>
-      'No Remote account needed. Your DeepSeek password and sign-in tokens are never sent.';
+      'Sign in with 有风 only, then scan the computer’s QR code. Your sign-in credentials are never uploaded.';
 
   @override
   String get remotePairNeedsDeepSeek => 'Sign in to DeepSeek first';
@@ -30491,6 +30491,25 @@ class L10nEn extends L10n {
 
   @override
   String get windChatPairLoginAction => 'Sign in to 有风';
+
+  @override
+  String get windChatModelsTitle => 'Huace models';
+
+  @override
+  String get windChatModelsHint =>
+      'The model list comes from 有风 Chat. This phone stores your choice, never a MaaS key.';
+
+  @override
+  String get windChatModelsReady => 'Models are available; tap to switch';
+
+  @override
+  String get windChatModelsSyncing => 'Syncing Huace models…';
+
+  @override
+  String get windChatModelsFailed => 'Models are unavailable; tap to retry';
+
+  @override
+  String get windChatModelsWaiting => 'Syncs after sign-in';
 
   @override
   String get workshopTitle => 'Workshop';

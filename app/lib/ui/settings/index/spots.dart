@@ -383,7 +383,7 @@ final _pages = <SettingsPageMeta>[
   // AI
   SettingsPageMeta(
     SettingsPageId.models,
-    title: (l) => l.hubSettingsProviders,
+    title: (l) => l.windChatModelsTitle,
     group: _ai,
     keywords: (l) => l.searchKwModels,
     freq: Freq.medium,
@@ -676,7 +676,7 @@ final _pages = <SettingsPageMeta>[
   // The overview card.
   SettingsPageMeta(
     SettingsPageId.account,
-    title: (l) => l.engineAccountTitle,
+    title: (l) => l.windChatAccountTitle,
     keywords: (l) => l.searchKwAccount,
     freq: Freq.medium,
     links: const ['account'],
@@ -1348,7 +1348,6 @@ final _rows = <SettingSpot>[
   Spots.notifyLive,
   Spots.notifySystem,
   Spots.shareConfig,
-  Spots.usageStats,
   Spots.chatLogUpload,
   Spots.autoStart,
   Spots.autoSafe,

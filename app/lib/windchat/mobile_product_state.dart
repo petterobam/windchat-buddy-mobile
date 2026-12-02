@@ -1,0 +1,476 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io' show Platform;
+import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../secrets/secure_storage.dart';
+import '../state/app_info.dart';
+import '../usage/usage_ledger.dart' show UsageDevice;
+import '../usage/usage_net.dart' show UsageDeviceChannel;
+import 'windchat_auth.dart';
+
+/// Product APIs that are not part of AIGC Auth itself. They use the same
+/// rotating WindChat access token as the rest of the mobile app, and never
+/// receive or persist a personal MaaS key.
+abstract final class MobileProductConfig {
+  static const origin = WindChatAuthConfig.origin;
+  static const apiBase = '$origin/api';
+  static const usageEndpoint = '$apiBase/buddy/usage/v1/events';
+  static const deviceEndpoint = '$apiBase/buddy/mobile/v1/devices/register';
+  static const modelAccessEndpoint = '$apiBase/mobile/model-access/v1/prepare';
+}
+
+class MobileApiException implements Exception {
+  const MobileApiException(this.message, {this.statusCode, this.unauthorized = false});
+
+  final String message;
+  final int? statusCode;
+  final bool unauthorized;
+
+  @override
+  String toString() => message;
+}
+
+class MobileDeviceIdentity {
+  const MobileDeviceIdentity({required this.installationId, required this.deviceId, required this.device});
+
+  final String installationId;
+  final String deviceId;
+  final UsageDevice device;
+
+  String get platform => Platform.isAndroid
+      ? 'android'
+      : Platform.isIOS
+      ? 'ios'
+      : Platform.operatingSystem == 'ohos'
+      ? 'ohos'
+      : Platform.operatingSystem;
+
+  String get osVersion => _clean(Platform.operatingSystemVersion, 80);
+  String get deviceModel => _clean(device.model, 80);
+}
+
+String _clean(String source, int limit) {
+  final text = source.trim().replaceAll(RegExp(r'[^A-Za-z0-9 ._()\-/:]'), '');
+  return text.length <= limit ? text : text.substring(0, limit);
+}
+
+String _uuid() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-'
+      '${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+class MobileIdentityStore {
+  MobileIdentityStore([AppSecureStorage? storage]) : _storage = storage ?? const AppSecureStorage();
+
+  final AppSecureStorage _storage;
+  static const _installationKey = 'mobile.product.installation_id';
+  static const _deviceKey = 'mobile.product.device_id';
+
+  Future<MobileDeviceIdentity> readOrCreate() async {
+    var installation = await _storage.read(key: _installationKey);
+    var device = await _storage.read(key: _deviceKey);
+    if (installation == null || installation.length != 36) {
+      installation = _uuid();
+      await _storage.write(key: _installationKey, value: installation);
+    }
+    if (device == null || device.length < 36) {
+      device = _uuid();
+      await _storage.write(key: _deviceKey, value: device);
+    }
+    final facts = await const UsageDeviceChannel().read();
+    return MobileDeviceIdentity(installationId: installation, deviceId: device, device: facts);
+  }
+}
+
+class MobilePreparedModels {
+  const MobilePreparedModels({
+    required this.credential,
+    required this.expiresAt,
+    required this.proxyBaseUrl,
+    required this.models,
+    required this.defaultModel,
+  });
+
+  final String credential;
+  final DateTime expiresAt;
+  final String proxyBaseUrl;
+  final List<MobileModelInfo> models;
+  final String defaultModel;
+}
+
+class MobileModelInfo {
+  const MobileModelInfo({required this.id, required this.name});
+  final String id;
+  final String name;
+}
+
+class MobileProductApi {
+  MobileProductApi({http.Client? client}) : _client = client ?? http.Client();
+
+  final http.Client _client;
+
+  Map<String, String> _headers(String token) => {
+    'Authorization': 'Bearer $token',
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  };
+
+  Future<void> registerDevice(String token, MobileDeviceIdentity identity, {String channel = 'official'}) async {
+    final response = await _client.post(
+      Uri.parse(MobileProductConfig.deviceEndpoint),
+      headers: {..._headers(token), 'X-Buddy-Installation-Id': identity.installationId},
+      body: jsonEncode({
+        'installation_id': identity.installationId,
+        'device_id': identity.deviceId,
+        'platform': identity.platform,
+        'os_version': identity.osVersion,
+        'app_version': AppInfo.version.split('+').first,
+        'device_model': identity.deviceModel,
+        'channel': channel,
+      }),
+    );
+    _check(response, '设备注册失败');
+  }
+
+  Future<MobilePreparedModels> prepareModels(String token) async {
+    final response = await _client.post(Uri.parse(MobileProductConfig.modelAccessEndpoint), headers: _headers(token));
+    final body = _check(response, '华策模型同步失败');
+    final rawModels = body['models'];
+    final models = rawModels is List
+        ? [
+            for (final item in rawModels)
+              if (item is Map)
+                MobileModelInfo(
+                  id: item['id']?.toString() ?? '',
+                  name: item['name']?.toString() ?? item['id']?.toString() ?? '',
+                ),
+          ].where((item) => item.id.isNotEmpty).toList(growable: false)
+        : const <MobileModelInfo>[];
+    final credential = body['credential']?.toString() ?? '';
+    if (credential.isEmpty || models.isEmpty) {
+      throw const MobileApiException('模型凭据或模型列表缺失');
+    }
+    return MobilePreparedModels(
+      credential: credential,
+      expiresAt:
+          DateTime.tryParse(body['expires_at']?.toString() ?? '') ?? DateTime.now().add(const Duration(minutes: 5)),
+      proxyBaseUrl: body['proxy_base_url']?.toString() ?? '',
+      models: models,
+      defaultModel: body['default_model']?.toString() ?? models.first.id,
+    );
+  }
+
+  Future<void> sendEvents(String token, MobileDeviceIdentity identity, List<Map<String, Object?>> events) async {
+    final response = await _client.post(
+      Uri.parse(MobileProductConfig.usageEndpoint),
+      headers: {..._headers(token), 'X-Buddy-Installation-Id': identity.installationId},
+      body: jsonEncode({
+        'schema_version': 1,
+        'batch_id': _uuid(),
+        'events': events,
+        'intervals': const [],
+        'snapshot': null,
+      }),
+    );
+    _check(response, '移动端事件上报失败');
+  }
+
+  Map<String, Object?> _check(http.Response response, String fallback) {
+    Map<String, Object?>? body;
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map) body = decoded.cast<String, Object?>();
+    } catch (_) {
+      // The status below carries the actionable result.
+    }
+    if (response.statusCode == 401 || body?['code'] == 401) {
+      throw const MobileApiException('登录状态已过期', statusCode: 401, unauthorized: true);
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = body?['detail'];
+      final message = detail is Map ? detail['message'] ?? detail['code'] : detail;
+      throw MobileApiException(message?.toString() ?? fallback, statusCode: response.statusCode);
+    }
+    return body ?? const {};
+  }
+}
+
+final mobileIdentityStoreProvider = Provider<MobileIdentityStore>((ref) => MobileIdentityStore());
+final mobileProductApiProvider = Provider<MobileProductApi>((ref) => MobileProductApi());
+
+class MobileModelAccessState {
+  const MobileModelAccessState({
+    this.phase = MobileModelPhase.idle,
+    this.models = const [],
+    this.selectedModel,
+    this.credentialExpiresAt,
+    this.proxyBaseUrl = '',
+    this.error,
+  });
+
+  final MobileModelPhase phase;
+  final List<MobileModelInfo> models;
+  final String? selectedModel;
+  final DateTime? credentialExpiresAt;
+  final String proxyBaseUrl;
+  final String? error;
+
+  bool get ready => phase == MobileModelPhase.ready;
+  bool get syncing => phase == MobileModelPhase.syncing;
+}
+
+enum MobileModelPhase { idle, syncing, ready, failed }
+
+class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> {
+  static const _selectedPrefix = 'mobile.product.selected_model.';
+  String? _userId;
+  bool _running = false;
+
+  @override
+  Future<MobileModelAccessState> build() async {
+    final auth = ref.watch(windChatAuthProvider).value;
+    final user = auth?.user;
+    if (user == null) {
+      _userId = null;
+      return const MobileModelAccessState();
+    }
+    _userId = user.id;
+    if (_running) return state.value ?? const MobileModelAccessState(phase: MobileModelPhase.syncing);
+    _running = true;
+    try {
+      return await _sync(user.id);
+    } finally {
+      _running = false;
+    }
+  }
+
+  Future<MobileModelAccessState> _sync(String userId) async {
+    state = const AsyncData(MobileModelAccessState(phase: MobileModelPhase.syncing));
+    final analytics = ref.read(mobileAnalyticsProvider.notifier);
+    analytics.track('mobile.model_sync_started');
+    try {
+      final token = await ref.read(windChatAuthProvider.notifier).validAccessToken();
+      if (token == null) {
+        throw const MobileApiException('登录状态已过期', unauthorized: true);
+      }
+      final identity = await ref.read(mobileIdentityStoreProvider).readOrCreate();
+      final api = ref.read(mobileProductApiProvider);
+      await api.registerDevice(token, identity);
+      final prepared = await api.prepareModels(token);
+      final prefs = await SharedPreferences.getInstance();
+      final remembered = prefs.getString('$_selectedPrefix$userId');
+      final selected = remembered != null && prepared.models.any((model) => model.id == remembered)
+          ? remembered
+          : prepared.defaultModel;
+      await prefs.setString('$_selectedPrefix$userId', selected);
+      analytics.track('mobile.model_sync_succeeded', attributes: {'model_count': prepared.models.length});
+      unawaited(analytics.flush());
+      return MobileModelAccessState(
+        phase: MobileModelPhase.ready,
+        models: prepared.models,
+        selectedModel: selected,
+        credentialExpiresAt: prepared.expiresAt,
+        proxyBaseUrl: prepared.proxyBaseUrl,
+      );
+    } catch (error) {
+      analytics.track('mobile.model_sync_failed', errorCode: _errorCode(error));
+      return MobileModelAccessState(
+        phase: MobileModelPhase.failed,
+        error: error is MobileApiException ? error.message : '华策模型暂不可用，请稍后重试',
+      );
+    }
+  }
+
+  Future<void> retry() async {
+    final user = _userId;
+    if (user == null) return;
+    state = AsyncData(await _sync(user));
+  }
+
+  Future<void> select(String modelId) async {
+    final current = state.value;
+    final user = _userId;
+    if (current == null || user == null || !current.models.any((model) => model.id == modelId)) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$_selectedPrefix$user', modelId);
+    state = AsyncData(
+      MobileModelAccessState(
+        phase: MobileModelPhase.ready,
+        models: current.models,
+        selectedModel: modelId,
+        credentialExpiresAt: current.credentialExpiresAt,
+        proxyBaseUrl: current.proxyBaseUrl,
+      ),
+    );
+  }
+
+  static String _errorCode(Object error) => switch (error) {
+    MobileApiException(:final statusCode) when statusCode == 401 => 'AUTH_EXPIRED',
+    MobileApiException() => 'MODEL_SYNC_FAILED',
+    _ => 'NETWORK_OR_UNKNOWN',
+  };
+}
+
+final mobileModelAccessProvider = AsyncNotifierProvider<MobileModelAccessController, MobileModelAccessState>(
+  MobileModelAccessController.new,
+);
+
+class MobileAnalyticsState {
+  const MobileAnalyticsState({this.queueLength = 0, this.lastError});
+  final int queueLength;
+  final String? lastError;
+}
+
+/// Anonymous, allowlisted mobile product events. It is always enabled by
+/// product decision, contains no prompts, filenames, paths or credentials, and
+/// uses a durable queue so a network failure never blocks the UI.
+class MobileAnalyticsController extends Notifier<MobileAnalyticsState> {
+  static const _queueKey = 'mobile.product.analytics.queue.v1';
+  static const _maxEvents = 200;
+  final List<Map<String, Object?>> _queue = [];
+  bool _loaded = false;
+  bool _flushing = false;
+  bool _appOpenTracked = false;
+  MobileDeviceIdentity? _identity;
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  MobileAnalyticsState build() {
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(foreground()));
+    ref.onDispose(() => _lifecycle?.dispose());
+    unawaited(_load());
+    return const MobileAnalyticsState();
+  }
+
+  Future<void> _load() async {
+    if (_loaded) return;
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_queueKey);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          _queue.addAll([
+            for (final item in decoded)
+              if (item is Map) item.cast<String, Object?>(),
+          ]);
+        }
+      } catch (_) {
+        // A damaged queue is dropped; it never blocks the app.
+      }
+    }
+    _loaded = true;
+    state = MobileAnalyticsState(queueLength: _queue.length);
+    if (!_appOpenTracked) {
+      _appOpenTracked = true;
+      track('mobile.app_open');
+    }
+    await foreground();
+  }
+
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_queueKey, jsonEncode(_queue));
+    state = MobileAnalyticsState(queueLength: _queue.length, lastError: state.lastError);
+  }
+
+  String? get _userId => ref.read(windChatAuthProvider).value?.user?.id;
+
+  void track(
+    String name, {
+    String subjectType = 'app',
+    String subjectId = 'mobile',
+    String? status,
+    String? errorCode,
+    Map<String, Object?> attributes = const {},
+  }) {
+    final now = DateTime.now().toUtc();
+    _queue.add({
+      'event_id': _uuid(),
+      'occurred_at': now.toIso8601String(),
+      'source': 'mobile',
+      'name': name,
+      'subject': {'type': subjectType, 'id': subjectId},
+      'context': <String, Object?>{},
+      if (status != null) 'outcome': {'status': status, if (errorCode != null) 'error_code': errorCode},
+      'attributes': {
+        ...attributes,
+        if (_identity != null) ...{
+          'app_version': AppInfo.version.split('+').first,
+          'platform': _identity!.platform,
+          'os_version': _identity!.osVersion,
+          'device_model': _identity!.deviceModel,
+          'arch': _identity!.device.abi,
+          'channel': 'official',
+        },
+      },
+    });
+    if (_queue.length > _maxEvents) _queue.removeRange(0, _queue.length - _maxEvents);
+    unawaited(_save());
+    if (_userId != null) unawaited(flush());
+  }
+
+  Future<void> foreground() async {
+    if (!_loaded) return;
+    if (!_appOpenTracked) {
+      _appOpenTracked = true;
+      track('mobile.app_open');
+    }
+    await flush();
+  }
+
+  Future<void> flush() async {
+    if (_flushing || _queue.isEmpty || _userId == null) return;
+    _flushing = true;
+    try {
+      final token = await ref.read(windChatAuthProvider.notifier).validAccessToken();
+      if (token == null) return;
+      _identity ??= await ref.read(mobileIdentityStoreProvider).readOrCreate();
+      final identity = _identity!;
+      final deviceFacts = <String, Object?>{
+        'app_version': AppInfo.version.split('+').first,
+        'platform': identity.platform,
+        'os_version': identity.osVersion,
+        'device_model': identity.deviceModel,
+        'arch': identity.device.abi,
+        'channel': 'official',
+      };
+      final batch = [
+        for (final event in _queue.take(50))
+          {
+            ...event,
+            'attributes': {
+              ...deviceFacts,
+              ...(event['attributes'] is Map
+                  ? (event['attributes']! as Map).cast<String, Object?>()
+                  : const <String, Object?>{}),
+            },
+          },
+      ];
+      await ref.read(mobileProductApiProvider).sendEvents(token, identity, batch);
+      final ids = batch.map((event) => event['event_id']).toSet();
+      _queue.removeWhere((event) => ids.contains(event['event_id']));
+      state = MobileAnalyticsState(queueLength: _queue.length);
+      await _save();
+    } catch (error) {
+      state = MobileAnalyticsState(queueLength: _queue.length, lastError: '$error');
+    } finally {
+      _flushing = false;
+    }
+  }
+}
+
+final mobileAnalyticsProvider = NotifierProvider<MobileAnalyticsController, MobileAnalyticsState>(
+  MobileAnalyticsController.new,
+);

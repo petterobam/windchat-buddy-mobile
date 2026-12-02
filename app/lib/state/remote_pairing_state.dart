@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
 import '../remote/relay/relay_backend.dart';
+import '../windchat/mobile_product_state.dart';
 import 'hosts_state.dart';
 import 'read_list_epoch.dart';
 
@@ -117,12 +118,16 @@ class PairingFlowController extends Notifier<PairingFlowState> {
       return _fail(epoch, RelayPairingError(RelayPairingErrorKind.unsupported, appL10n.remotePairErrUnsupported));
     }
     _scanned = text;
+    ref.read(mobileAnalyticsProvider.notifier).track('mobile.pairing_scan_started');
     state = const PairingFlowState(step: PairingStep.resolving);
     try {
       final offer = await backend.resolvePairing(text);
       if (!_current(epoch)) return;
       state = PairingFlowState(step: PairingStep.confirming, offer: offer);
     } catch (e) {
+      ref
+          .read(mobileAnalyticsProvider.notifier)
+          .track('mobile.pairing_scan_failed', status: 'failed', errorCode: 'SCAN_RESOLVE');
       _fail(epoch, e);
     }
   }
@@ -161,6 +166,7 @@ class PairingFlowController extends Notifier<PairingFlowState> {
     try {
       session = await backend.claimPairing(offer, deepseekUserId: deepseekUserId);
     } catch (e) {
+      ref.read(mobileAnalyticsProvider.notifier).track('mobile.pairing_failed', status: 'failed', errorCode: 'CLAIM');
       return _fail(epoch, e);
     }
     if (!_current(epoch)) {
@@ -188,6 +194,9 @@ class PairingFlowController extends Notifier<PairingFlowState> {
       if (!_current(epoch)) return;
       _shown = null;
       state = PairingFlowState(step: PairingStep.done, offer: offer, host: host);
+      ref
+          .read(mobileAnalyticsProvider.notifier)
+          .track('mobile.pairing_succeeded', attributes: {'host_platform': host.platform ?? ''});
     } catch (e) {
       _fail(epoch, e);
     }

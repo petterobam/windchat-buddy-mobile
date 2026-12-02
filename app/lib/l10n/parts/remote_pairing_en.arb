@@ -3,7 +3,7 @@
   "remotePairEntryHint": "Scan the code the Remote plugin shows on your computer. No Remote account needed; sign in to DeepSeek first.",
   "remotePairAddComputer": "Add a computer by scanning",
   "remotePairTitle": "Pair a computer",
-  "remotePairSubtitle": "No Remote account needed. Your DeepSeek password and sign-in tokens are never sent.",
+  "remotePairSubtitle": "Sign in with 有风 only, then scan the computer’s QR code. Your sign-in credentials are never uploaded.",
   "remotePairNeedsDeepSeek": "Sign in to DeepSeek first",
   "remotePairNeedsDeepSeekBody": "Pairing needs the DeepSeek account signed in on 有风 Buddy. Only its account ID goes along, to label this phone; no password, cookie or token.",
   "remotePairScanHint": "Point the camera at the pairing code the Remote plugin shows on your computer",

@@ -6,6 +6,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:dsh_client/src/models.dart' show WorkspaceProjectTag;
+
 import '../../l10n/l10n.dart';
 import '../../state/connection_state.dart';
 import '../../state/workspaces_state.dart';
@@ -71,6 +73,7 @@ class WorkspacesPage extends ConsumerWidget {
                         title: workspaceTitle(w),
                         subtitle: displayPath(w.path, local: local),
                         meta: conversationCountLabel(counts[w.workspaceId] ?? 0),
+                        badge: w.projectTags.isEmpty ? null : _ProjectCatalogTags(tags: w.projectTags),
                         onTap: () => showWorkspaceActions(
                           context,
                           w,
@@ -98,6 +101,47 @@ class WorkspacesPage extends ConsumerWidget {
           GlassIconButton(icon: AppIcons.add, tooltip: l10n.remoteWorkspaceAdd, onPressed: add),
       ],
       children: body,
+    );
+  }
+}
+
+/// ProjectCatalog renders as small colored labels beside the DSH workspace
+/// title. It deliberately has no group tree or second sidebar.
+class _ProjectCatalogTags extends StatelessWidget {
+  const _ProjectCatalogTags({required this.tags});
+
+  final List<WorkspaceProjectTag> tags;
+
+  static Color? _parse(String? value) {
+    final text = value?.trim();
+    if (text == null) return null;
+    final hex = text.startsWith('#') ? text.substring(1) : text;
+    if (hex.length != 6) return null;
+    return Color(int.tryParse('ff$hex', radix: 16) ?? 0xff6b7f95);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 4,
+      runSpacing: 2,
+      children: [
+        for (final tag in tags.take(2))
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: (_parse(tag.color) ?? Theme.of(context).colorScheme.primary).withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              tag.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: _parse(tag.color) ?? Theme.of(context).colorScheme.primary, fontSize: 10),
+            ),
+          ),
+      ],
     );
   }
 }

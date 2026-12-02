@@ -225,17 +225,6 @@ class _ScanStep extends ConsumerWidget {
 
   final ValueChanged<String> onCode;
 
-  Future<void> _paste(BuildContext context) async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = data?.text?.trim() ?? '';
-    if (!context.mounted) return;
-    if (text.isEmpty) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.remotePairPasteEmpty)));
-      return;
-    }
-    onCode(text);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -257,14 +246,6 @@ class _ScanStep extends ConsumerWidget {
           style: theme.textTheme.bodyMedium?.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
             height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Center(
-          child: TextButton.icon(
-            onPressed: () => unawaited(_paste(context)),
-            icon: const Icon(AppIcons.paste, size: 18),
-            label: Text(l10n.remotePairPasteLink),
           ),
         ),
       ],
@@ -599,7 +580,9 @@ class _CameraScannerState extends State<_CameraScanner> {
     detectionSpeed: DetectionSpeed.noDuplicates,
   );
   bool _reported = false;
+  bool _disposed = false;
   late final Future<void> _initialization;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -609,10 +592,24 @@ class _CameraScannerState extends State<_CameraScanner> {
     _initialization = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
         ? const MethodChannel('dsh/app').invokeMethod<void>('initializePairingScanner')
         : Future<void>.value();
+    _lifecycle = AppLifecycleListener(onHide: _pauseCamera, onShow: _resumeCamera);
+  }
+
+  void _pauseCamera() {
+    if (_disposed || _reported) return;
+    unawaited(_controller.stop().catchError((_) {}));
+  }
+
+  void _resumeCamera() {
+    if (_disposed || _reported) return;
+    unawaited(_controller.start().catchError((_) {}));
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    _lifecycle.dispose();
+    unawaited(_controller.stop().catchError((_) {}));
     unawaited(_controller.dispose());
     super.dispose();
   }

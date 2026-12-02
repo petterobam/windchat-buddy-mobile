@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../l10n/l10n.dart';
+import '../../windchat/mobile_product_state.dart';
 import '../../windchat/windchat_auth.dart';
 import '../theme/theme.dart';
 
@@ -33,6 +34,7 @@ class _WindChatLoginPageState extends ConsumerState<WindChatLoginPage> {
   @override
   void initState() {
     super.initState();
+    ref.read(mobileAnalyticsProvider.notifier).track('mobile.auth_login_started');
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFFFFFFFF))
@@ -94,8 +96,10 @@ class _WindChatLoginPageState extends ConsumerState<WindChatLoginPage> {
     }
     try {
       await ref.read(windChatAuthProvider.notifier).completeLogin(tokens);
+      ref.read(mobileAnalyticsProvider.notifier).track('mobile.auth_login_succeeded');
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
+      ref.read(mobileAnalyticsProvider.notifier).track('mobile.auth_login_failed', status: 'failed');
       if (!mounted) return;
       setState(() {
         _finishing = false;

@@ -25,5 +25,11 @@
   "windChatLoginRetry": "Reload",
   "windChatPairNeedsLoginTitle": "Sign in to 有风 first",
   "windChatPairNeedsLoginBody": "The pairing with 有风 Buddy Mobile on your computer is encrypted for this account. Sign in, then scan its QR code.",
-  "windChatPairLoginAction": "Sign in to 有风"
+  "windChatPairLoginAction": "Sign in to 有风",
+  "windChatModelsTitle": "Huace models",
+  "windChatModelsHint": "The model list comes from 有风 Chat. This phone stores your choice, never a MaaS key.",
+  "windChatModelsReady": "Models are available; tap to switch",
+  "windChatModelsSyncing": "Syncing Huace models…",
+  "windChatModelsFailed": "Models are unavailable; tap to retry",
+  "windChatModelsWaiting": "Syncs after sign-in"
 }

@@ -25,5 +25,11 @@
   "windChatLoginRetry": "重新加载",
   "windChatPairNeedsLoginTitle": "先登录有风账号",
   "windChatPairNeedsLoginBody": "电脑端“有风 Buddy 移动端”的配对关系会加密保存到这个账号。登录后再扫描电脑上的二维码。",
-  "windChatPairLoginAction": "登录有风账号"
+  "windChatPairLoginAction": "登录有风账号",
+  "windChatModelsTitle": "华策模型",
+  "windChatModelsHint": "模型列表由有风 Chat 同步，手机只保存选择，不保存 MaaS Key。",
+  "windChatModelsReady": "模型可用，点击切换",
+  "windChatModelsSyncing": "正在同步华策模型…",
+  "windChatModelsFailed": "模型暂不可用，点击重试",
+  "windChatModelsWaiting": "登录后自动同步"
 }
