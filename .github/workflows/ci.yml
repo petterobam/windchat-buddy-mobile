@@ -150,7 +150,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # The per-file main-branch sweep is longer than the bundled PR lane; 25
+    # minutes can cancel a healthy shard while later files are still running.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
