@@ -20,6 +20,7 @@ env:
   FLUTTER_VERSION: 3.50.1
   NODE_VERSION: 24.22.1
   TZ: Asia/Shanghai
+  PUB_HOSTED_URL: https://pub.flutter-io.cn
 
 jobs:
   render:
