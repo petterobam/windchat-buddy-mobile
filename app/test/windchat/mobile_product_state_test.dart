@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dsh_app/usage/usage_ledger.dart' show UsageDevice;
 import 'package:dsh_app/windchat/mobile_product_state.dart';
+import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -86,6 +87,79 @@ void main() {
       }, 'deepseek-v4-flash'),
       isNull,
     );
+  });
+
+  test('local installation writes the managed provider, proxy credential and first default', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    ProviderProfile? saved;
+    String? storedKey;
+    String? storedRef;
+    List<SettingsOp>? writtenOps;
+    var revision = 0;
+
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: () async => const ProviderSettings(profiles: [], revision: 1),
+      saveProvider: (profile) async {
+        saved = profile;
+        return const ProviderSettings(profiles: [], revision: 2);
+      },
+      storeKey: (key, ref) async {
+        storedKey = key;
+        storedRef = ref;
+      },
+      readSettings: (_) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 7),
+      writeSettings: (ns, ops, expectedRevision) async {
+        writtenOps = ops;
+        revision = expectedRevision;
+        return const SettingsSection(ns: 'agent-default-model', value: {}, revision: 8);
+      },
+    );
+
+    expect(saved?.route, windChatManagedProviderRoute);
+    expect(saved?.baseUrl, 'https://chat.example/api/mobile/model-proxy/v1');
+    expect(saved?.apiKeyEnv, windChatManagedKeyRef);
+    expect(storedKey, 'short-lived-proxy-token');
+    expect(storedRef, windChatManagedKeyRef);
+    expect(revision, 7);
+    expect(writtenOps?.map((op) => op.value), containsAll([windChatManagedProviderRoute, 'deepseek-v4-flash']));
+  });
+
+  test('credential refresh leaves an identical provider profile untouched', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    final profile = windChatManagedProviderProfile(access)!;
+    var providerWrites = 0;
+
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: () async => ProviderSettings(profiles: [profile], revision: 1),
+      saveProvider: (profile) async {
+        providerWrites++;
+        return ProviderSettings(profiles: [profile], revision: 2);
+      },
+      storeKey: (_, _) async {},
+      readSettings: (_) async => const SettingsSection(
+        ns: 'agent-default-model',
+        value: {},
+        revision: 7,
+        user: {'provider': 'deepseek-official', 'model': 'deepseek-flash'},
+      ),
+      writeSettings: (_, _, _) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 8),
+    );
+
+    expect(providerWrites, 0);
   });
 
   test('expired WindChat auth is surfaced as an actionable unauthorized error', () async {

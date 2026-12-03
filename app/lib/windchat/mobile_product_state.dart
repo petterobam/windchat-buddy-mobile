@@ -342,6 +342,44 @@ List<SettingsOp>? windChatManagedDefaultOps(Map<String, Object?>? user, String? 
   ];
 }
 
+/// Writes the managed route, proxy credential and first-use default into one
+/// local DSH host. Callbacks keep the orchestration independently testable
+/// from a live Host while the production caller passes the real DshClient.
+Future<void> installWindChatManagedModels({
+  required MobileModelAccessState access,
+  required Future<ProviderSettings?> Function() readProviders,
+  required Future<ProviderSettings> Function(ProviderProfile profile) saveProvider,
+  required Future<void> Function(String key, String ref) storeKey,
+  required Future<SettingsSection?> Function(String ns) readSettings,
+  required Future<SettingsSection> Function(String ns, List<SettingsOp> ops, int revision) writeSettings,
+}) async {
+  final profile = windChatManagedProviderProfile(access);
+  if (profile == null) return;
+  final providers = await readProviders();
+  if (providers == null) return;
+  final existing = providers.byRoute(windChatManagedProviderRoute);
+  if (existing == null || _managedProfileFingerprint(existing) != _managedProfileFingerprint(profile)) {
+    await saveProvider(profile);
+  }
+  await storeKey(access.credential, windChatManagedKeyRef);
+
+  final section = await readSettings(_defaultModelSettingsNs);
+  if (section == null || !section.writable) return;
+  final selected = access.selectedModel ?? access.models.firstOrNull?.id;
+  final ops = windChatManagedDefaultOps(section.user, selected);
+  if (ops == null) return;
+  await writeSettings(_defaultModelSettingsNs, ops, section.revision);
+}
+
+String _managedProfileFingerprint(ProviderProfile profile) => jsonEncode({
+  'displayName': profile.displayName,
+  'api': profile.api,
+  'baseURL': profile.baseUrl,
+  'apiKeyEnv': profile.apiKeyEnv,
+  'defaultInput': profile.defaultInput,
+  'models': [for (final model in profile.models) model.toJson()],
+});
+
 class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> {
   static const _selectedPrefix = 'mobile.product.selected_model.';
   String? _userId;
@@ -520,30 +558,18 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
 
   Future<void> _applyOnce(HostConnection? connection) async {
     final access = state.value;
-    final profile = access == null ? null : windChatManagedProviderProfile(access);
-    if (access == null || profile == null) return;
+    if (access == null || !access.canConfigureLocal) return;
     final conn = connection ?? ref.read(localConnectionProvider).value;
     if (conn == null || !conn.isLocal) return;
     final client = conn.client;
-    final settings = await client.providerSettings();
-    if (settings == null) return;
-    final existing = settings.byRoute(windChatManagedProviderRoute);
-    if (existing == null || _profileFingerprint(existing) != _profileFingerprint(profile)) {
-      await client.saveProvider(profile);
-    }
-    await client.setProviderKey(access.credential, ref: windChatManagedKeyRef);
-    await _ensureManagedDefault(client, access);
-  }
-
-  /// First-run default only. A default already present in the user layer is a
-  /// deliberate choice and is never overwritten by a credential refresh.
-  Future<void> _ensureManagedDefault(DshClient client, MobileModelAccessState access) async {
-    final section = await client.settingsSection(_defaultModelSettingsNs);
-    if (section == null || !section.writable) return;
-    final selected = access.selectedModel ?? access.models.firstOrNull?.id;
-    final ops = windChatManagedDefaultOps(section.user, selected);
-    if (ops == null) return;
-    await client.mutateSettings(_defaultModelSettingsNs, ops, expectedRevision: section.revision);
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: client.providerSettings,
+      saveProvider: client.saveProvider,
+      storeKey: (key, ref) => client.setProviderKey(key, ref: ref),
+      readSettings: client.settingsSection,
+      writeSettings: (ns, ops, revision) => client.mutateSettings(ns, ops, expectedRevision: revision),
+    );
   }
 
   Future<void> _clearLocalCredential() async {
@@ -555,15 +581,6 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       // Sign-out is local either way; a stale short-lived token expires by itself.
     }
   }
-
-  static String _profileFingerprint(ProviderProfile profile) => jsonEncode({
-    'displayName': profile.displayName,
-    'api': profile.api,
-    'baseURL': profile.baseUrl,
-    'apiKeyEnv': profile.apiKeyEnv,
-    'defaultInput': profile.defaultInput,
-    'models': [for (final model in profile.models) model.toJson()],
-  });
 
   static String _errorCode(Object error) => switch (error) {
     MobileApiException(:final statusCode) when statusCode == 401 => 'AUTH_EXPIRED',
