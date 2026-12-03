@@ -115,7 +115,7 @@ for file in root.rglob('*'):
 (root / 'SHA256SUMS').write_text(''.join(f'{digest}  {file.relative_to(root)}\n' for file, digest in entries))
 PY
 
-QR_MODULE=${MOBILE_QRCODE_MODULE:-"$ROOT/../windchat-buddy-plugins/dsh-windchat-buddy-mobile/node_modules/qrcode"}
+QR_MODULE=${MOBILE_QRCODE_MODULE:-"$ROOT/../dsh-windchat-buddy-mobile/node_modules/qrcode"}
 if [[ -d $QR_MODULE ]]; then
   MOBILE_QRCODE_MODULE="$QR_MODULE" node "$ROOT/tooling/generate_qr.mjs" "$PUBLIC_ANDROID_URL" "$DEST/download-qr.png"
 else
