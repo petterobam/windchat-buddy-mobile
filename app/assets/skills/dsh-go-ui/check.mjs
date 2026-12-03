@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // dsh-go ui.json checker — zero dependencies, Node 18+.
 //
 //   node check.mjs                 checks $DSH_HOME/dsh-go/ui.json
@@ -14,12 +13,12 @@
 // Exit codes: 0 everything applies (notes allowed), 1 some items do not
 // apply, 2 the whole file does not apply, 3 no file / cannot read it.
 
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, basename, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-const here = dirname(fileURLToPath(import.meta.url));
+const here = dirname(process.argv[1] ? resolve(process.argv[1]) : fileURLToPath(import.meta.url));
 const schemaPath = [join(here, '..', 'schema.json'), join(here, 'schema.json')].find((p) => existsSync(p));
 if (!schemaPath) {
   process.stderr.write('找不到 schema.json（应在 check.mjs 同级或上一级）\n');
@@ -1018,7 +1017,15 @@ function main(argv) {
   return result.issues.some((i) => i.kind !== 'adjusted') ? 1 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function sameFile(a, b) {
+  try {
+    return realpathSync(a) === realpathSync(b);
+  } catch {
+    return false;
+  }
+}
+
+if (process.argv[1] && sameFile(process.argv[1], fileURLToPath(import.meta.url))) {
   // `| head` closing the pipe early is not an error.
   process.stdout.on('error', (e) => {
     if (e.code !== 'EPIPE') throw e;

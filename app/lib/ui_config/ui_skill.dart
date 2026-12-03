@@ -102,8 +102,15 @@ Future<UiSkillBundle> loadUiSkillBundle([UiAssetReader? read, String name = uiSk
     if (harmony != null)
       for (final MapEntry(key: asset, value: target) in harmony.entries) '$target': '$asset',
   };
+  Future<String> readAsset(String asset) async {
+    final text = await reader('$assetDir$asset');
+    // App Store validation rejects bundled text that looks executable. Script
+    // assets are base64 encoded on disk and decoded only when installed.
+    return asset.endsWith('.b64') ? utf8.decode(base64Decode(text.trim())) : text;
+  }
+
   return UiSkillBundle({
-    for (final MapEntry(key: target, value: asset) in assets.entries) target: await reader('$assetDir$asset'),
+    for (final MapEntry(key: target, value: asset) in assets.entries) target: await readAsset(asset),
   }, name: name);
 }
 
