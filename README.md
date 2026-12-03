@@ -5,6 +5,8 @@
 > 状态：Android 0.1.1 已发布到官网 OSS；飞书企业登录、模型代理、真实扫码配对、设备撤销/重连拒绝、离线备份导出与重新配对均已真机验收
 > 仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy-mobile.git`
 > Desktop 对接仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy.git`
+> 配套电脑端插件仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/dsh-windchat-buddy-mobile.git`
+> 插件本地工作区：`../windchat-buddy-plugins/dsh-windchat-buddy-mobile`
 > 当前实现说明：[docs/10-selected-mobile-implementation.md](docs/10-selected-mobile-implementation.md)
 
 `windchat-buddy-mobile` 是连接电脑端有风 Buddy 的 iOS/Android 原生客户端。手机通过 `dsh-windchat-buddy-mobile` 官方工具插件连接电脑端有风 Buddy，操作项目、工作区、会话和审批；后续直接接入有风 Buddy 的消息、群聊、会议、字幕和纪要服务。
@@ -19,6 +21,16 @@
 - DSH Remote 的设备身份、Host pin 和 token 按 WindChat 用户账号分区加密保存；切换账号不会串用配对关系。
 - 已保存的对话备份可在断网或设备被撤销后离线导出为 ZIP（`backup.json` + `session.dsh.gz`），支持系统分享与保存到下载目录。
 - 电脑端撤销设备会立即关闭 Peer/stream 并持久拒绝自动重连；重新扫码配对成功后解除撤销。
+
+## 配套电脑端插件
+
+`windchat-buddy-mobile` 与电脑端官方工具插件 `dsh-windchat-buddy-mobile` 是一组配套交付：
+
+- 插件仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/dsh-windchat-buddy-mobile.git`
+- 本地工作区：`../windchat-buddy-plugins/dsh-windchat-buddy-mobile`
+- 插件负责：电脑端 Host/Client bundle、设备配对、二维码、设备登记与撤销、远程连接和移动端下载 Guide。
+- 移动端负责：Flutter iOS/Android 客户端、WindChat 登录、安全存储、扫码配对、会话/工作区/审批 UI 与安装包发布。
+- 插件入口只保留在 Desktop 设置页的“移动端”；侧边栏旧入口已移除。
 
 ## 目录
 
@@ -92,7 +104,9 @@ flutter test
 
 ## 仓库边界
 
-`windchat-buddy` 保留：Desktop 插件、插件设置、二维码、Host 设备授权/撤销、审计和 Desktop 集成测试。
+`windchat-buddy-plugins/dsh-windchat-buddy-mobile` 保留：Desktop Host/Client 插件、设备配对、二维码、Host 设备授权/撤销、审计和移动端下载 Guide。
+
+`windchat-buddy` 保留：Desktop 外壳、设置页承载、插件管理和 Desktop 集成测试。
 
 `windchat-buddy-mobile` 保留：移动 UI、路由、WindChat 登录、Secure Storage、DSH Remote 客户端、消息/会议/通知、iOS/Android 构建和商店发布材料。
 

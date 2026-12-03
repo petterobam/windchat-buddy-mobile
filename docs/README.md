@@ -38,7 +38,7 @@
 
 | 角色 | 推荐来源 | 原因 |
 | --- | --- | --- |
-| 已选电脑端官方工具插件 | [petterobam/dsh-windchat-buddy-mobile](https://github.com/petterobam/dsh-windchat-buddy-mobile) | 从 `liguobao/ds-harness-remote` Fork；MIT；插件 ID `windchat-buddy-mobile`；已发布为有风 Chat 官方工具“客户端”；覆盖设备配对、会话、工作区、审批、问题、文件、终端和重连 |
+| 已选电脑端官方工具插件 | `windchat-buddy-plugins/dsh-windchat-buddy-mobile`；Codeup `aigc/dsh-windchat-buddy-mobile`；GitHub [petterobam/dsh-windchat-buddy-mobile](https://github.com/petterobam/dsh-windchat-buddy-mobile) | 从 `liguobao/ds-harness-remote` Fork；MIT；插件 ID `windchat-buddy-mobile`；已发布为有风 Chat 官方工具“客户端”；覆盖设备配对、会话、工作区、审批、问题、文件、终端和重连 |
 | PWA、移动网页适配、配对二维码、局域网 HTTPS 网关、远程通道与推送参考 | [saya-ch/dsh-mobile](https://github.com/saya-ch/dsh-mobile) | Apache-2.0；插件 `0.9.4`、Android App `0.8.5`；插件形态不修改 DSH 源码；Android App、iPhone/iPad PWA、Tailscale/cpolar/cloudflared/FRP/反向代理/iroh 多种通道；移动端页面、推送和设备管理做得较完整 |
 | 无账号、无中心服务器、iroh P2P 的轻量参考 | [zexadev/dsh-tether](https://github.com/zexadev/dsh-tether) | MIT；`v0.1.36`；Tauri + Rust + iroh，直连优先、Relay 只见密文；Android/iOS 均提供客户端（iOS 仍是测试版）；适合评估企业内网或隐私优先方案 |
 | 移动 UX 和“手机遥控电脑”的产品参考 | [ccch1mneyyy/dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) | `v1.6.1`；功能与交互最有参考价值，但 AGPL-3.0、代码体量和问题数量都不适合直接作为闭源商业产品底座 |
