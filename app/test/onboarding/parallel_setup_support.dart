@@ -149,7 +149,7 @@ Future<GateRig> pumpGate(
   usePhoneSurface(tester);
   await tester.pumpWidget(
     goldenApp(
-      home: const RootGate(home: Scaffold(body: Text('home'))),
+      home: const RootGate(home: Scaffold(body: Text('home')), mobileModels: false),
       brightness: Brightness.light,
       prefs: prefs,
       overrides: [

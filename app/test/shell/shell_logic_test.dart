@@ -114,6 +114,18 @@ void main() {
       );
     });
 
+    test('a signed-in WindChat account is enough to get in without a DeepSeek key', () {
+      expect(
+        initialOnboardingStep(
+          status: _status(RuntimePhase.installed, installed: _v),
+          hasApiKey: false,
+          hasWindChatAccount: true,
+          prefs: seen,
+        ),
+        isNull,
+      );
+    });
+
     test('installed with a key lands in the shell, even if the engine errored', () {
       expect(
         initialOnboardingStep(

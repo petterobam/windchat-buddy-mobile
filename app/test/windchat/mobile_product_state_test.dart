@@ -40,6 +40,54 @@ void main() {
     expect(captured.body, isEmpty);
   });
 
+  test('managed model access becomes a local Huace provider profile', () {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [
+        MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash'),
+        MobileModelInfo(id: 'deepseek-v4-pro', name: 'V4 Pro'),
+      ],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1/',
+    );
+
+    final profile = windChatManagedProviderProfile(access)!;
+
+    expect(profile.route, windChatManagedProviderRoute);
+    expect(profile.displayName, '华策默认模型');
+    expect(profile.api, 'openai-completions');
+    expect(profile.baseUrl, 'https://chat.example/api/mobile/model-proxy/v1');
+    expect(profile.apiKeyEnv, windChatManagedKeyRef);
+    expect(profile.defaultInput, ['text', 'image']);
+    expect(profile.models.map((model) => model.id), ['deepseek-v4-flash', 'deepseek-v4-pro']);
+    expect(profile.models.first.input, ['text', 'image']);
+    expect(profile.models.first.extra['reasoningEfforts'], isA<Map<String, String?>>());
+  });
+
+  test('Desktop-compatible metadata without a proxy credential is not installed locally', () {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+    );
+
+    expect(windChatManagedProviderProfile(access), isNull);
+  });
+
+  test('the managed default is first-use only and never overwrites a user choice', () {
+    final firstUse = windChatManagedDefaultOps(null, 'deepseek-v4-flash')!;
+    expect(firstUse.map((op) => op.op), ['set', 'set', 'unset']);
+    expect(firstUse[0].value, windChatManagedProviderRoute);
+    expect(firstUse[1].value, 'deepseek-v4-flash');
+    expect(
+      windChatManagedDefaultOps(const {
+        'provider': 'deepseek-official',
+        'model': 'deepseek-flash',
+      }, 'deepseek-v4-flash'),
+      isNull,
+    );
+  });
+
   test('expired WindChat auth is surfaced as an actionable unauthorized error', () async {
     final api = MobileProductApi(client: MockClient((_) async => http.Response('{"detail":"expired"}', 401)));
 

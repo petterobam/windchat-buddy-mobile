@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:math';
 
+import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../secrets/secure_storage.dart';
 import '../state/app_info.dart';
+import '../state/connection_state.dart';
 import '../usage/usage_ledger.dart' show UsageDevice;
 import '../usage/usage_net.dart' show UsageDeviceChannel;
 import 'windchat_auth.dart';
@@ -26,6 +28,16 @@ abstract final class MobileProductConfig {
   static const deviceEndpoint = '$apiBase/buddy/mobile/v1/devices/register';
   static const modelAccessEndpoint = '$apiBase/mobile/model-access/v1/prepare';
 }
+
+/// The local DSH route populated from WindChat's managed model access. It uses
+/// the same route and credential names as Desktop so a profile built on either
+/// surface has one predictable Huace provider.
+const windChatManagedProviderRoute = 'huace-default';
+const windChatManagedKeyRef = 'HUACE_MAAS_API_KEY';
+const _windChatManagedDisplayName = '华策默认模型';
+const _defaultModelSettingsNs = 'agent-default-model';
+const _windChatDefaultInput = ['text', 'image'];
+const _windChatReasoningEfforts = <String, String?>{'off': null, 'low': 'low', 'medium': 'medium', 'high': 'high'};
 
 class MobileApiException implements Exception {
   const MobileApiException(this.message, {this.statusCode, this.unauthorized = false});
@@ -268,6 +280,7 @@ class MobileModelAccessState {
     this.phase = MobileModelPhase.idle,
     this.models = const [],
     this.selectedModel,
+    this.credential = '',
     this.credentialExpiresAt,
     this.proxyBaseUrl = '',
     this.error,
@@ -276,27 +289,92 @@ class MobileModelAccessState {
   final MobileModelPhase phase;
   final List<MobileModelInfo> models;
   final String? selectedModel;
+
+  /// Short-lived token for the mobile model proxy. Kept in memory only; the
+  /// local engine receives it as its Huace provider credential.
+  final String credential;
   final DateTime? credentialExpiresAt;
   final String proxyBaseUrl;
   final String? error;
 
   bool get ready => phase == MobileModelPhase.ready;
   bool get syncing => phase == MobileModelPhase.syncing;
+  bool get canConfigureLocal => ready && credential.isNotEmpty && proxyBaseUrl.isNotEmpty && models.isNotEmpty;
 }
 
 enum MobileModelPhase { idle, syncing, ready, failed }
+
+/// The hand-declared local route for WindChat's managed models. Null until the
+/// server supplied a usable proxy credential; the Desktop-compatibility
+/// fallback intentionally has no credential and must not be written locally.
+ProviderProfile? windChatManagedProviderProfile(MobileModelAccessState state) {
+  if (!state.canConfigureLocal) return null;
+  final baseUrl = state.proxyBaseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+  if (baseUrl.isEmpty) return null;
+  return ProviderProfile(
+    route: windChatManagedProviderRoute,
+    displayName: _windChatManagedDisplayName,
+    api: ProviderApi.openaiCompletions.wire,
+    baseUrl: baseUrl,
+    apiKeyEnv: windChatManagedKeyRef,
+    models: [
+      for (final model in state.models)
+        ProviderModelSpec(
+          id: model.id,
+          name: model.name == model.id ? null : model.name,
+          input: _windChatDefaultInput,
+          extra: const {'reasoningEfforts': _windChatReasoningEfforts},
+        ),
+    ],
+    defaultInput: _windChatDefaultInput,
+  );
+}
+
+/// The default-model write for first use. Once the user layer names both
+/// provider and model, that is a deliberate choice and stays untouched.
+List<SettingsOp>? windChatManagedDefaultOps(Map<String, Object?>? user, String? selected) {
+  if (user?['provider'] is String && user?['model'] is String) return null;
+  if (selected == null || selected.isEmpty) return null;
+  return [
+    const SettingsOp.set(['provider'], windChatManagedProviderRoute),
+    SettingsOp.set(['model'], selected),
+    const SettingsOp.unset(['reasoningEffort']),
+  ];
+}
 
 class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> {
   static const _selectedPrefix = 'mobile.product.selected_model.';
   String? _userId;
   bool _running = false;
+  bool _applyingLocal = false;
+  bool _applyAgain = false;
+  bool _hooked = false;
+  AppLifecycleListener? _lifecycle;
+  Timer? _refreshTimer;
 
   @override
   Future<MobileModelAccessState> build() async {
-    final auth = ref.watch(windChatAuthProvider).value;
-    final user = auth?.user;
+    if (!_hooked) {
+      _hooked = true;
+      _lifecycle = AppLifecycleListener(onResume: () => unawaited(refreshIfNeeded()));
+      ref.onDispose(() {
+        _refreshTimer?.cancel();
+        _refreshTimer = null;
+        _lifecycle?.dispose();
+        _lifecycle = null;
+      });
+    }
+    ref.listen(localConnectionProvider, (_, next) {
+      final connection = next.value;
+      if (connection != null) unawaited(_applyToLocal(connection));
+    }, fireImmediately: true);
+    final auth = ref.watch(windChatAuthProvider);
+    final user = auth.value?.user;
     if (user == null) {
       _userId = null;
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+      if (!auth.isLoading) unawaited(_clearLocalCredential());
       return const MobileModelAccessState();
     }
     _userId = user.id;
@@ -336,26 +414,49 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       await prefs.setString('$_selectedPrefix$userId', selected);
       analytics.track('mobile.model_sync_succeeded', attributes: {'model_count': prepared.models.length});
       unawaited(analytics.flush());
-      return MobileModelAccessState(
+      final ready = MobileModelAccessState(
         phase: MobileModelPhase.ready,
         models: prepared.models,
         selectedModel: selected,
+        credential: prepared.credential,
         credentialExpiresAt: prepared.expiresAt,
         proxyBaseUrl: prepared.proxyBaseUrl,
       );
+      state = AsyncData(ready);
+      _scheduleRefresh(prepared.expiresAt);
+      unawaited(_applyToLocal());
+      return ready;
     } catch (error) {
       analytics.track('mobile.model_sync_failed', errorCode: _errorCode(error));
-      return MobileModelAccessState(
+      final failed = MobileModelAccessState(
         phase: MobileModelPhase.failed,
         error: error is MobileApiException ? error.message : '华策模型暂不可用，请稍后重试',
       );
+      state = AsyncData(failed);
+      return failed;
     }
   }
 
   Future<void> retry() async {
     final user = _userId;
     if (user == null) return;
-    state = AsyncData(await _sync(user));
+    await _sync(user);
+  }
+
+  /// Renews the short-lived proxy token before the local engine needs it. A
+  /// foreground timer handles an open app; the lifecycle hook catches a timer
+  /// that was suspended in the background.
+  Future<void> refreshIfNeeded({bool force = false}) async {
+    if (_running) return;
+    final current = state.value;
+    if (current == null || !current.ready) {
+      await retry();
+      return;
+    }
+    final expires = current.credentialExpiresAt;
+    if (!force && expires != null && expires.difference(DateTime.now()) > const Duration(seconds: 60)) return;
+    final user = _userId;
+    if (user != null) await _sync(user);
   }
 
   Future<void> select(String modelId) async {
@@ -369,11 +470,100 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
         phase: MobileModelPhase.ready,
         models: current.models,
         selectedModel: modelId,
+        credential: current.credential,
         credentialExpiresAt: current.credentialExpiresAt,
         proxyBaseUrl: current.proxyBaseUrl,
       ),
     );
+    unawaited(_applyToLocal());
   }
+
+  void _scheduleRefresh(DateTime expiresAt) {
+    _refreshTimer?.cancel();
+    final delay = expiresAt.difference(DateTime.now()) - const Duration(seconds: 45);
+    _refreshTimer = Timer(delay < const Duration(seconds: 5) ? const Duration(seconds: 5) : delay, () {
+      unawaited(refreshIfNeeded());
+    });
+  }
+
+  Future<void> _applyToLocal([HostConnection? connection]) async {
+    if (_applyingLocal) {
+      _applyAgain = true;
+      return;
+    }
+    _applyingLocal = true;
+    try {
+      do {
+        _applyAgain = false;
+        await _applyOnce(connection);
+        connection = null;
+      } while (_applyAgain && ref.mounted);
+    } catch (_) {
+      final current = state.value;
+      if (ref.mounted && current != null) {
+        state = AsyncData(
+          MobileModelAccessState(
+            phase: MobileModelPhase.failed,
+            models: current.models,
+            selectedModel: current.selectedModel,
+            credential: current.credential,
+            credentialExpiresAt: current.credentialExpiresAt,
+            proxyBaseUrl: current.proxyBaseUrl,
+            error: '华策模型已同步，但本机模型配置失败，请重试',
+          ),
+        );
+      }
+    } finally {
+      _applyingLocal = false;
+    }
+  }
+
+  Future<void> _applyOnce(HostConnection? connection) async {
+    final access = state.value;
+    final profile = access == null ? null : windChatManagedProviderProfile(access);
+    if (access == null || profile == null) return;
+    final conn = connection ?? ref.read(localConnectionProvider).value;
+    if (conn == null || !conn.isLocal) return;
+    final client = conn.client;
+    final settings = await client.providerSettings();
+    if (settings == null) return;
+    final existing = settings.byRoute(windChatManagedProviderRoute);
+    if (existing == null || _profileFingerprint(existing) != _profileFingerprint(profile)) {
+      await client.saveProvider(profile);
+    }
+    await client.setProviderKey(access.credential, ref: windChatManagedKeyRef);
+    await _ensureManagedDefault(client, access);
+  }
+
+  /// First-run default only. A default already present in the user layer is a
+  /// deliberate choice and is never overwritten by a credential refresh.
+  Future<void> _ensureManagedDefault(DshClient client, MobileModelAccessState access) async {
+    final section = await client.settingsSection(_defaultModelSettingsNs);
+    if (section == null || !section.writable) return;
+    final selected = access.selectedModel ?? access.models.firstOrNull?.id;
+    final ops = windChatManagedDefaultOps(section.user, selected);
+    if (ops == null) return;
+    await client.mutateSettings(_defaultModelSettingsNs, ops, expectedRevision: section.revision);
+  }
+
+  Future<void> _clearLocalCredential() async {
+    final conn = ref.read(localConnectionProvider).value;
+    if (conn == null || !conn.isLocal) return;
+    try {
+      await conn.client.clearProviderKey(ref: windChatManagedKeyRef);
+    } catch (_) {
+      // Sign-out is local either way; a stale short-lived token expires by itself.
+    }
+  }
+
+  static String _profileFingerprint(ProviderProfile profile) => jsonEncode({
+    'displayName': profile.displayName,
+    'api': profile.api,
+    'baseURL': profile.baseUrl,
+    'apiKeyEnv': profile.apiKeyEnv,
+    'defaultInput': profile.defaultInput,
+    'models': [for (final model in profile.models) model.toJson()],
+  });
 
   static String _errorCode(Object error) => switch (error) {
     MobileApiException(:final statusCode) when statusCode == 401 => 'AUTH_EXPIRED',
@@ -385,6 +575,13 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
 final mobileModelAccessProvider = AsyncNotifierProvider<MobileModelAccessController, MobileModelAccessState>(
   MobileModelAccessController.new,
 );
+
+/// Whether Mobile already has a WindChat-backed way to use models. A signed-in
+/// account is enough: a failed sync must not send the person back to a
+/// DeepSeek API-key setup step; the model row offers retry instead.
+final windChatModelAccessAvailableProvider = Provider<bool>((ref) {
+  return ref.watch(windChatAuthProvider.select((auth) => auth.value?.signedIn ?? false));
+});
 
 class MobileAnalyticsState {
   const MobileAnalyticsState({this.queueLength = 0, this.lastError});

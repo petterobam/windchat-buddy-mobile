@@ -7,11 +7,14 @@ import '../../l10n/l10n.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/account_state.dart';
 import '../../state/onboarding_state.dart';
+import '../../windchat/mobile_product_state.dart';
+import '../../windchat/windchat_auth.dart';
 import '../account/account_widgets.dart';
 import '../common/progress_halo.dart';
 import '../providers/provider_form_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import '../windchat/windchat_login_page.dart';
 import 'api_key_page.dart';
 import 'onboarding_scaffold.dart';
 import 'setup_progress.dart';
@@ -28,11 +31,16 @@ import 'setup_progress.dart';
 /// with 「就绪后自动打开 DeepSeek 登录」 and goes on by itself once it is
 /// done. The API key needs no engine and is saved at once.
 class ConnectPage extends ConsumerStatefulWidget {
-  const ConnectPage({super.key, required this.onDone});
+  const ConnectPage({super.key, required this.onDone, this.mobileModels = false});
 
   /// Called after a successful sign-in, a saved key, a saved custom provider,
   /// or "稍后设置".
   final VoidCallback onDone;
+
+  /// Mobile product setup: use the signed-in WindChat account's managed Huace
+  /// models instead of asking for a DeepSeek API key. Kept as a flag so the
+  /// legacy Desktop/Harmony flows can keep their existing provider choices.
+  final bool mobileModels;
 
   @override
   ConsumerState<ConnectPage> createState() => _ConnectPageState();
@@ -56,6 +64,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
   int _depth = 0;
   bool _forward = true;
   Timer? _doneTimer;
+  bool _mobileDone = false;
 
   @override
   void initState() {
@@ -63,6 +72,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     _lifecycle = AppLifecycleListener(onResume: _onResume);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (widget.mobileModels) return;
       // A runtime still unpacking (or whose unpack failed) has no engine to start.
       final runtime = _runtime;
       if (runtime == SetupRuntime.unpacking || runtime == SetupRuntime.failed) return;
@@ -152,6 +162,14 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     });
   }
 
+  void _onMobileModelsReady() {
+    if (_mobileDone) return;
+    _mobileDone = true;
+    _doneTimer = Timer(const Duration(milliseconds: 500), () {
+      if (mounted) widget.onDone();
+    });
+  }
+
   Future<void> _skip() async {
     await ref.read(onboardingPrefsProvider.notifier).setKeySkipped(true);
     widget.onDone();
@@ -168,6 +186,9 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mobileModels) {
+      return _WindChatModels(onReady: _onMobileModelsReady, onSkip: _skip);
+    }
     ref.listen(accountProvider.select((s) => s.signedIn), (prev, signedIn) {
       if (signedIn && prev == false) _onSignedIn();
     });
@@ -215,6 +236,109 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
         }
       },
       child: OnboardingSwitcher(forward: _forward, child: page),
+    );
+  }
+}
+
+/// Mobile product setup: sign in to WindChat, then wait for the managed Huace
+/// model route to be ready. No DeepSeek key is requested here; the signed-in
+/// account already owns the model entitlement.
+class _WindChatModels extends ConsumerWidget {
+  const _WindChatModels({required this.onReady, required this.onSkip});
+
+  final VoidCallback onReady;
+  final VoidCallback onSkip;
+
+  Future<void> _login(BuildContext context) async {
+    await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const WindChatLoginPage()));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = DshColors.of(context);
+    final auth = ref.watch(windChatAuthProvider);
+    final user = auth.value?.user;
+    final models = ref.watch(mobileModelAccessProvider);
+    final access = models.value;
+    final ready = user != null && access?.ready == true;
+    if (ready) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onReady());
+    }
+    final selected = access?.models.where((model) => model.id == access.selectedModel).firstOrNull;
+
+    final Widget body;
+    if (user == null) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OnboardingFact(icon: AppIcons.account, text: l10n.windChatAccountLoginHint),
+          OnboardingFact(icon: AppIcons.model, text: l10n.windChatModelsWaiting),
+          const Spacer(),
+          if (auth.isLoading && !auth.hasValue)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          FilledButton(
+            onPressed: auth.isLoading && !auth.hasValue ? null : () => unawaited(_login(context)),
+            child: Text(l10n.windChatAccountLogin),
+          ),
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: onSkip,
+            style: TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
+            child: Text(l10n.shellSetUpLater),
+          ),
+        ],
+      );
+    } else {
+      final String status;
+      switch (access?.phase) {
+        case MobileModelPhase.ready:
+          status = selected?.name ?? l10n.windChatModelsReady;
+        case MobileModelPhase.failed:
+          status = access?.error ?? l10n.windChatModelsFailed;
+        case MobileModelPhase.syncing || MobileModelPhase.idle || null:
+          status = l10n.windChatModelsSyncing;
+      }
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OnboardingFact(icon: AppIcons.account, text: user.displayName),
+          OnboardingFact(
+            icon: access?.phase == MobileModelPhase.failed ? AppIcons.warning : AppIcons.model,
+            text: status,
+            color: access?.phase == MobileModelPhase.failed ? colors.warning : null,
+          ),
+          const Spacer(),
+          if (ready)
+            FilledButton(onPressed: onReady, child: Text(l10n.commonContinue))
+          else if (access?.phase == MobileModelPhase.failed)
+            OutlinedButton(
+              onPressed: () => unawaited(ref.read(mobileModelAccessProvider.notifier).retry()),
+              child: Text(l10n.commonRetry),
+            )
+          else
+            const Center(child: CircularProgressIndicator()),
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: onSkip,
+            style: TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
+            child: Text(l10n.shellSetUpLater),
+          ),
+        ],
+      );
+    }
+    return OnboardingScaffold(
+      children: [
+        const Spacer(),
+        OnboardingHeader(icon: AppIcons.model, title: l10n.windChatModelsTitle, message: l10n.windChatModelsHint),
+        const SizedBox(height: 20),
+        Expanded(flex: 3, child: body),
+      ],
     );
   }
 }

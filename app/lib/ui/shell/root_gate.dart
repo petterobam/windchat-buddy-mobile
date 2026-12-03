@@ -24,6 +24,7 @@ import '../../state/onboarding_state.dart';
 import '../../state/settings_state.dart';
 import '../../ui_config/ui_skill.dart';
 import '../../usage/usage_stats.dart';
+import '../../windchat/mobile_product_state.dart';
 import '../common/usage_privacy_notice.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../onboarding/setup_progress.dart';
@@ -45,13 +46,15 @@ import 'brand_mark.dart';
 /// - Runtime missing → setup, which first asks 本机 or 远程主机 (welcome
 ///   first on a truly fresh install).
 /// - Runtime ready but nothing to talk to (no DeepSeek key, no custom provider
-///   on the local engine), and the user never chose "稍后设置" → key entry.
+///   on the local engine, no signed-in WindChat account), and the user never
+///   chose "稍后设置" → connection/model setup.
 /// - Otherwise → home (`null`).
 OnboardingStep? initialOnboardingStep({
   required RuntimeStatus status,
   required bool hasApiKey,
   required OnboardingPrefs prefs,
   bool hasCustomProvider = false,
+  bool hasWindChatAccount = false,
 }) {
   final installedCurrent = status.installedVersion != null && status.installedVersion == status.bundledVersion;
   final needsRuntime = switch (status.phase) {
@@ -63,7 +66,7 @@ OnboardingStep? initialOnboardingStep({
   // a remote host.
   if (prefs.setupStep case final resume?
       when !prefs.localDeclined && (installedCurrent || status.installedVersion == null)) {
-    final connected = hasApiKey || hasCustomProvider || prefs.keySkipped;
+    final connected = hasApiKey || hasCustomProvider || hasWindChatAccount || prefs.keySkipped;
     return switch (resume) {
       SetupStep.appearance => OnboardingStep.appearance,
       SetupStep.access => OnboardingStep.access,
@@ -80,7 +83,9 @@ OnboardingStep? initialOnboardingStep({
     if (!runtimeStepAsks(status)) return OnboardingStep.runtime;
     return prefs.welcomeSeen ? OnboardingStep.runtime : OnboardingStep.welcome;
   }
-  if (!hasApiKey && !hasCustomProvider && !prefs.keySkipped) return OnboardingStep.apiKey;
+  if (!hasApiKey && !hasCustomProvider && !hasWindChatAccount && !prefs.keySkipped) {
+    return OnboardingStep.apiKey;
+  }
   return null;
 }
 
@@ -93,11 +98,15 @@ bool runtimeStepAsks(RuntimeStatus status) =>
 /// onboarding or the home shell, and auto-starts the local engine once per launch
 /// (设置 › 引擎 › 打开 App 时自动启动).
 class RootGate extends ConsumerStatefulWidget {
-  const RootGate({super.key, this.home});
+  const RootGate({super.key, this.home, this.mobileModels = true});
 
   /// Stands in for [ModeHome] (tests).
   @visibleForTesting
   final Widget? home;
+
+  /// Mobile product onboarding signs in to WindChat and uses its managed
+  /// Huace models. Tests for the legacy provider chooser can turn this off.
+  final bool mobileModels;
 
   @override
   ConsumerState<RootGate> createState() => _RootGateState();
@@ -133,6 +142,11 @@ class _RootGateState extends ConsumerState<RootGate> {
 
   ProviderContainer get _container => ProviderScope.containerOf(context, listen: false);
 
+  bool get _hasConnection =>
+      ref.read(settingsProvider).hasModelAccess ||
+      ref.read(windChatModelAccessAvailableProvider) ||
+      ref.read(onboardingPrefsProvider).keySkipped;
+
   void _goTo(OnboardingStep? step) {
     if (!mounted) return;
     if (step == null) {
@@ -146,9 +160,7 @@ class _RootGateState extends ConsumerState<RootGate> {
     // Boot DSH in the background while the user deals with the key.
     _autoStartDone = true;
     unawaited(EngineControl.ensureStarted(_container));
-    final settings = ref.read(settingsProvider);
-    final prefs = ref.read(onboardingPrefsProvider);
-    _goTo(settings.hasModelAccess || prefs.keySkipped ? null : OnboardingStep.apiKey);
+    _goTo(_hasConnection ? null : OnboardingStep.apiKey);
   }
 
   void _afterKey() {
@@ -197,8 +209,7 @@ class _RootGateState extends ConsumerState<RootGate> {
   }
 
   void _afterAccess() {
-    final connected = ref.read(settingsProvider).hasModelAccess || ref.read(onboardingPrefsProvider).keySkipped;
-    if (connected) return _finishBeside();
+    if (_hasConnection) return _finishBeside();
     unawaited(_prefs.setSetupStep(SetupStep.connect));
     _goTo(OnboardingStep.apiKey);
   }
@@ -219,9 +230,7 @@ class _RootGateState extends ConsumerState<RootGate> {
   void _afterFinishing() {
     _startEngineBeside();
     _leaveBeside();
-    final settings = ref.read(settingsProvider);
-    final prefs = ref.read(onboardingPrefsProvider);
-    _goTo(settings.hasModelAccess || prefs.keySkipped ? null : OnboardingStep.apiKey);
+    _goTo(_hasConnection ? null : OnboardingStep.apiKey);
   }
 
   void _leaveBeside() {
@@ -320,6 +329,7 @@ class _RootGateState extends ConsumerState<RootGate> {
     final settings = ref.watch(settingsProvider);
     final runtime = ref.watch(localRuntimeProvider.select((s) => (status: s.status, loaded: s.loaded)));
     final prefs = ref.watch(onboardingPrefsProvider);
+    final windChatAvailable = ref.watch(windChatModelAccessAvailableProvider);
     // The last host comes back while the splash shows, so a phone without
     // the runtime doesn't open on 本机 for a frame before its remote host.
     ref.read(activeHostProvider);
@@ -374,6 +384,7 @@ class _RootGateState extends ConsumerState<RootGate> {
           status: runtime.status,
           hasApiKey: settings.hasApiKey,
           hasCustomProvider: settings.customProviderIds.isNotEmpty,
+          hasWindChatAccount: windChatAvailable,
           prefs: prefs,
         );
         _chooseRuntime = runtimeStepAsks(runtime.status);
@@ -384,6 +395,7 @@ class _RootGateState extends ConsumerState<RootGate> {
       if (_step case final step?) {
         child = OnboardingFlow(
           step: step,
+          mobileModels: widget.mobileModels,
           chooseRuntime: _chooseRuntime,
           beside: _beside,
           onLocal: _chooseRuntime ? _chooseLocal : null,

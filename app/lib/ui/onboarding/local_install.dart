@@ -16,6 +16,7 @@ import '../../state/engine_control.dart';
 import '../../state/hosts_state.dart';
 import '../../state/onboarding_state.dart';
 import '../../state/settings_state.dart';
+import '../../windchat/windchat_auth.dart';
 import '../remote/remote_screen.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
@@ -66,15 +67,22 @@ class _LocalInstallPageState extends ConsumerState<LocalInstallPage> {
     final navigator = Navigator.of(context);
     unawaited(EngineControl.ensureStarted(container));
     if (widget.useWhenDone) container.read(activeHostProvider.notifier).select(HostRef.local);
-    if (container.read(settingsProvider).hasModelAccess || container.read(onboardingPrefsProvider).keySkipped) {
+    final signedIn = container.read(windChatAuthProvider).value?.signedIn ?? false;
+    if (container.read(settingsProvider).hasModelAccess ||
+        signedIn ||
+        container.read(onboardingPrefsProvider).keySkipped) {
       navigator.pop();
       return;
     }
     await navigator.pushReplacement<void, void>(
-      MaterialPageRoute(builder: (context) => ConnectPage(onDone: () => Navigator.of(context).pop())),
+      MaterialPageRoute(
+        builder: (context) => ConnectPage(mobileModels: true, onDone: () => Navigator.of(context).pop()),
+      ),
     );
     // Left without a key or a sign-in: don't bring the step back at launch.
-    if (!container.read(settingsProvider).hasModelAccess) {
+    final connectedAfter =
+        container.read(settingsProvider).hasModelAccess || container.read(windChatAuthProvider).value?.signedIn == true;
+    if (!connectedAfter) {
       await container.read(onboardingPrefsProvider.notifier).setKeySkipped(true);
     }
   }

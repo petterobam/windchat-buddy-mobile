@@ -39,6 +39,7 @@ class OnboardingFlow extends StatefulWidget {
     this.onAccessDone,
     this.onFinished,
     this.beside = false,
+    this.mobileModels = false,
   });
 
   final OnboardingStep step;
@@ -71,6 +72,10 @@ class OnboardingFlow extends StatefulWidget {
   /// The steps run beside an unpack (first run on this phone).
   final bool beside;
 
+  /// The Mobile product flow asks for a WindChat account and managed Huace
+  /// models; legacy callers keep the provider chooser.
+  final bool mobileModels;
+
   @override
   State<OnboardingFlow> createState() => _OnboardingFlowState();
 }
@@ -98,7 +103,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       ),
       OnboardingStep.appearance => AppearanceStepPage(onDone: widget.onAppearanceDone ?? () {}),
       OnboardingStep.access => AccessStepPage(onDone: widget.onAccessDone ?? () {}),
-      OnboardingStep.apiKey => ConnectPage(onDone: widget.onKeyDone),
+      OnboardingStep.apiKey => ConnectPage(onDone: widget.onKeyDone, mobileModels: widget.mobileModels),
       OnboardingStep.finishing => RuntimeSetupPage(
         onDone: widget.onFinished ?? widget.onRuntimeDone,
         waiting: true,
