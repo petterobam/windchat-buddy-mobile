@@ -41,14 +41,14 @@
 - 前端 Vite 构建：通过（使用临时去签名 Node 运行 Rollup；Codex 内置 Node 原始签名无法加载 Rollup 原生模块）。
 - Android：
   - 真机 OnePlus 7 Pro（GM1910，Android 12）安装成功。
-  - 版本 `0.1.2 (2030487003)`。
+  - 版本 `0.1.2 (2030487004)`。
   - 首开与设置页显示花小呆。
   - 伙伴小屋直接进入内置花小呆，可触摸互动。
   - 创意工坊从 Chat 打开成功，显示空目录。
   - 投稿页打开成功，不再要求 GitHub 登录。
   - 下载 198 MB 流式语音模型成功；未配置 DeepSeek Key 时语音通话进入“在听”状态。
 - TestFlight：
-  - `0.1.2 (2030487005)` 归档、导出、验证、上传成功。
-  - Delivery UUID：`72630f4b-20b7-4aca-8790-1429c5b80de1`。
+  - `0.1.2 (2030487006)` 归档、导出、验证、上传成功。
+  - Delivery UUID：`90451f6e-ace0-40ef-9e8e-bbfda75452ca`。
   - `processingState=VALID`，`buildAudienceType=APP_STORE_ELIGIBLE`，`usesNonExemptEncryption=false`。
   - 已加入内部组 `Wind Buddy Internal`，`internalBuildState=IN_BETA_TESTING`。

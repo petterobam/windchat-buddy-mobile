@@ -4,7 +4,7 @@
 
 - 调试设备：OnePlus 7 Pro（`GM1910`，Android 12，无线 ADB）
 - 解锁 PIN：753951（仅用于本次调试，不写入仓库或日志）
-- 实际安装：`0.1.2 (2030487003)`，安装成功。
+- 实际安装：`0.1.2 (2030487004)`，安装成功。
 - 验证项：
   - 登录有风账号
   - 酒馆选择华策模型并发送消息
@@ -16,11 +16,11 @@
 ## iOS / TestFlight
 
 - 版本：`0.1.2`
-- Build：`2030487005`
+- Build：`2030487006`
 - Archive：`app/build/ios/archive/Runner.xcarchive`
 - IPA：`app/build/ios/ipa/dsh_app.ipa`
-- IPA SHA-256：`34381965b8a17567eabf4bc2be03b7500f967465daffbebd74658f253deecae3`
-- Delivery UUID：`72630f4b-20b7-4aca-8790-1429c5b80de1`
+- IPA SHA-256：`b00eee00a245ea812926a9b9d1c5d9ead0a793f82d7cb187c1d2e2e3ca6c298d`
+- Delivery UUID：`90451f6e-ace0-40ef-9e8e-bbfda75452ca`
 - 处理状态：`VALID`
 - Build audience：`APP_STORE_ELIGIBLE`
 - 出口合规：`usesNonExemptEncryption=false`
