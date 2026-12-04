@@ -10,8 +10,10 @@ import '../secrets/secure_storage.dart';
 /// The AIGC Auth deployment shared by 有风 Buddy Desktop and Mobile.
 ///
 /// Mobile keeps the rotating tokens in Android Keystore / iOS Keychain-backed
-/// storage. They never enter SharedPreferences, WebView localStorage, logs or
-/// URL history beyond the one-time callback that delivers them.
+/// storage. The embedded WindChat workspaces receive a scoped copy in their own
+/// WebView storage; token rotations are written back through
+/// `WindBuddyTokenSync`. Tokens never enter SharedPreferences, logs, or URL
+/// history beyond the one-time callback that delivers them.
 abstract final class WindChatAuthConfig {
   static const appId = 18;
   static const origin = 'https://aigc-auth.huacemedia.com';
