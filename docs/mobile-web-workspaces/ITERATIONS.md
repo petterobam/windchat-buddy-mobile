@@ -40,3 +40,5 @@
 - TestFlight 首次上传 build `2` 后未出现在 builds 列表，改用高于历史构建号的 `2030486341` 重新归档并上传。
 - TestFlight 0.1.2 build `2030486341` 已处理为 `VALID`，build ID `39e7ffbc-fee8-4fb0-b16d-0715308ba644`，并加入 `Wind Buddy Internal` 内部测试组；测试员 `petterobam@icloud.com` 状态为 `INSTALLED`。
 - IPA：`app/build/ios/ipa-0.1.2-2030486341/dsh_app.ipa`，SHA-256 `3f3ad04bc4f8f25567113be2d3edc36965c27342a724eb8f31efa5ea3e954f83`（待最终复核）。
+- 已将 build `2030486341` 加入 `Wind Buddy Internal`，并写入中英文 TestFlight “新增内容”。
+- 生产复核：`/api/health` 返回 `{"ok":true}`；`/meetings` 返回 200 且加载 `MeetingPage` bundle。
