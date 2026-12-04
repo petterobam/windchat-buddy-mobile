@@ -21,12 +21,17 @@ import 'appearance_state.dart';
 /// Our own deployment unless the build names another; an empty value builds
 /// without a Workshop. Never an implicit third-party host.
 final workshopOriginProvider = Provider<Uri?>((ref) {
-  const configured = String.fromEnvironment('DSH_WORKSHOP_ORIGIN', defaultValue: 'https://go.dshtui.com');
+  const configured = String.fromEnvironment('DSH_WORKSHOP_ORIGIN', defaultValue: 'https://chat.huacemedia.com');
   if (configured.isEmpty) return null;
   final parsed = Uri.tryParse(configured);
   if (parsed == null) workshopInvalid('workshop_untrusted_origin');
   return workshopOrigin(parsed);
 });
+
+/// The first-party Chat host authenticates with the same rotating WindChat
+/// token as mobile models and needs no GitHub device flow.
+final workshopUsesWindChatAuthProvider = Provider<bool>((ref) =>
+    ref.watch(workshopOriginProvider)?.host.toLowerCase() == 'chat.huacemedia.com');
 
 /// Tests replace the existing storage/network seams, without loading a page.
 final workshopDirectoryProvider = Provider<Future<Directory> Function()>(

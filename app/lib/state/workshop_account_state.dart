@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../remote/secret_store.dart' show SecretStore;
 import '../secrets/secure_storage.dart';
+import '../windchat/windchat_auth.dart';
 import '../workshop/github_device_flow.dart';
 import '../workshop/workshop_models.dart';
 import 'workshop_dependencies.dart';
@@ -96,6 +97,21 @@ class WorkshopAccountController extends Notifier<WorkshopAccountState> {
 
   @override
   WorkshopAccountState build() {
+    if (ref.watch(workshopUsesWindChatAuthProvider)) {
+      final auth = ref.watch(windChatAuthProvider);
+      final user = auth.value?.user;
+      if (user != null) {
+        return WorkshopAccountState(
+          phase: WorkshopAccountPhase.signedIn,
+          id: int.tryParse(user.id) ?? (user.id.hashCode & 0x7fffffff),
+          login: user.displayName,
+          credential: const WorkshopAccountCredential('windchat-session'),
+        );
+      }
+      return WorkshopAccountState(
+        phase: auth.isLoading ? WorkshopAccountPhase.restoring : WorkshopAccountPhase.signedOut,
+      );
+    }
     unawaited(_restore(ref.read(workshopAccountStoreProvider), _attempt));
     return const WorkshopAccountState(phase: WorkshopAccountPhase.restoring);
   }

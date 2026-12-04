@@ -192,6 +192,12 @@ void main() {
     final keys = _Keys();
     await tester.pumpWidget(_app(keys, const TavernSettingsPage()));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tavern-channel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tavern-channel-deepseek')));
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tavern-thinking')), findsOneWidget);
     expect(find.byKey(const ValueKey('tavern-key')), findsOneWidget);
 
@@ -236,6 +242,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     _phone(tester);
     await tester.pumpWidget(_app(_Keys(), const TavernSettingsPage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tavern-channel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tavern-channel-deepseek')));
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
     final row = find.byKey(const ValueKey('tavern-model'));
     await tester.tap(find.descendant(of: row, matching: find.text('自定义')));

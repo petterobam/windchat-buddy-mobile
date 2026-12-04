@@ -1,4 +1,9 @@
 {
+  "tavernWindChatManaged": "Huace models",
+  "tavernWindChatManagedHint": "Synced automatically after sign-in; no DeepSeek API key needed.",
+  "tavernWindChatSyncing": "Syncing Huace models…",
+  "tavernWindChatUnavailable": "Huace models are unavailable. Try again.",
+  "tavernWindChatRetry": "Retry sync",
   "tavernTitle": "Tavern",
   "tavernImport": "Import",
   "tavernEmptyTitle": "No characters yet",

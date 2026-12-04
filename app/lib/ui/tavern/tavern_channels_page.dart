@@ -14,6 +14,8 @@ import '../../state/provider_keys.dart';
 import '../../state/providers_state.dart';
 import '../../tavern/tavern_channels.dart';
 import '../../tavern/tavern_settings.dart';
+import '../../windchat/mobile_product_state.dart';
+import '../../windchat/windchat_auth.dart';
 import '../bots/bot_sheets.dart' show confirmDelete;
 import '../common/app_sheet.dart';
 import '../common/discard_guard.dart';
@@ -35,6 +37,8 @@ class TavernChannelsPage extends ConsumerWidget {
     final settings = ref.watch(tavernSettingsProvider);
     final controller = ref.read(tavernSettingsProvider.notifier);
     final active = settings.activeChannel;
+    final signedIn = ref.watch(windChatAuthProvider.select((auth) => auth.value?.signedIn ?? false));
+    final managed = ref.watch(mobileModelAccessProvider).value;
     Widget row({
       required String id,
       required String title,
@@ -67,11 +71,21 @@ class TavernChannelsPage extends ConsumerWidget {
         SheetGroup(
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           children: [
+            if (signedIn)
+              row(
+                id: 'windchat',
+                title: l10n.tavernWindChatManaged,
+                subtitle: managed?.ready == true
+                    ? l10n.tavernWindChatManagedHint
+                    : l10n.tavernWindChatSyncing,
+                checked: settings.useWindChatManaged,
+                onTap: () => unawaited(controller.useWindChatModels()),
+              ),
             row(
               id: 'deepseek',
               title: l10n.tavernChannelDeepSeek,
               subtitle: l10n.tavernChannelDeepSeekNote,
-              checked: active == null,
+              checked: !settings.useWindChatManaged && active == null,
               onTap: () => unawaited(controller.setChannel(null)),
             ),
             for (final channel in settings.channels)
@@ -79,7 +93,7 @@ class TavernChannelsPage extends ConsumerWidget {
                 id: channel.id,
                 title: channel.name,
                 subtitle: '${channel.host} · ${channel.model}',
-                checked: active?.id == channel.id,
+                checked: !settings.useWindChatManaged && active?.id == channel.id,
                 onTap: () => unawaited(controller.setChannel(channel.id)),
                 onEdit: () => unawaited(Navigator.of(context).push(TavernChannelEditPage.route(channel))),
               ),

@@ -283,10 +283,10 @@ void main() {
 
     testWidgets('three choices with names, the source line, size and quiet mode', (tester) async {
       await page(tester);
-      expect(find.text('Deepy 小鲸鱼'), findsOneWidget);
+      expect(find.text('花小呆'), findsOneWidget);
       expect(find.text('鲸娘'), findsOneWidget);
       expect(find.text('不显示'), findsOneWidget);
-      expect(find.textContaining('来自 DSH-TUI'), findsOneWidget);
+      expect(find.textContaining('有风 Buddy 品牌吉祥物'), findsOneWidget);
       expect(find.text('大小'), findsOneWidget);
       for (final s in ['小', '标准', '大', '自定义']) {
         expect(find.text(s), findsOneWidget);

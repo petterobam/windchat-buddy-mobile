@@ -18,7 +18,7 @@ class WorkshopCredential {
   WorkshopCredential.forConsentedWorker({required Uri worker, required Uri account, required String token, required bool disclosureAccepted})
     : worker = workshopOrigin(worker), account = workshopOrigin(account), _token = token {
     if (!disclosureAccepted) workshopInvalid('workshop_consent_required');
-    if (!RegExp(r'^[A-Za-z0-9_]{1,255}$').hasMatch(token)) workshopInvalid('workshop_account_auth_required');
+    if (!RegExp(r'^[A-Za-z0-9._~-]{1,4096}$').hasMatch(token)) workshopInvalid('workshop_account_auth_required');
   }
   final Uri worker, account;
   final String _token;

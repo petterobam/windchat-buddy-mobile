@@ -71,6 +71,7 @@ final class VoiceChannel: NSObject, FlutterStreamHandler {
     case "startRecorder":
       let seconds = min(max(args["maxSeconds"] as? Int ?? 60, 1), 600)
       begin(args, result: result) { RecorderSession(maxSeconds: seconds, emit: $0) }
+    case "transcribeRecording": transcribeRecording(args, result: result)
     case "stop":
       guard let session else { return result(nil) }
       session.finish(result)
@@ -105,6 +106,45 @@ final class VoiceChannel: NSObject, FlutterStreamHandler {
   private func askSpeech(then done: @escaping () -> Void) {
     guard SFSpeechRecognizer.authorizationStatus() == .notDetermined else { return done() }
     SFSpeechRecognizer.requestAuthorization { _ in onMain(done) }
+  }
+
+  /// Whole-recording recognition for 语音通话 when no DeepSeek key or local
+  /// speech model is available. SFSpeechURLRecognitionRequest accepts the WAV
+  /// the call recorder already produced, so the person only needs WindChat
+  /// sign-in and the managed text model.
+  private func transcribeRecording(_ args: [String: Any], result: @escaping FlutterResult) {
+    guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
+      return result(Self.failure("permission", code: 9))
+    }
+    guard let typed = args["wav"] as? FlutterStandardTypedData,
+          let recognizer = Self.recognizer(args["language"] as? String) else {
+      return result(Self.failure("recognizer", code: 12))
+    }
+    guard recognizer.isAvailable else { return result(Self.failure("recognizer", code: 2)) }
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("dsh-voice-\(UUID().uuidString).wav")
+    do {
+      try typed.data.write(to: url, options: .atomic)
+    } catch {
+      return result(Self.failure("audio", code: 3))
+    }
+    let request = SFSpeechURLRecognitionRequest(url: url)
+    request.shouldReportPartialResults = false
+    request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+    var finished = false
+    func finish(_ value: Any?) {
+      guard !finished else { return }
+      finished = true
+      try? FileManager.default.removeItem(at: url)
+      onMain { result(value) }
+    }
+    recognizer.recognitionTask(with: request) { completion, error in
+      if let completion, completion.isFinal {
+        finish(completion.bestTranscription.formattedString)
+      } else if error != nil {
+        finish(Self.failure("recognizer", code: 4))
+      }
+    }
   }
 
   private func startRecognizer(_ args: [String: Any], result: @escaping FlutterResult) {

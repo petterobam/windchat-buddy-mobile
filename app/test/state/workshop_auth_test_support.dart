@@ -114,6 +114,7 @@ class AuthHarness {
     : client = client ?? AuthClient(), preferences = preferences ?? AuthPreferences(),
       account = AuthAccountController(initial ?? authSignedIn()) {
     container = ProviderContainer(overrides: [
+      workshopUsesWindChatAuthProvider.overrideWithValue(false),
       workshopAccountProvider.overrideWith(() => account),
       authClientChoiceProvider.overrideWith(() => _InitialAuthClientChoice(this.client)),
       workshopClientProvider.overrideWith((ref) async {

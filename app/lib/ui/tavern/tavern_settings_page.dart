@@ -96,7 +96,7 @@ List<Widget> tavernSettingsGroups(BuildContext context, WidgetRef ref) {
       ...tavernModelRows(context, ref, keyPrefix: 'tavern'),
       const TavernAuxiliaryTile(),
       // An added channel's key is on that channel.
-      if (settings.activeChannel == null)
+      if (!settings.useWindChatManaged && settings.activeChannel == null)
         SettingsTile(
           key: const ValueKey('tavern-key'),
           icon: hasKey ? AppIcons.apiKey : AppIcons.noApiKey,

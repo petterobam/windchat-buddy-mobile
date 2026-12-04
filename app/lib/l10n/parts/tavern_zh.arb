@@ -1,4 +1,9 @@
 {
+  "tavernWindChatManaged": "华策模型",
+  "tavernWindChatManagedHint": "登录后自动同步，无需填写 DeepSeek API Key。",
+  "tavernWindChatSyncing": "正在同步华策模型…",
+  "tavernWindChatUnavailable": "华策模型暂不可用，请重试。",
+  "tavernWindChatRetry": "重试同步",
   "tavernTitle": "酒馆",
   "tavernImport": "导入",
   "tavernEmptyTitle": "还没有角色",

@@ -103,6 +103,7 @@ import '../../companion/companion_call.dart';
 import '../../companion/companion_roster.dart';
 import '../speech/voice_call_page.dart' show openVoiceCall;
 import 'companion_voice_page.dart';
+import 'companion_sprite_stage.dart';
 import 'companion_stage.dart';
 import 'companion_tasks_page.dart';
 
@@ -188,7 +189,10 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
   bool _assistantReturnToApp = false;
   String? _assistantPage;
 
+  static const _builtinSpriteKey = 'builtin:sprite/windbuddy';
+
   CompanionPackStore? _store;
+  bool _spriteActive = false;
   String? _characterSourceKey;
   String? _affinityCharacter;
   int _bondTier = 0;
@@ -579,28 +583,33 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     final store = widget.storeOverride ?? CompanionPackStore(await _packRoot);
     final installed = await store.installed();
     final identity = await store.characterIdentity();
-    final bundled = await _hasBundled();
     final removed = (await SharedPreferences.getInstance()).getBool(_packRemovedKey) ?? false;
+    final useSprite = !installed && !removed;
     if (!mounted || !_attachment.isAttached) return;
     setState(() {
       _store = store;
-      _setCharacter(identity.character, identity.key);
-      _bundledHere = bundled;
-      _phase = installed ? _Phase.stage : _Phase.setup;
+      _spriteActive = useSprite;
+      if (useSprite) {
+        _setCharacter(_windBuddyCharacter(context.l10n), _builtinSpriteKey);
+      } else {
+        _setCharacter(identity.character, identity.key);
+      }
+      // 花小呆 ships with every build, so the setup screen always has a
+      // one-tap way home even when no Live2D zip was carried by this build.
+      _bundledHere = true;
+      _phase = installed || useSprite ? _Phase.stage : _Phase.setup;
     });
     _attachment.updateCharacter(_character, _moves, sourceKey: _characterSourceKey);
     unawaited(_prepareMemory());
-    // The first time, the pack inside the app is unpacked while she swims over.
-    // After the person removed it, it waits on the setup screen to be asked for.
-    if (!installed && bundled && !removed) await _installBundled(arriving: true);
     _startAssistantVoice();
   }
 
-  Future<bool> _hasBundled() async {
-    final own = widget.bundledPack;
-    if (own != null) return await own() != null;
-    return widget.storeOverride == null && await hasBundledCompanionPack();
-  }
+  CompanionCharacter _windBuddyCharacter(L10n l10n) => CompanionCharacter(
+    name: l10n.companionWindBuddyName,
+    author: l10n.companionWindBuddyAuthor,
+    license: l10n.companionWindBuddyLicense,
+    source: 'https://chat.huacemedia.com/brand/windbuddy',
+  );
 
   Future<Uint8List?> _bundled() =>
       widget.bundledPack?.call() ??
@@ -2027,6 +2036,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
       final identity = await store.characterIdentity();
       if (!mounted) return;
       setState(() {
+        _spriteActive = false;
         _setCharacter(identity.character, identity.key);
         _failure = null;
         _stageRun++;
@@ -2144,6 +2154,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     if (!mounted) return;
     if (identity.key != _characterSourceKey) {
       setState(() {
+        _spriteActive = false;
         _setCharacter(identity.character, identity.key);
         _failure = null;
         _stageReady = false;
@@ -2898,19 +2909,36 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     return temp;
   });
 
-  /// The pack inside the app, through the same checks as any other.
-  /// [arriving]: the first time, she swims over while it unpacks.
-  Future<void> _installBundled({bool arriving = false}) => _installFrom(
-    (claim) async {
-      final bytes = await _bundled();
-      if (bytes == null) throw const CompanionPackException(CompanionPackProblem.notAPack);
-      final zip = claim('${_store!.root.parent.path}/companion-bundled-${DateTime.now().microsecondsSinceEpoch}.zip');
-      await zip.writeAsBytes(bytes, flush: true);
-      return zip;
-    },
-    arriving: arriving,
-    builtIn: true,
-  );
+  /// The built-in 花小呆 pixel companion. It is already part of the app, so
+  /// this only clears the "removed" preference and returns to the room.
+  Future<void> _installBundled({bool arriving = false}) async {
+    if (_installing || !mounted) return;
+    setState(() {
+      _installing = true;
+      _arriving = arriving;
+      _installError = null;
+    });
+    try {
+      await (await SharedPreferences.getInstance()).remove(_packRemovedKey);
+      if (!mounted) return;
+      setState(() {
+        _spriteActive = true;
+        _setCharacter(_windBuddyCharacter(context.l10n), _builtinSpriteKey);
+        _failure = null;
+        _stageReady = false;
+        _stageRun++;
+        _phase = _Phase.stage;
+      });
+      _attachment.updateCharacter(_character, _moves, sourceKey: _characterSourceKey);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _installing = false;
+          _arriving = false;
+        });
+      }
+    }
+  }
 
   /// [bring] makes the zip to install, through `claim` for its temporary
   /// file: claimed before anything is written, so a write that fails halfway
@@ -2962,6 +2990,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
       unawaited(SharedPreferences.getInstance().then((p) => p.remove(_packRemovedKey)));
       if (!mounted) return;
       setState(() {
+        _spriteActive = false;
         _setCharacter(identity.character, identity.key);
         _failure = null;
         _stageReady = false;
@@ -2991,7 +3020,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
   /// The stage failed: whether trying again makes sense is the pack's to say.
   Future<void> _checkRetry() async {
     final here = await _store?.installed() ?? false;
-    if (mounted && _phase == _Phase.failed) setState(() => _failedWithPack = here);
+    if (mounted && _phase == _Phase.failed) setState(() => _failedWithPack = here || _spriteActive);
   }
 
   /// 重试 on the failed screen: a new stage (the failed one left the tree), for
@@ -2999,7 +3028,9 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
   Future<void> _retryStage() async {
     final store = _store;
     if (store == null) return;
-    final identity = await store.characterIdentity();
+    final identity = _spriteActive
+        ? (character: _windBuddyCharacter(context.l10n), key: _builtinSpriteKey)
+        : await store.characterIdentity();
     if (!mounted || _phase != _Phase.failed) return;
     setState(() {
       _setCharacter(identity.character, identity.key);
@@ -3021,6 +3052,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     final identity = await store.characterIdentity();
     if (!mounted || _phase != _Phase.setup) return;
     setState(() {
+      _spriteActive = false;
       _setCharacter(identity.character, identity.key);
       _failure = null;
       _installError = null;
@@ -3043,10 +3075,12 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
       return;
     }
     setState(() {
-      _phase = _Phase.setup;
+      _spriteActive = true;
+      _phase = _Phase.stage;
       _failure = null;
       _stageReady = false;
-      _setCharacter(const CompanionCharacter(), null);
+      _stageRun++;
+      _setCharacter(_windBuddyCharacter(context.l10n), _builtinSpriteKey);
     });
     _attachment.updateCharacter(_character, _moves, sourceKey: _characterSourceKey);
     _syncSignals();
@@ -3638,22 +3672,24 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
                 ),
               ),
             ),
-          SettingsTile(
-            icon: AppIcons.generating,
-            tinted: false,
-            title: l10n.companionMenuMoves,
-            value: Text('${_moves.expressions.length + _moves.motions.length}'),
-            onTap: () => run(_openMoves, stage: true),
-          ),
-          SettingsTile(
-            icon: AppIcons.configure,
-            tinted: false,
-            title: l10n.companionMenuAdapt,
-            value: _adapting
-                ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : null,
-            onTap: () => run(_openAdapt, stage: true),
-          ),
+          if (!_spriteActive)
+            SettingsTile(
+              icon: AppIcons.generating,
+              tinted: false,
+              title: l10n.companionMenuMoves,
+              value: Text('${_moves.expressions.length + _moves.motions.length}'),
+              onTap: () => run(_openMoves, stage: true),
+            ),
+          if (!_spriteActive)
+            SettingsTile(
+              icon: AppIcons.configure,
+              tinted: false,
+              title: l10n.companionMenuAdapt,
+              value: _adapting
+                  ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : null,
+              onTap: () => run(_openAdapt, stage: true),
+            ),
           // 创意工坊: companions other people made. Only where this build has one to open.
           if (ref.read(workshopAvailableProvider))
             SettingsTile(
@@ -3783,6 +3819,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     unawaited(SharedPreferences.getInstance().then((p) => p.setBool(_packRemovedKey, true)));
     setState(() {
       _phase = _Phase.setup;
+      _spriteActive = false;
       _stageReady = false;
       _adaptOffer = null;
       _probe = null;
@@ -3891,7 +3928,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     final insets = MediaQuery.viewInsetsOf(context).bottom;
     final padding = MediaQuery.paddingOf(context);
     final store = _store;
-    final showStage = _phase == _Phase.stage && store != null;
+    final showStage = _phase == _Phase.stage && (store != null || _spriteActive);
     if (showStage && _stageReady) _queueReplyPresentation();
     final name = _name(l10n);
     // Her conversation on the host, when there is one: a key to it on the bar.
@@ -3958,13 +3995,19 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
             child: ExcludeSemantics(
               child:
                   widget.stageBuilder?.call(_stage, events) ??
-                  CompanionStage(
-                    key: ValueKey(_stageRun),
-                    store: store,
-                    controller: _stage,
-                    events: events,
-                    viewKey: _characterSourceKey ?? '',
-                  ),
+                  (_spriteActive
+                      ? CompanionSpriteStage(
+                          key: ValueKey(_stageRun),
+                          controller: _stage,
+                          events: events,
+                        )
+                      : CompanionStage(
+                          key: ValueKey(_stageRun),
+                          store: store!,
+                          controller: _stage,
+                          events: events,
+                          viewKey: _characterSourceKey ?? '',
+                        )),
             ),
           ),
         if ((showStage && !_stageReady) || (_phase == _Phase.setup && _arriving))

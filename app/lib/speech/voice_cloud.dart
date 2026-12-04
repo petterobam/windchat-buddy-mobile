@@ -14,7 +14,11 @@ import 'package:http/http.dart' as http;
 import '../state/account_state.dart';
 import '../state/connection_state.dart';
 import '../state/settings_state.dart';
+import '../state/streaming_asr_model_state.dart';
 import '../state/voice_settings.dart';
+import '../state/voice_state.dart' show voiceBridgeProvider;
+import '../ui/chat/voice/voice_bridge.dart';
+import '../voice/streaming_asr.dart';
 import 'deepseek_speech.dart';
 import 'speech_settings.dart';
 
@@ -25,6 +29,9 @@ abstract class VoiceCloud {
   /// What was said in [wav] (16 kHz mono PCM16). Throws [DeepSeekSpeechError]
   /// (also for the other service: same kinds of failure).
   Future<String> transcribe(Uint8List wav);
+
+  /// Releases anything held across turns. Most recognizers are per-request.
+  void close() {}
 }
 
 /// DeepSeek's recognizer. Each recording asks who pays afresh and closes what
@@ -40,6 +47,9 @@ class DeepSeekVoiceCloud implements VoiceCloud {
 
   @override
   int get maxSeconds => deepSeekAsrMaxSeconds;
+
+  @override
+  void close() {}
 
   @override
   Future<String> transcribe(Uint8List wav) async {
@@ -71,6 +81,9 @@ class OpenAiVoiceCloud implements VoiceCloud {
 
   @override
   int get maxSeconds => 300;
+
+  @override
+  void close() {}
 
   @override
   Future<String> transcribe(Uint8List wav) async {
@@ -158,6 +171,89 @@ final voiceCloudLikelyProvider = Provider<bool Function()>(
       },
 );
 
+
+/// The downloaded sherpa streaming model, used on a whole call recording.
+/// It is the no-key Android fallback for people who enabled live captions or
+/// downloaded the voice model in Settings › Voice.
+class StreamingAsrVoiceCloud implements VoiceCloud {
+  StreamingAsrVoiceCloud(this.model, {StreamingAsr Function()? create})
+    : _create = create ?? StreamingAsr.new;
+
+  final StreamingAsrModel model;
+  final StreamingAsr Function() _create;
+  StreamingAsr? _asr;
+
+  @override
+  int get maxSeconds => 300;
+
+  @override
+  Future<String> transcribe(Uint8List wav) async {
+    final pcm = _wavPcm(wav);
+    if (pcm.isEmpty) throw const DeepSeekSpeechError(DeepSeekSpeechFailure.rejected);
+    final asr = _asr ??= _create();
+    var text = '';
+    final subscription = asr.events.listen((event) {
+      final value = event.text.trim();
+      if (value.isNotEmpty) text = value;
+    });
+    try {
+      await asr.start(model);
+      for (var offset = 0; offset < pcm.length; offset += 3200) {
+        final end = offset + 3200 < pcm.length ? offset + 3200 : pcm.length;
+        await asr.feed(Uint8List.sublistView(pcm, offset, end));
+      }
+      await asr.stop(finalize: true);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      return text.trim();
+    } on Object catch (error) {
+      throw DeepSeekSpeechError(DeepSeekSpeechFailure.busy, error.toString().split('\n').first);
+    } finally {
+      await subscription.cancel();
+    }
+  }
+
+  @override
+  void close() {
+    final asr = _asr;
+    _asr = null;
+    if (asr != null) unawaited(asr.dispose());
+  }
+
+  static Uint8List _wavPcm(Uint8List wav) {
+    if (wav.length < 44 || String.fromCharCodes(wav.take(4)) != 'RIFF') return Uint8List(0);
+    for (var at = 12; at + 8 <= wav.length;) {
+      final name = String.fromCharCodes(wav.sublist(at, at + 4));
+      final size = ByteData.sublistView(wav, at + 4, at + 8).getUint32(0, Endian.little);
+      final start = at + 8;
+      final end = start + size <= wav.length ? start + size : wav.length;
+      if (name == 'data') return Uint8List.sublistView(wav, start, end);
+      at = end + (size & 1);
+    }
+    return Uint8List(0);
+  }
+}
+
+/// The phone's own file recognizer. iOS exposes SFSpeechURLRecognitionRequest;
+/// Android keeps using the engine unless a future native file recognizer is
+/// added. This is the login-only call path when DeepSeek has no credential.
+class SystemVoiceCloud implements VoiceCloud {
+  SystemVoiceCloud(this._bridge);
+  final VoiceBridge _bridge;
+
+  @override
+  int get maxSeconds => 300;
+
+  @override
+  void close() {}
+
+  @override
+  Future<String> transcribe(Uint8List wav) async {
+    final text = await _bridge.transcribeRecording(wav);
+    if (text == null) throw const DeepSeekSpeechError(DeepSeekSpeechFailure.noCredential);
+    return text.trim();
+  }
+}
+
 /// The engine's own recognizer (the on-device voice model), for a call when
 /// no cloud one can be had.
 class EngineVoiceCloud implements VoiceCloud {
@@ -167,6 +263,9 @@ class EngineVoiceCloud implements VoiceCloud {
 
   @override
   int get maxSeconds => _catalog.maxSeconds;
+
+  @override
+  void close() {}
 
   @override
   Future<String> transcribe(Uint8List wav) async {
@@ -198,10 +297,26 @@ final callRecognizerProvider = Provider<Future<VoiceCloud?> Function()>((ref) {
       return null;
     }
 
+    Future<VoiceCloud?> phone() async {
+      final bridge = ref.read(voiceBridgeProvider);
+      final caps = await bridge.capabilities();
+      return caps.recognizer && caps.recorder ? SystemVoiceCloud(bridge) : null;
+    }
+
+    Future<VoiceCloud?> downloaded() async {
+      final state = ref.read(streamingAsrModelProvider);
+      final model = state.model;
+      return state.status == StreamingAsrModelStatus.ready && model != null && !state.blocked
+          ? StreamingAsrVoiceCloud(model)
+          : null;
+    }
+
     return switch (mode) {
-      VoiceMode.engine => await engine() ?? await cloud(VoiceMode.deepseek),
-      VoiceMode.cloud => await cloud(VoiceMode.cloud) ?? await cloud(VoiceMode.deepseek) ?? await engine(),
-      VoiceMode.auto || VoiceMode.deepseek || VoiceMode.system => await cloud(VoiceMode.deepseek) ?? await engine(),
+      VoiceMode.engine => await engine() ?? await cloud(VoiceMode.deepseek) ?? await downloaded(),
+      VoiceMode.cloud => await cloud(VoiceMode.cloud) ?? await cloud(VoiceMode.deepseek) ?? await engine() ?? await downloaded() ?? await phone(),
+      VoiceMode.system => await engine() ?? await downloaded() ?? await phone(),
+      VoiceMode.auto || VoiceMode.deepseek =>
+        await cloud(VoiceMode.deepseek) ?? await engine() ?? await downloaded() ?? await phone(),
     };
   };
 });

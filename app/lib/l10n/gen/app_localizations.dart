@@ -5549,7 +5549,7 @@ abstract class L10n {
   /// No description provided for @botsPetSource.
   ///
   /// In zh, this message translates to:
-  /// **'来自 DSH-TUI'**
+  /// **'有风 Buddy 品牌吉祥物'**
   String get botsPetSource;
 
   /// No description provided for @botsPetImport.
@@ -6259,6 +6259,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'连接已变化，请重新打开创建页面后再操作。'**
   String get botsCreationConnectionChanged;
+
+  /// No description provided for @botsPetWindbuddy.
+  ///
+  /// In zh, this message translates to:
+  /// **'花小呆'**
+  String get botsPetWindbuddy;
 
   /// No description provided for @brandXiaomi.
   ///
@@ -9325,6 +9331,42 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'{month}月{day}日'**
   String commonMonthDay(String month, int day);
+
+  /// No description provided for @companionObjectSnack.
+  ///
+  /// In zh, this message translates to:
+  /// **'零食'**
+  String get companionObjectSnack;
+
+  /// No description provided for @companionObjectPlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'泡泡球'**
+  String get companionObjectPlay;
+
+  /// No description provided for @companionObjectRest.
+  ///
+  /// In zh, this message translates to:
+  /// **'休息'**
+  String get companionObjectRest;
+
+  /// No description provided for @companionWindBuddyName.
+  ///
+  /// In zh, this message translates to:
+  /// **'花小呆'**
+  String get companionWindBuddyName;
+
+  /// No description provided for @companionWindBuddyAuthor.
+  ///
+  /// In zh, this message translates to:
+  /// **'有风 Buddy'**
+  String get companionWindBuddyAuthor;
+
+  /// No description provided for @companionWindBuddyLicense.
+  ///
+  /// In zh, this message translates to:
+  /// **'有风 Buddy 品牌吉祥物'**
+  String get companionWindBuddyLicense;
 
   /// No description provided for @companionPhoneConnectionReplaced.
   ///
@@ -38709,13 +38751,13 @@ abstract class L10n {
   /// No description provided for @speechCallEndNoRecognizerSignedIn.
   ///
   /// In zh, this message translates to:
-  /// **'通话要能识别录音。已登录的账号在这里付不了 DeepSeek 语音（当前连接的 DSH 版本较旧，或经 DSH Remote 中继）：在设置里填 DeepSeek API Key，或在设置 › 语音里下载语音模型'**
+  /// **'通话要能识别录音。请在设置 › 语音下载语音模型；也可以填写 DeepSeek API Key，或配置其他可用的云端识别。'**
   String get speechCallEndNoRecognizerSignedIn;
 
   /// No description provided for @speechCallEndNoRecognizer.
   ///
   /// In zh, this message translates to:
-  /// **'通话需要能识别录音的方式：登录 DeepSeek 账号、填 API Key，或下载语音模型'**
+  /// **'通话需要能识别录音的方式：在设置 › 语音下载语音模型，或填写 DeepSeek API Key、配置其他可用的云端识别。'**
   String get speechCallEndNoRecognizer;
 
   /// No description provided for @speechCallEndBackground.
@@ -41807,6 +41849,36 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'手机操控,操作手机,代操作,打开应用,打开链接,日历,拨号,分享,导航,发通知,写剪贴板,交还,闹钟,计时器'**
   String get searchKwSystemActions;
+
+  /// No description provided for @tavernWindChatManaged.
+  ///
+  /// In zh, this message translates to:
+  /// **'华策模型'**
+  String get tavernWindChatManaged;
+
+  /// No description provided for @tavernWindChatManagedHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录后自动同步，无需填写 DeepSeek API Key。'**
+  String get tavernWindChatManagedHint;
+
+  /// No description provided for @tavernWindChatSyncing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在同步华策模型…'**
+  String get tavernWindChatSyncing;
+
+  /// No description provided for @tavernWindChatUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'华策模型暂不可用，请重试。'**
+  String get tavernWindChatUnavailable;
+
+  /// No description provided for @tavernWindChatRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试同步'**
+  String get tavernWindChatRetry;
 
   /// No description provided for @tavernTitle.
   ///

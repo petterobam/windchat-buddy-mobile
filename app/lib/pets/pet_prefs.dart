@@ -13,10 +13,14 @@ import 'pet_library.dart';
 import 'pet_state.dart';
 
 /// The pets that ship with the app, in picker order.
-const builtInPets = ['deepy-whale', 'whale-girl', 'pink-fish'];
+const builtInPets = ['windbuddy', 'whale-girl', 'pink-fish'];
 
-/// The default pet.
-const defaultPetId = 'deepy-whale';
+/// The default pet: the approved 花小呆 mascot.
+const defaultPetId = 'windbuddy';
+
+/// The upstream whale that used to be the default. Existing installs that
+/// stored this id are migrated to [defaultPetId] when preferences load.
+const legacyDefaultPetId = 'deepy-whale';
 
 /// Explicit choice for the existing Android overlay. Pixel remains the default.
 enum PetOverlayRenderer {
@@ -178,7 +182,8 @@ class PetPrefsController extends Notifier<PetPrefs> {
       if (!ref.mounted) return;
       await performanceReady(ref);
       if (!ref.mounted) return;
-      final pack = prefs.getString(keys.pack);
+      final storedPack = prefs.getString(keys.pack);
+      final pack = storedPack == legacyDefaultPetId ? defaultPetId : storedPack;
       // A brought pet stays chosen; removing it here picks the default
       // (UserPetsController.remove).
       final explicit = pack == noPetId || builtInPets.contains(pack) || (pack != null && isUserPet(pack));

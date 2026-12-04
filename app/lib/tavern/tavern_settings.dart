@@ -59,6 +59,7 @@ const tavernCostAlertRange = (min: 0.0, max: 100.0);
 class TavernSettings {
   const TavernSettings({
     this.model = 'deepseek-flash',
+    this.useWindChatManaged = true,
     this.channel,
     this.channels = const [],
     this.auxiliary,
@@ -80,8 +81,13 @@ class TavernSettings {
     this.loaded = false,
   });
 
-  /// DeepSeek's model, when the built-in channel is the one in use.
+  /// The model on the selected channel. With [useWindChatManaged] this is a
+  /// model id from WindChat's short-lived Huace model catalog.
   final String model;
+
+  /// Signed-in mobile default: WindChat's managed Huace model proxy. Turned off
+  /// when the person explicitly chooses DeepSeek or an added channel.
+  final bool useWindChatManaged;
 
   /// The id of the channel in use, one of [channels]; null is DeepSeek's own.
   final String? channel;
@@ -159,6 +165,7 @@ class TavernSettings {
 
   TavernSettings copyWith({
     String? model,
+    bool? useWindChatManaged,
     Object? channel = _keep,
     List<TavernChannel>? channels,
     Object? auxiliary = _keep,
@@ -179,6 +186,7 @@ class TavernSettings {
     double? costAlert,
   }) => TavernSettings(
     model: model ?? this.model,
+    useWindChatManaged: useWindChatManaged ?? this.useWindChatManaged,
     channel: identical(channel, _keep) ? this.channel : channel as String?,
     channels: channels ?? this.channels,
     auxiliary: identical(auxiliary, _keep) ? this.auxiliary : auxiliary as String?,
@@ -205,6 +213,7 @@ class TavernSettings {
 
 class TavernSettingsController extends Notifier<TavernSettings> {
   static const modelKey = 'tavern.model';
+  static const windChatManagedKey = 'tavern.windchatManaged';
   static const channelKey = 'tavern.channel';
   static const channelsKey = 'tavern.channels';
   static const auxiliaryKey = 'tavern.auxiliary';
@@ -242,9 +251,12 @@ class TavernSettingsController extends Notifier<TavernSettings> {
       ];
       final channel = prefs.getString(channelKey);
       final auxiliary = prefs.getString(auxiliaryKey);
+      final validChannel = channels.any((c) => c.id == channel) ? channel : null;
       loaded = TavernSettings(
         model: model.isEmpty ? tavernModels.first : model,
-        channel: channels.any((c) => c.id == channel) ? channel : null,
+        useWindChatManaged: validChannel == null &&
+            (prefs.getBool(windChatManagedKey) ?? true),
+        channel: validChannel,
         channels: channels,
         auxiliary: auxiliary == tavernAuxiliaryDeepSeek || channels.any((c) => c.id == auxiliary) ? auxiliary : null,
         thinking: prefs.getBool(thinkingKey) ?? false,
@@ -277,8 +289,26 @@ class TavernSettingsController extends Notifier<TavernSettings> {
 
   /// Uses [id]'s channel from now on; null goes back to DeepSeek's own.
   Future<void> setChannel(String? id) async {
-    state = state.copyWith(channel: id);
-    await _save((prefs) => id == null ? prefs.remove(channelKey) : prefs.setString(channelKey, id));
+    state = state.copyWith(channel: id, useWindChatManaged: false);
+    await _save((prefs) async {
+      await prefs.setBool(windChatManagedKey, false);
+      if (id == null) {
+        await prefs.remove(channelKey);
+      } else {
+        await prefs.setString(channelKey, id);
+      }
+      return true;
+    });
+  }
+
+  /// The signed-in, zero-key default: WindChat's managed Huace model proxy.
+  Future<void> useWindChatModels() async {
+    state = state.copyWith(useWindChatManaged: true, channel: null);
+    await _save((prefs) async {
+      await prefs.setBool(windChatManagedKey, true);
+      await prefs.remove(channelKey);
+      return true;
+    });
   }
 
   /// Background requests to [id] ([TavernSettings.auxiliary]); null leaves

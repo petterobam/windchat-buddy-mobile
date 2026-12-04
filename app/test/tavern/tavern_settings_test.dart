@@ -10,6 +10,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/test_fonts.dart';
 
 void main() {
+
+  test('华策托管 is the signed-in default until a channel is chosen explicitly', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final controller = container.read(tavernSettingsProvider.notifier);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(tavernSettingsProvider).useWindChatManaged, isTrue);
+
+    await controller.setChannel(null);
+    expect(container.read(tavernSettingsProvider).useWindChatManaged, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(TavernSettingsController.windChatManagedKey), isFalse);
+
+    await controller.useWindChatModels();
+    expect(container.read(tavernSettingsProvider).useWindChatManaged, isTrue);
+    expect(prefs.getBool(TavernSettingsController.windChatManagedKey), isTrue);
+    expect(prefs.getString(TavernSettingsController.channelKey), isNull);
+  });
   testWidgets('酒馆设置 keeps the model and thinking', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
@@ -25,7 +44,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('未填'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tavern-channel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tavern-channel-deepseek')));
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('V4 Pro'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tavern-thinking')));

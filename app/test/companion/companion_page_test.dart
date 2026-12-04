@@ -35,6 +35,7 @@ import 'package:dsh_app/ui/companion/companion_chrome.dart';
 import 'package:dsh_app/ui/companion/companion_log.dart';
 import 'package:dsh_app/ui/companion/companion_memory_page.dart';
 import 'package:dsh_app/ui/companion/companion_page.dart';
+import 'package:dsh_app/ui/companion/companion_sprite_stage.dart';
 import 'package:dsh_app/ui/companion/companion_stage.dart';
 import 'package:dsh_app/ui/companion/companion_tasks_page.dart';
 import 'package:dsh_app/ui/shell/system_entry_host.dart';
@@ -748,16 +749,14 @@ void main() {
       return CompanionPackStore(root);
     }
 
-    testWidgets('without a pack it invites you to bring her home', (tester) async {
+    testWidgets('without a Live2D pack the built-in 花小呆 opens directly', (tester) async {
+      SharedPreferences.setMockInitialValues({});
       final store = CompanionPackStore(root);
       await tester.pumpWidget(_app(CompanionPage(storeOverride: store)));
-      // The pack check is real file work: wait for the setup screen itself.
-      await _until2(
-        tester,
-        () => find.text('把她接回家').evaluate().length == 1 && find.text('导入素材包').evaluate().length == 1,
-      );
-      expect(find.text('把她接回家'), findsOneWidget);
-      expect(find.text('导入素材包'), findsOneWidget);
+      await _until2(tester, () => find.byType(CompanionSpriteStage).evaluate().length == 1);
+      expect(find.byType(CompanionSpriteStage), findsOneWidget);
+      expect(find.text('把她接回家'), findsNothing);
+      expect(find.text('导入素材包'), findsNothing);
     });
 
     testWidgets('assistant waits for the foreground and keeps typing available after microphone denial', (

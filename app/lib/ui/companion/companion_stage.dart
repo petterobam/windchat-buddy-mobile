@@ -79,9 +79,21 @@ class CompanionStageController {
 
   WebViewController? _web;
   bool _ready = false;
+  void Function(String type, Map<String, Object?> args)? _live;
+
+  /// The built-in sprite renderer uses the same command surface without a
+  /// WebView. Only one live renderer owns a controller at a time.
+  void attachLive(void Function(String type, Map<String, Object?> args) listener) {
+    _live = listener;
+  }
+
+  void detachLive(void Function(String type, Map<String, Object?> args) listener) {
+    if (identical(_live, listener)) _live = null;
+  }
 
   void command(String type, [Map<String, Object?> args = const {}]) {
     sink?.call(type, args);
+    _live?.call(type, args);
     final web = _web;
     if (web == null || !_ready) return;
     // Structured and JSON-encoded: nothing from a reply becomes script.

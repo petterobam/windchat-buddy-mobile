@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../state/settings_state.dart';
+import '../windchat/mobile_product_state.dart';
 import '../usage/usage_stats.dart';
 import 'deferred_tavern.dart';
 import 'tavern_channels.dart';
@@ -41,10 +42,54 @@ final tavernProvider = Provider<Tavern>((ref) {
   }());
   ref.onDispose(tavern.close);
   final keys = ref.read(tavernChannelKeysProvider);
-  void configure(TavernSettings settings) =>
-      tavern.configure(tavernModelConfig(settings, appKey: () => ref.read(settingsProvider).apiKey, keys: keys));
+
+  TavernModelConfig managedConfig(TavernSettings settings) {
+    final access = ref.read(mobileModelAccessProvider).value;
+    final proxy = access?.proxyBaseUrl.trim().replaceFirst(RegExp(r'/+$'), '') ?? '';
+    final models = access?.models ?? const <MobileModelInfo>[];
+    final model = models.any((item) => item.id == settings.model)
+        ? settings.model
+        : access?.selectedModel ?? (models.isEmpty ? settings.model : models.first.id);
+    Future<String?> key() async {
+      var current = ref.read(mobileModelAccessProvider).value;
+      final expires = current?.credentialExpiresAt;
+      if (current == null ||
+          !current.canConfigureLocal ||
+          (expires != null && expires.difference(DateTime.now()) < const Duration(seconds: 60))) {
+        await ref.read(mobileModelAccessProvider.notifier).refreshIfNeeded(force: true);
+        current = ref.read(mobileModelAccessProvider).value;
+      }
+      return current?.credential;
+    }
+    TavernModelConfig config({required bool thinking}) => TavernModelConfig(
+      apiKey: key,
+      baseUrl: proxy,
+      model: model,
+      deepseek: false,
+      thinking: thinking,
+    );
+    return TavernModelConfig(
+      apiKey: key,
+      baseUrl: proxy,
+      model: model,
+      deepseek: false,
+      thinking: settings.thinking,
+      auxiliary: config(thinking: false),
+    );
+  }
+
+  void configure(TavernSettings settings) => tavern.configure(
+    settings.useWindChatManaged
+        ? managedConfig(settings)
+        : tavernModelConfig(
+            settings,
+            appKey: () => ref.read(settingsProvider).apiKey,
+            keys: keys,
+          ),
+  );
   configure(ref.read(tavernSettingsProvider));
   ref.listen(tavernSettingsProvider, (_, next) => configure(next));
+  ref.listen(mobileModelAccessProvider, (_, _) => configure(ref.read(tavernSettingsProvider)));
   return tavern;
 });
 

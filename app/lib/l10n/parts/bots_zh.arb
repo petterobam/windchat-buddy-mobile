@@ -742,7 +742,7 @@
   "botsPetPinkFish": "小粉鱼",
   "botsPetNone": "不显示",
   "botsPets": "宠物",
-  "botsPetSource": "来自 DSH-TUI",
+  "botsPetSource": "有风 Buddy 品牌吉祥物",
   "botsPetImport": "导入",
   "botsPetImportHint": "导入你自己的像素宠物：一个 zip，里面是 pack.json 和序列帧 PNG，格式见仓库里的 docs/design/pets.md。长按导入的宠物可以删除。",
   "botsPetMake": "让 AI 做一只宠物",
@@ -1058,5 +1058,6 @@
   "botsMobileUnsupportedTitle": "DS Bot 暂不支持手机端",
   "botsMobileApiRequired": "可先在网页版中使用",
   "botsMobileApiMissing": "手机端暂不支持，可先在网页版中使用",
-  "botsCreationConnectionChanged": "连接已变化，请重新打开创建页面后再操作。"
+  "botsCreationConnectionChanged": "连接已变化，请重新打开创建页面后再操作。",
+  "botsPetWindbuddy": "花小呆"
 }

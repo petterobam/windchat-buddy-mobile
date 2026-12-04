@@ -2984,7 +2984,7 @@ class L10nZh extends L10n {
   String get botsPets => '宠物';
 
   @override
-  String get botsPetSource => '来自 DSH-TUI';
+  String get botsPetSource => '有风 Buddy 品牌吉祥物';
 
   @override
   String get botsPetImport => '导入';
@@ -3393,6 +3393,9 @@ class L10nZh extends L10n {
 
   @override
   String get botsCreationConnectionChanged => '连接已变化，请重新打开创建页面后再操作。';
+
+  @override
+  String get botsPetWindbuddy => '花小呆';
 
   @override
   String get brandXiaomi => '小米 / Redmi';
@@ -5052,6 +5055,24 @@ class L10nZh extends L10n {
   String commonMonthDay(String month, int day) {
     return '$month月$day日';
   }
+
+  @override
+  String get companionObjectSnack => '零食';
+
+  @override
+  String get companionObjectPlay => '泡泡球';
+
+  @override
+  String get companionObjectRest => '休息';
+
+  @override
+  String get companionWindBuddyName => '花小呆';
+
+  @override
+  String get companionWindBuddyAuthor => '有风 Buddy';
+
+  @override
+  String get companionWindBuddyLicense => '有风 Buddy 品牌吉祥物';
 
   @override
   String get companionPhoneConnectionReplaced => '另一条手机连接已接手这个会话。请回到当前伙伴会话后再试。';
@@ -21064,11 +21085,10 @@ class L10nZh extends L10n {
   String get speechCallEndMicrophone => '麦克风被占用或打不开';
 
   @override
-  String get speechCallEndNoRecognizerSignedIn =>
-      '通话要能识别录音。已登录的账号在这里付不了 DeepSeek 语音（当前连接的 DSH 版本较旧，或经 DSH Remote 中继）：在设置里填 DeepSeek API Key，或在设置 › 语音里下载语音模型';
+  String get speechCallEndNoRecognizerSignedIn => '通话要能识别录音。请在设置 › 语音下载语音模型；也可以填写 DeepSeek API Key，或配置其他可用的云端识别。';
 
   @override
-  String get speechCallEndNoRecognizer => '通话需要能识别录音的方式：登录 DeepSeek 账号、填 API Key，或下载语音模型';
+  String get speechCallEndNoRecognizer => '通话需要能识别录音的方式：在设置 › 语音下载语音模型，或填写 DeepSeek API Key、配置其他可用的云端识别。';
 
   @override
   String get speechCallEndBackground => '切到后台时通话会结束';
@@ -22731,6 +22751,21 @@ class L10nZh extends L10n {
 
   @override
   String get searchKwSystemActions => '手机操控,操作手机,代操作,打开应用,打开链接,日历,拨号,分享,导航,发通知,写剪贴板,交还,闹钟,计时器';
+
+  @override
+  String get tavernWindChatManaged => '华策模型';
+
+  @override
+  String get tavernWindChatManagedHint => '登录后自动同步，无需填写 DeepSeek API Key。';
+
+  @override
+  String get tavernWindChatSyncing => '正在同步华策模型…';
+
+  @override
+  String get tavernWindChatUnavailable => '华策模型暂不可用，请重试。';
+
+  @override
+  String get tavernWindChatRetry => '重试同步';
 
   @override
   String get tavernTitle => '酒馆';

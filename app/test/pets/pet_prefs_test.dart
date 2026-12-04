@@ -7,6 +7,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('the old default whale migrates to the Wind Buddy mascot', () async {
+    SharedPreferences.setMockInitialValues({PetPrefsController.keys.pack: legacyDefaultPetId});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.listen(petPrefsProvider, (_, _) {});
+    await pumpEventQueue();
+
+    expect(container.read(petPrefsProvider).packId, defaultPetId);
+  });
+
   test('cold load retains the chosen pet when numeric settings are stored as ints', () async {
     const keys = PetPrefsController.keys;
     SharedPreferences.setMockInitialValues({

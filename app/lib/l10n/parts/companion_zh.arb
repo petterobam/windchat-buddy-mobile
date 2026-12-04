@@ -1,4 +1,10 @@
 {
+  "companionObjectSnack": "零食",
+  "companionObjectPlay": "泡泡球",
+  "companionObjectRest": "休息",
+  "companionWindBuddyName": "花小呆",
+  "companionWindBuddyAuthor": "有风 Buddy",
+  "companionWindBuddyLicense": "有风 Buddy 品牌吉祥物",
   "companionPhoneConnectionReplaced": "另一条手机连接已接手这个会话。请回到当前伙伴会话后再试。",
   "companionPhoneSessionUnavailable": "主机找不到当前的伙伴会话，或这个会话已换了预设。请重新打开伙伴小屋。",
   "companionPhoneToolsConflict": "主机没有接入这次手机工具连接。请重新打开当前伙伴会话后再试。",

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/state/workshop_account_state.dart';
 import 'package:dsh_app/state/workshop_dependencies.dart';
+import 'package:dsh_app/windchat/windchat_auth.dart';
 import 'package:dsh_app/workshop/workshop_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ class _World {
     client.value = WorkshopCapabilities.fromJson(workshopCaps(clientId: clientId));
     container = ProviderContainer(overrides: [
       workshopAccountStoreProvider.overrideWithValue(this.store),
+      workshopUsesWindChatAuthProvider.overrideWithValue(false),
       workshopHttpFactoryProvider.overrideWithValue((_) => http),
       workshopClientProvider.overrideWith((ref) async => client),
       workshopAccountWaitProvider.overrideWithValue((interval) {
@@ -55,7 +57,32 @@ class _World {
 Map<String, Object?> _code() => {'device_code': 'device_secret_0123', 'user_code': 'WDJB-MJHT',
   'verification_uri': 'https://github.com/login/device', 'expires_in': 900, 'interval': 5};
 
+
+class _ChatAuth extends WindChatAuthController {
+  @override
+  Future<WindChatAuthState> build() async => const WindChatAuthState(
+    user: WindChatUser(id: 'windchat-7', username: 'windchat-user'),
+  );
+
+  @override
+  Future<String?> validAccessToken({bool forceRefresh = false}) async => 'header.payload.signature';
+}
+
 void main() {
+
+  test('Chat origin signs in from the existing WindChat session, not secure storage', () async {
+    final container = ProviderContainer(overrides: [
+      workshopUsesWindChatAuthProvider.overrideWithValue(true),
+      windChatAuthProvider.overrideWith(_ChatAuth.new),
+    ]);
+    addTearDown(container.dispose);
+    container.read(workshopAccountProvider);
+    await pumpEventQueue();
+    final state = container.read(workshopAccountProvider);
+    expect(state.phase, WorkshopAccountPhase.signedIn);
+    expect(state.login, 'windchat-user');
+    expect(state.credential, isNotNull);
+  });
   test('restores a stored account and treats an unreadable record as signed out', () async {
     final good = _World(stored: {workshopAccountKey: jsonEncode({'token': 'gho_saved', 'id': 7, 'login': 'octo'})});
     final bad = _World(stored: {workshopAccountKey: '{"token":"has space","id":7,"login":"octo"}'});

@@ -292,13 +292,15 @@ void main() {
     expect(credential.toString(), isNot(contains('synthetic_test_token')));
   });
 
-  test('credential uses the Worker token charset and 255-character limit', () {
+  test('credential accepts opaque GitHub and WindChat JWT token shapes', () {
     expect(() => WorkshopCredential.forConsentedWorker(worker: workshopTestOrigin, account: workshopTestAccount,
-      token: 'a' * 255, disclosureAccepted: true), returnsNormally);
+      token: 'a' * 4096, disclosureAccepted: true), returnsNormally);
     expect(() => WorkshopCredential.forConsentedWorker(worker: workshopTestOrigin, account: workshopTestAccount,
-      token: 'a' * 256, disclosureAccepted: true), workshopError('workshop_account_auth_required'));
+      token: 'a' * 4097, disclosureAccepted: true), workshopError('workshop_account_auth_required'));
     expect(() => WorkshopCredential.forConsentedWorker(worker: workshopTestOrigin, account: workshopTestAccount,
-      token: 'gho-with-dash', disclosureAccepted: true), workshopError('workshop_account_auth_required'));
+      token: 'header.payload-signature_123', disclosureAccepted: true), returnsNormally);
+    expect(() => WorkshopCredential.forConsentedWorker(worker: workshopTestOrigin, account: workshopTestAccount,
+      token: 'has space', disclosureAccepted: true), workshopError('workshop_account_auth_required'));
     expect(http.requests, isEmpty);
   });
 

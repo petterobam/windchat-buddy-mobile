@@ -115,6 +115,34 @@ void main() {
       }
       expect(painted, greaterThan(500));
     });
+
+    testWidgets('花小呆 at ${dpr}x: the Wind Buddy mascot samples its 6× sheet cleanly', (tester) async {
+      final anim = windbuddy.animFor(PetStateName.idle);
+      final (rgba, w, h, k) = await render(tester, windbuddy, anim, PetSize.medium, dpr);
+      final palette = await tester.runAsync(() async {
+        final sheet = PetSheets.instance.peek(windbuddy, anim)!;
+        final data = (await sheet.toByteData())!.buffer.asUint8List();
+        final src = anim.sourceRect(anim.frames.first.i);
+        final colours = <int>{};
+        for (var y = src.top.toInt(); y < src.bottom; y++) {
+          for (var x = src.left.toInt(); x < src.right; x++) {
+            colours.add(px(data, sheet.width, x, y));
+          }
+        }
+        sheet.dispose();
+        return colours;
+      });
+      var painted = 0;
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final c = px(rgba, w, x, y);
+          if (c & 0xff == 0) continue;
+          painted++;
+          expect(palette!.contains(c), isTrue, reason: 'blended colour at ($x, $y), k $k');
+        }
+      }
+      expect(painted, greaterThan(500));
+    });
   }
 
   test('sizes: whole device pixels, the three always differ', () {

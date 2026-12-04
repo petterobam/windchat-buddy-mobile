@@ -111,6 +111,10 @@ abstract class VoiceBridge {
 
   /// Ends listening and drops everything.
   Future<void> cancel();
+
+  /// Transcribes one complete recording without a cloud service. Null when
+  /// this platform has no file recognizer (the caller keeps its other legs).
+  Future<String?> transcribeRecording(Uint8List wav, {String? language}) async => null;
 }
 
 class MethodChannelVoiceBridge implements VoiceBridge {
@@ -193,6 +197,20 @@ class MethodChannelVoiceBridge implements VoiceBridge {
 
   @override
   Future<Uint8List?> stop() => _methods.invokeMethod<Uint8List>('stop');
+
+  @override
+  Future<String?> transcribeRecording(Uint8List wav, {String? language}) async {
+    try {
+      return await _methods.invokeMethod<String>('transcribeRecording', {
+        'wav': wav,
+        'language': ?language,
+      });
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
 
   @override
   Future<void> cancel() async {

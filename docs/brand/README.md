@@ -95,6 +95,7 @@
 | [assets/windbuddy-mark.png](assets/windbuddy-mark.png) | 透明应用内标记 |
 | [assets/windbuddy-plugin.png](assets/windbuddy-plugin.png) | 电脑端连接插件图标 |
 | [assets/windbuddy-icon-night.png](assets/windbuddy-icon-night.png) | 深蓝备用图标 |
+| `app/assets/pets/windbuddy/` | 花小呆像素宠物动画包（聊天页、Android 悬浮窗、iOS 画中画共用） |
 
 移动端源文件位于 `app/assets/brand/`。栅格主稿由 MaaS 生图模型 `openai/gpt-image-2` 依据项目方提供的花小呆与华策印章参考图生成，保存在 `app/assets/brand/source/`；`app/tool/make_windbuddy_brand.py` 只做裁切、留白、插件徽章和平台尺寸派生，不调用网络。
 
@@ -106,10 +107,17 @@ python3 app/tool/make_windbuddy_brand.py
 
 ## 7. 后续替换原则
 
+聊天输入框上方默认显示的花小呆宠物包由 `app/tool/make_windbuddy_pet.py` 从 `windbuddy-mark.png` 确定性生成，包含 idle、思考、输入、完成、提醒、睡眠、拖拽和点击反应等 19 组像素动画。重新生成：
+
+```bash
+cd app
+uv run --with pillow python tool/make_windbuddy_pet.py
+```
+
 移动端里仍可能存在上游遗留的鲸鱼尾活动指示器、伙伴小屋角色或示例动画。它们不代表新的移动端品牌，后续按以下顺序替换：
 
 1. 启动动画、启动图标、侧栏 Lockup、关于页、分享卡、二维码中心。
-2. 聊天等待/输入/完成的活动指示器，使用花小呆花瓣脉冲。
+2. 聊天等待/输入/完成的活动指示器，使用花小呆花瓣脉冲；输入框上方的互动宠物已替换为花小呆像素动画。
 3. 伙伴/陪伴角色，改为花小呆官方立绘或其授权变体。
 4. 示例内容里的鲸鱼文案和素材，统一改为“花小呆”。
 

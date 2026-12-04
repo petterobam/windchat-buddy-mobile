@@ -1,4 +1,10 @@
 {
+  "companionObjectSnack": "Snack",
+  "companionObjectPlay": "Bubbles",
+  "companionObjectRest": "Rest",
+  "companionWindBuddyName": "Flower Buddy",
+  "companionWindBuddyAuthor": "Wind Buddy",
+  "companionWindBuddyLicense": "Wind Buddy brand mascot",
   "companionPhoneConnectionReplaced": "A newer phone connection took over this session. Return to the current companion session and try again.",
   "@companionPhoneConnectionReplaced": {"description": "A newer callback owner replaced this pending phone connection."},
   "companionPhoneSessionUnavailable": "The host cannot find this companion session, or its preset has changed. Reopen the companion room.",

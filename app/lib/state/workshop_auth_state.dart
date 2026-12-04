@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../windchat/windchat_auth.dart';
 import '../workshop/github_device_flow.dart' show githubWebOrigin;
 import '../workshop/workshop_client.dart';
 import '../workshop/workshop_models.dart';
@@ -173,8 +174,14 @@ class WorkshopAccessController extends Notifier<WorkshopAccessState> {
     if (!current.disclosureAccepted) workshopInvalid('workshop_consent_required');
     final client = await context.client;
     if (!_current(context, load)) workshopInvalid('workshop_cancelled');
+    var token = context.credential!.token;
+    if (ref.read(workshopUsesWindChatAuthProvider)) {
+      final fresh = await ref.read(windChatAuthProvider.notifier).validAccessToken();
+      if (fresh == null || fresh.isEmpty) workshopInvalid('workshop_account_auth_required');
+      token = fresh;
+    }
     final credential = WorkshopCredential.forConsentedWorker(worker: client.origin, account: current.account!,
-      token: context.credential!.token, disclosureAccepted: true);
+      token: token, disclosureAccepted: true);
     final scope = context.userId == null ? null : jsonEncode([
       client.origin.toString(), current.account.toString(), context.userId,
     ]);
@@ -188,22 +195,23 @@ class WorkshopAccessController extends Notifier<WorkshopAccessState> {
       if (!_current(context, load)) return;
       final capabilities = await client.capabilities();
       if (!_current(context, load)) return;
-      // This App signs in with GitHub only; a Worker expecting another
-      // account system could not use its tokens.
-      final account = githubWebOrigin;
+      final firstParty = ref.read(workshopUsesWindChatAuthProvider);
+      final account = firstParty ? capabilities.account.origin : githubWebOrigin;
       if (capabilities.account.origin != account) workshopInvalid('workshop_account_origin');
-      var saved = false;
+      var saved = firstParty;
       WorkshopException? preferenceError;
-      try {
-        saved = await context.preferences.disclosureAccepted(client.origin, account);
-      } on Object {
-        preferenceError = const WorkshopException('workshop_preferences');
+      if (!firstParty) {
+        try {
+          saved = await context.preferences.disclosureAccepted(client.origin, account);
+        } on Object {
+          preferenceError = const WorkshopException('workshop_preferences');
+        }
       }
       if (!_current(context, load)) return;
       state = WorkshopAccessState(session: context.session, signedIn: context.signedIn,
         accountRestoring: context.restoring, worker: client.origin, account: account, accountId: context.userId,
         capabilities: capabilities,
-        disclosure: context.signedIn ? WorkshopDisclosure._(client.origin, account) : null,
+        disclosure: !firstParty && context.signedIn ? WorkshopDisclosure._(client.origin, account) : null,
         disclosureAccepted: saved || _confirmedHere.contains(_pair(client.origin, account)),
         disclosureSaved: saved, preferenceError: preferenceError);
     } on Object catch (error) {

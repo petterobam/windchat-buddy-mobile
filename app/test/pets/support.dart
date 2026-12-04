@@ -32,6 +32,7 @@ export '../chat/support/harness.dart' show testApp, usePhoneView, testTheme;
 PetPack diskPack(String id) =>
     PetPack.parse(jsonDecode(File('assets/pets/$id/pack.json').readAsStringSync()) as Map<String, Object?>);
 
+final windbuddy = diskPack('windbuddy');
 final deepy = diskPack('deepy-whale');
 final girl = diskPack('whale-girl');
 

@@ -3173,7 +3173,7 @@ class L10nEn extends L10n {
   String get botsPets => 'Pets';
 
   @override
-  String get botsPetSource => 'From DSH-TUI';
+  String get botsPetSource => 'Wind Buddy brand mascot';
 
   @override
   String get botsPetImport => 'Import';
@@ -3585,6 +3585,9 @@ class L10nEn extends L10n {
 
   @override
   String get botsCreationConnectionChanged => 'The connection changed. Reopen this form to create on the current host.';
+
+  @override
+  String get botsPetWindbuddy => 'Wind Buddy';
 
   @override
   String get brandXiaomi => 'Xiaomi / Redmi';
@@ -5392,6 +5395,24 @@ class L10nEn extends L10n {
     });
     return '$_temp0 $day';
   }
+
+  @override
+  String get companionObjectSnack => 'Snack';
+
+  @override
+  String get companionObjectPlay => 'Bubbles';
+
+  @override
+  String get companionObjectRest => 'Rest';
+
+  @override
+  String get companionWindBuddyName => 'Flower Buddy';
+
+  @override
+  String get companionWindBuddyAuthor => 'Wind Buddy';
+
+  @override
+  String get companionWindBuddyLicense => 'Wind Buddy brand mascot';
 
   @override
   String get companionPhoneConnectionReplaced =>
@@ -22273,11 +22294,11 @@ class L10nEn extends L10n {
 
   @override
   String get speechCallEndNoRecognizerSignedIn =>
-      'A call needs a way to recognize speech. Your signed-in account can\'t pay for DeepSeek speech here (the DSH you\'re connected to is older, or you\'re going through DSH Remote): add a DeepSeek API key in Settings, or download the voice model in Settings › Voice';
+      'A call needs a recognizer that takes recordings. Download the voice model in Settings › Voice, or add a DeepSeek API key or another cloud recognizer.';
 
   @override
   String get speechCallEndNoRecognizer =>
-      'A call needs a recognizer that takes recordings: sign in to DeepSeek, add an API key, or download the voice model';
+      'A call needs a recognizer that takes recordings: download the voice model in Settings › Voice, or add a DeepSeek API key or another cloud recognizer.';
 
   @override
   String get speechCallEndBackground => 'Calls end when the app goes to the background';
@@ -24033,6 +24054,21 @@ class L10nEn extends L10n {
   @override
   String get searchKwSystemActions =>
       'phone control,control phone,open app,open link,calendar,dialer,share,navigation,notification,clipboard,hand back,alarm,timer';
+
+  @override
+  String get tavernWindChatManaged => 'Huace models';
+
+  @override
+  String get tavernWindChatManagedHint => 'Synced automatically after sign-in; no DeepSeek API key needed.';
+
+  @override
+  String get tavernWindChatSyncing => 'Syncing Huace models…';
+
+  @override
+  String get tavernWindChatUnavailable => 'Huace models are unavailable. Try again.';
+
+  @override
+  String get tavernWindChatRetry => 'Retry sync';
 
   @override
   String get tavernTitle => 'Tavern';

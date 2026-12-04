@@ -190,6 +190,9 @@ class FakeVoiceBridge implements VoiceBridge {
   }
 
   @override
+  Future<String?> transcribeRecording(Uint8List wav, {String? language}) async => null;
+
+  @override
   Future<void> cancel() async => calls.add('cancel');
 }
 

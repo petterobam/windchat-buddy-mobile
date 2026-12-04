@@ -192,17 +192,18 @@ void main() {
     });
 
     test('every name in an array must be an animation', () {
-      expect(() => withReactions({'tickle': ['tickle', 'nope']}), throwsFormatException);
+      expect(
+        () => withReactions({
+          'tickle': ['tickle', 'nope'],
+        }),
+        throwsFormatException,
+      );
       expect(() => withReactions({'tickle': 42}), throwsFormatException, reason: 'neither a name nor an array');
       expect(() => withReactions({'tickle': 'tickle', 'tickle2': 'nope'}), throwsFormatException);
     });
 
     test('numbered keys merge into the plain one, whatever their order', () {
-      final pack = withReactions({
-        'tickle2': 'poke-left',
-        'tickle': 'tickle',
-        'tickle3': 'drag',
-      });
+      final pack = withReactions({'tickle2': 'poke-left', 'tickle': 'tickle', 'tickle3': 'drag'});
       // The base name stays first: it is the one older apps play.
       expect(pack.reactions['tickle'], ['tickle', 'poke-left', 'drag']);
       expect(pack.reactions.keys, ['tickle']);
@@ -211,7 +212,10 @@ void main() {
     });
 
     test('a numbered key without its plain one is a reaction of its own', () {
-      final pack = withReactions({'tickle2': 'poke-left', 'tickle3': ['drag', 'tickle']});
+      final pack = withReactions({
+        'tickle2': 'poke-left',
+        'tickle3': ['drag', 'tickle'],
+      });
       expect(pack.reactions['tickle2'], ['poke-left']);
       expect(pack.reactions['tickle3'], ['drag', 'tickle']);
       expect(pack.reactions.containsKey('tickle'), isFalse);
@@ -247,6 +251,30 @@ void main() {
     });
   });
 
+  group('花小呆', () {
+    test('the approved mascot is the shipped default pixel pack', () {
+      expect(windbuddy.id, 'windbuddy');
+      expect(windbuddy.name, '花小呆');
+      expect(windbuddy.scale, 6);
+      expect(windbuddy.pixelArt, isTrue);
+      expect(windbuddy.canvas, const Size(46, 48));
+      expect(windbuddy.anchorX, 23);
+      expect(windbuddy.baseline, 41);
+      expect(windbuddy.contentBox, const Rect.fromLTWH(9, 7, 28, 34));
+      expect(windbuddy.animFor(PetStateName.idle).name, 'idle');
+      expect(windbuddy.animFor(PetStateName.thinking).name, 'thinking');
+      expect(windbuddy.animFor(PetStateName.notification).name, 'notification');
+      expect(windbuddy.reaction('tapLeft')!.name, 'react-left');
+      expect(windbuddy.reaction('tapRight')!.name, 'react-right');
+      expect(windbuddy.reaction('tickle')!.name, 'react-double');
+      expect(windbuddy.reaction('drag')!.name, 'react-drag');
+      expect(windbuddy.roam.name, 'roam-hop');
+      expect(windbuddy.roamFacing, PetFacing.front);
+      expect(windbuddy.mirrorWalking(right: true), isFalse);
+      expect(windbuddy.wakeDuration, 720);
+    });
+  });
+
   group('a pack that only writes idle still works', () {
     Map<String, Object?> animation(String sheet) => {
       'sheet': sheet,
@@ -265,7 +293,11 @@ void main() {
       'canvas': {'w': 16, 'h': 16},
       'contentBox': {'x': 0, 'y': 0, 'w': 16, 'h': 16},
       'animations': animations ?? {'idle': animation('idle.png')},
-      'states': states ?? {'idle': ['idle']},
+      'states':
+          states ??
+          {
+            'idle': ['idle'],
+          },
     };
 
     test('states and tiers it does not name play idle', () {
