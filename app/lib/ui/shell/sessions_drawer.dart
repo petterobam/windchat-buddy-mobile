@@ -23,6 +23,7 @@ import '../../state/drawer_view_state.dart';
 import '../../state/session_attention_state.dart';
 import '../../state/session_deletion_state.dart';
 import '../../state/sessions_state.dart';
+import '../../state/web_workspace_state.dart';
 import '../../state/read_list_identity.dart';
 import '../../state/workspaces_state.dart';
 import '../bots/bots_page.dart' show BotsPage, UnreadBadge;
@@ -46,6 +47,7 @@ import '../share/share_entry.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../web/mode_home.dart';
+import '../web_workspaces/workspace_menu.dart';
 import '../workspace/text_prompt.dart';
 import '../workspace/workspace_switcher.dart';
 import '../workspace/workspaces_page.dart';
@@ -116,7 +118,13 @@ class SessionsDrawer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     void newChat() {
+      ref.read(webWorkspaceProvider.notifier).close();
       ref.read(currentSessionProvider.notifier).select(null);
+      onClose();
+    }
+
+    void openWorkspace(WebWorkspaceSurface surface) {
+      ref.read(webWorkspaceProvider.notifier).open(surface);
       onClose();
     }
 
@@ -193,6 +201,7 @@ class SessionsDrawer extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
         onDetails: () => onOpen(DrawerDestination.engine),
       ),
+      WebWorkspaceMenu(onSelected: openWorkspace),
       SessionSearchBar(
         onClose: onClose,
         trailing: switcher ? null : _ViewOptionsKey(onClose: onClose, besideSearch: true),

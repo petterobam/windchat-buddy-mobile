@@ -277,6 +277,16 @@ class WindChatAuthController extends AsyncNotifier<WindChatAuthState> {
     }
   }
 
+  /// Adopt a token pair rotated by one of the embedded WindChat web
+  /// workspaces. The web page and the native shell share one rotating session;
+  /// without this write-back the next native refresh would spend an older
+  /// refresh token and sign the account out.
+  Future<void> adoptCompanionTokens(WindChatTokens tokens) async {
+    final user = _session?.user;
+    await _store.writeTokens(tokens);
+    _session = WindChatStoredSession(tokens: tokens, user: user);
+  }
+
   /// Returns the current access token, rotating the refresh token when the
   /// server reports the stored access token as expired.
   Future<String?> validAccessToken({bool forceRefresh = false}) async {

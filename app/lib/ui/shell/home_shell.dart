@@ -19,6 +19,7 @@ import '../../state/android_features.dart';
 import '../../state/drawer_view_state.dart' show drawerSelectionProvider;
 import '../../state/quick_panel_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
+import '../../state/web_workspace_state.dart';
 import '../bots/bot_alerts.dart';
 import '../chat/chat_screen.dart';
 import '../chat/composer_toast.dart' show composerToastGap;
@@ -47,6 +48,7 @@ import '../theme/theme.dart';
 import '../update/update_launch_check.dart';
 import '../wallpaper/wallpaper_backdrop.dart';
 import '../web/dsh_web_launcher.dart';
+import '../web_workspaces/workspace_page.dart';
 import 'adaptive/adaptive_layout.dart';
 import 'adaptive/adaptive_rail.dart';
 import 'adaptive/adaptive_scaffold.dart';
@@ -291,7 +293,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   Widget build(BuildContext context) {
     final width = _drawerWidth(context);
     final sessionId = ref.watch(currentSessionProvider);
+    final workspace = ref.watch(webWorkspaceProvider);
     final prefs = ref.watch(layoutPrefsProvider);
+    ref.listen(currentSessionProvider, (previous, next) {
+      if (previous != next && ref.read(webWorkspaceProvider) != null) {
+        ref.read(webWorkspaceProvider.notifier).close();
+      }
+    });
     // Multi-select in a list on screen (the open drawer, or the sidebar):
     // back ends it before anything else.
     final selecting = ref.watch(drawerSelectionProvider.select((s) => s != null));
@@ -307,7 +315,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     final sidebar = layout.left == LeftPane.sidebar;
     // With a conversation open the panel has that to show, whatever shortcuts it lists.
     final quickPanelOn =
-        !sidebar && ref.watch(quickPanelProvider.select((p) => p.available || (p.swipe && sessionId != null)));
+        workspace == null &&
+        !sidebar &&
+        ref.watch(quickPanelProvider.select((p) => p.available || (p.swipe && sessionId != null)));
     if (!quickPanelOn && _quickPanel.value > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _quickPanel.value = 0;
@@ -319,7 +329,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     return SafeModeNoticeListener(
       child: PhoneStopWatcher(
         child: PopScope(
-          canPop: !_open && !_quickPanelOpen && !(selecting && sidebar),
+          canPop: workspace == null && !_open && !_quickPanelOpen && !(selecting && sidebar),
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
             final selection = ref.read(drawerSelectionProvider.notifier);
@@ -327,6 +337,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
               _closeQuickPanel();
             } else if (selection.active) {
               selection.end();
+            } else if (workspace != null) {
+              ref.read(webWorkspaceProvider.notifier).close();
             } else {
               _closeDrawer();
             }
@@ -390,15 +402,24 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                             layout: layout,
                             // Stored choices arriving at launch snap into place.
                             animate: prefs.loaded,
-                            body: RawGestureDetector(
-                              // translucent: join the hit chain without swallowing taps
-                              // meant for the chat; wraps the whole chat column so empty
-                              // areas still drag. Not 对话详情 beside it: its tabs swipe.
-                              // No drawer to pull while the sidebar shows.
-                              behavior: HitTestBehavior.translucent,
-                              gestures: {if (!sidebar) ..._drawerGestures, if (quickPanelOn) ..._quickPanelGestures},
-                              child: chat,
-                            ),
+                            body: workspace == null
+                                ? RawGestureDetector(
+                                    // translucent: join the hit chain without swallowing taps
+                                    // meant for the chat; wraps the whole chat column so empty
+                                    // areas still drag. Not 对话详情 beside it: its tabs swipe.
+                                    // No drawer to pull while the sidebar shows.
+                                    behavior: HitTestBehavior.translucent,
+                                    gestures: {
+                                      if (!sidebar) ..._drawerGestures,
+                                      if (quickPanelOn) ..._quickPanelGestures,
+                                    },
+                                    child: chat,
+                                  )
+                                : WebWorkspacePage(
+                                    surface: workspace,
+                                    onMenu: _onMenu,
+                                    onClose: () => ref.read(webWorkspaceProvider.notifier).close(),
+                                  ),
                             sidebar: SessionsDrawer(
                               key: const ValueKey('persistent-sidebar'),
                               // It stays: picking a conversation just shows it.
@@ -414,7 +435,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                               onWeb: () => _openDestination(DrawerDestination.web),
                               onSettings: () => _openDestination(DrawerDestination.settings),
                             ),
-                            panel: layout.panelAvailable && sessionId != null
+                            panel: workspace == null && layout.panelAvailable && sessionId != null
                                 ? SessionDetailPage.panel(key: ValueKey(sessionId), sessionId: sessionId)
                                 : null,
                           ),

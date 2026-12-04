@@ -1,0 +1,12 @@
+{
+  "webWorkspaceMessages": "消息",
+  "webWorkspaceMeetings": "会议",
+  "webWorkspaceDocuments": "文档",
+  "webWorkspaceLoginRequiredTitle": "登录后使用",
+  "webWorkspaceLoginRequiredBody": "消息、会议和文档与当前有风账号同步。登录一次即可直接打开。",
+  "webWorkspaceLogin": "登录有风账号",
+  "webWorkspaceLoadFailed": "页面加载失败",
+  "webWorkspaceRetry": "重试",
+  "webWorkspaceOpenExternal": "在浏览器打开",
+  "webWorkspaceBackToChat": "返回对话"
+}

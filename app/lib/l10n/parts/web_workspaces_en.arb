@@ -1,0 +1,12 @@
+{
+  "webWorkspaceMessages": "Messages",
+  "webWorkspaceMeetings": "Meetings",
+  "webWorkspaceDocuments": "Documents",
+  "webWorkspaceLoginRequiredTitle": "Sign in to continue",
+  "webWorkspaceLoginRequiredBody": "Messages, meetings, and documents follow your WindChat account. Sign in once to open them here.",
+  "webWorkspaceLogin": "Sign in to WindChat",
+  "webWorkspaceLoadFailed": "This page could not load",
+  "webWorkspaceRetry": "Retry",
+  "webWorkspaceOpenExternal": "Open in browser",
+  "webWorkspaceBackToChat": "Back to chat"
+}
