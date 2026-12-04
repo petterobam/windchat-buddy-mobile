@@ -44,3 +44,14 @@
 - 生产复核：`/api/health` 返回 `{"ok":true}`；`/meetings` 返回 200 且加载 `MeetingPage` bundle。
 - iOS Simulator arm64/x86_64 构建通过并安装启动 `Runner.app`；启动日志到达 `launch screen: gone` / `dsh-startup finished`，首屏正常渲染。
 - Android 阻塞复核：连续三轮检查 `192.168.3.129:39481` 均为 `isKeyguardShowing=true`；`pm install` 长时间等待后已取消。APK 已保留在 `/data/local/tmp/app-arm64-debug.apk`，设备解锁后直接重试安装即可。
+
+### Android 真机验收完成
+
+- 设备：OnePlus 7 Pro（GM1910），无线 ADB `192.168.3.129:39481`。
+- 使用完整 runtime bundle 重新构建 arm64 debug APK（build `2030487001`），安装启动成功。
+- 飞书授权登录成功，账号为欧阳洁；无需额外网页登录。
+- 抽屉顶部已显示“消息 / 会议 / 文档”，三者均能打开真实生产 Web 工作区。
+- 消息页加载历史会议群聊和实时连接；文档页显示飞书云文档已连接；会议页加载 9 场历史/进行中会议。
+- 加入“快速投屏会”成功，会场显示手机与电脑两个设备。
+- 首次会议麦克风失败，定位为 Android 清单移除了 `MODIFY_AUDIO_SETTINGS`；恢复该权限后重新构建，会场不再出现麦克风启动错误。
+- `flutter analyze --no-fatal-infos`、iOS Simulator、Android debug 构建和 `git diff --check` 均通过。
