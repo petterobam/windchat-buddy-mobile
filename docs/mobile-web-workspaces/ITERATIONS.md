@@ -29,3 +29,14 @@
   - 新增 `/meetings` 移动优先 Web 页面：列表、创建、会议号加入、音频 mesh、静音、离开、主持人结束。
   - 后端会议/数据库测试 34 项通过；前端 TypeScript 检查通过，前端测试 187 项通过。
 - 移动端账号 token 注释更新为“Web 工作区使用受控副本并回写轮换”。
+
+### 部署与发布
+
+- `aigc-wind-chat@7396248072b6` 已推送到 `origin/master`。
+- 生产前端已部署；`https://chat.huacemedia.com/meetings` 加载新的 `MeetingPage` bundle。
+- 生产后端 3 个 API 副本已切到独立 clean release 挂载并健康；数据库 schema 已迁移到 `31`，`im_meeting_clients` 存在。
+- Android arm64 debug APK 构建成功；无线设备 `192.168.3.129:39481` 已连接。设备锁屏导致安装/验收等待用户解锁。
+- iOS 0.1.2 archive 和 IPA 导出成功，`altool --validate-app` 通过。
+- TestFlight 首次上传 build `2` 后未出现在 builds 列表，改用高于历史构建号的 `2030486341` 重新归档并上传。
+- TestFlight 0.1.2 build `2030486341` 已处理为 `VALID`，build ID `39e7ffbc-fee8-4fb0-b16d-0715308ba644`，并加入 `Wind Buddy Internal` 内部测试组；测试员 `petterobam@icloud.com` 状态为 `INSTALLED`。
+- IPA：`app/build/ios/ipa-0.1.2-2030486341/dsh_app.ipa`，SHA-256 `3f3ad04bc4f8f25567113be2d3edc36965c27342a724eb8f31efa5ea3e954f83`（待最终复核）。

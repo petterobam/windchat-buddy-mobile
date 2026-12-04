@@ -1,6 +1,6 @@
 # 10. 已选移动端实现与集成说明
 
-> 状态：Android 0.1.1 与 Desktop 连接插件 0.1.8 已发布，真实配对/撤销/离线备份导出闭环已验收
+> 状态：Android 0.1.2 debug 与 iOS 0.1.2 TestFlight 构建已进入体验验收；消息、会议、文档 Web 工作区已接入
 > 更新日期：2026-12-03
 > 本仓库：`windchat-buddy-mobile`（Codeup）
 > 桌面端仓库：`windchat-buddy`（仅保留 Desktop/Host 对接）
@@ -35,7 +35,7 @@
 | 协议 | 复用 `ds-harness-remote` 的 DSH Remote 设备配对与传输协议 |
 | 许可证 | AGPL-3.0；必须保留源码、许可证和第三方声明 |
 | Android 包名 | `com.huace.windchatbuddy.mobile` |
-| 当前版本 | `0.1.1` |
+| 当前版本 | `0.1.2` |
 
 `dsh-Go` 包含完整的 DSH Remote 客户端、会话页面、工作区入口、审批、问题、文件、终端、通知、WebRTC 与安全存储。选择整仓 Fork 而不是从零重写，是为了先复用已跑通的远程能力，再逐步替换品牌、账号、设置布局和消息/会议模块。
 
@@ -199,7 +199,8 @@ APK=app/build/app/outputs/flutter-apk/app-arm64-debug.apk
 - [ ] 与已发布 `windchat-buddy-mobile` 插件完成真实二维码配对
 - [ ] 会话、工作区、项目、审批、问题、断线恢复回归
 - [ ] iOS Simulator/真机构建
-- [ ] 消息与会议接口接入
+- [x] 消息、文档 Web 工作区接入
+- [x] 音频会议 Web 工作区与客户端级 P2P 身份接入
 
 ## 8. 边界与后续
 
