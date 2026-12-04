@@ -97,7 +97,7 @@
 - [ ] 账号切换不串 WebView token、cookie 或会议身份。
 - [x] 同一账号多客户端同会时 P2P 信号按客户端隔离。
 - [x] 同一设备重连后旧会话代次被拒绝。
-- [ ] Android 真机无线调试记录完成（设备已连接，等待解锁完成安装验收）。
+- [ ] Android 真机无线调试记录完成（阻塞：设备连续三轮保持锁屏，APK 已推送，等待解锁后安装验收）。
 - [x] iOS Simulator 构建与启动巡检完成。
 - [x] TestFlight 上传并处理完成：0.1.2 build 2030486341，processingState=VALID，已加入 Wind Buddy Internal。
 - [x] 用户可在 TestFlight 安装并体验（内部测试组已有已安装测试员）。
