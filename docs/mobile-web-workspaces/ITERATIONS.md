@@ -42,3 +42,4 @@
 - IPA：`app/build/ios/ipa-0.1.2-2030486341/dsh_app.ipa`，SHA-256 `3f3ad04bc4f8f25567113be2d3edc36965c27342a724eb8f31efa5ea3e954f83`（待最终复核）。
 - 已将 build `2030486341` 加入 `Wind Buddy Internal`，并写入中英文 TestFlight “新增内容”。
 - 生产复核：`/api/health` 返回 `{"ok":true}`；`/meetings` 返回 200 且加载 `MeetingPage` bundle。
+- iOS Simulator arm64/x86_64 构建通过并安装启动 `Runner.app`；启动日志到达 `launch screen: gone` / `dsh-startup finished`，首屏正常渲染。
