@@ -48,6 +48,7 @@ import '../update/update_launch_check.dart';
 import '../wallpaper/wallpaper_backdrop.dart';
 import '../web/dsh_web_launcher.dart';
 import '../web_workspaces/workspace_page.dart';
+import '../meetings/meeting_companion_page.dart';
 import 'adaptive/adaptive_layout.dart';
 import 'adaptive/adaptive_rail.dart';
 import 'adaptive/adaptive_scaffold.dart';
@@ -411,6 +412,11 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                                       if (quickPanelOn) ..._quickPanelGestures,
                                     },
                                     child: chat,
+                                  )
+                                : workspace == WebWorkspaceSurface.meetings
+                                ? MeetingCompanionPage(
+                                    onMenu: _onMenu,
+                                    onClose: () => ref.read(webWorkspaceProvider.notifier).close(),
                                   )
                                 : WebWorkspacePage(
                                     surface: workspace,
