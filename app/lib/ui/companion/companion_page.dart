@@ -62,6 +62,9 @@ import '../../state/voice_model_state.dart';
 import '../../state/voice_settings.dart';
 import '../../state/voice_state.dart';
 import '../../state/workshop_catalog_state.dart' show WorkshopKindFilter, workshopCatalogProvider;
+import '../../runtime/runtime_bridge.dart' show RuntimePhase;
+import '../../runtime/runtime_state.dart';
+import '../../windchat/mobile_product_state.dart';
 import '../../usage/usage_stats.dart';
 import '../../state/artifacts.dart' show sessionArtifactsProvider;
 import '../chat/artifact_preview.dart' show PreviewHost;
@@ -87,6 +90,7 @@ import '../theme/surfaces.dart';
 import '../shell/page_frame.dart';
 import '../workshop/workshop_screen.dart';
 import '../workspace/directory_picker.dart';
+import '../onboarding/local_install.dart';
 import 'companion_ask.dart';
 import 'companion_chrome.dart';
 import 'companion_assistant_settings.dart';
@@ -3112,9 +3116,26 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
 
   // ── Menu ─────────────────────────────────────────────────────────────────
 
+  Future<void> _chooseLocalMode() async {
+    await ref.read(companionModeProvider.notifier).choose(CompanionMode.full);
+    if (!mounted) return;
+    final runtime = ref.read(localRuntimeProvider);
+    if (runtime.status.phase == RuntimePhase.notInstalled) {
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const LocalInstallPage(useWhenDone: true)));
+      return;
+    }
+    ref.read(activeHostProvider.notifier).select(HostRef.local);
+    if (runtime.status.phase != RuntimePhase.running) {
+      await ref.read(localRuntimeProvider.notifier).start();
+    }
+    if (mounted) await ref.read(mobileModelAccessProvider.notifier).refreshIfNeeded(force: true);
+  }
+
   void _chooseMode() {
     final l10n = context.l10n;
     final light = _light;
+    final local = ref.read(activeHostProvider) == HostRef.local;
     unawaited(
       showAppSheet<void>(
         context,
@@ -3128,6 +3149,19 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
               SheetGroup(
                 margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
                 children: [
+                  SettingsTile(
+                    key: const ValueKey('companion-mode-local'),
+                    icon: AppIcons.engine,
+                    tinted: false,
+                    title: l10n.companionModeLocal,
+                    subtitle: l10n.companionModeLocalHint,
+                    chevron: false,
+                    trailing: !light && local ? const Icon(AppIcons.selected, size: 20) : null,
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      unawaited(_chooseLocalMode());
+                    },
+                  ),
                   for (final (mode, icon, title, hint) in [
                     (
                       CompanionMode.light,
@@ -3143,7 +3177,9 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
                       title: title,
                       subtitle: hint,
                       chevron: false,
-                      trailing: (mode == CompanionMode.light) == light ? const Icon(AppIcons.selected, size: 20) : null,
+                      trailing: (mode == CompanionMode.light) == light && !(local && mode == CompanionMode.full)
+                          ? const Icon(AppIcons.selected, size: 20)
+                          : null,
                       onTap: () {
                         Navigator.of(sheet).pop();
                         unawaited(ref.read(companionModeProvider.notifier).choose(mode));

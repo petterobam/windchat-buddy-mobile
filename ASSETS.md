@@ -18,6 +18,8 @@
 
 | 素材 | 位置 | 来源与处理 |
 |---|---|---|
+| 花小呆伙伴舞台 | `app/tool/make_windbuddy_companion_art.py`、`app/assets/companion/windbuddy/body.png` | 伙伴小屋使用的清晰毛绒身体；面部表情与动作由 Flutter 实时绘制 |
+| 酒馆内置角色卡 | `app/assets/tavern/starter_*.charx`、`starter_*.png` | 四张完整 CHARX 角色卡及封面，由 `make_windbuddy_companion_art.py` 生成 |
 | Deepy 小鲸鱼（像素桌宠） | `app/tool/pet_src/deepy-whale/`、`app/assets/pets/deepy-whale/` | DSH-TUI 吉祥物；后续由花小呆官方角色素材替换 |
 | 小粉鱼（半身桌宠） | `app/tool/pet_src/pink-fish/`、`app/assets/pets/pink-fish/` | ccch1mneyyy 的原创形象；后续由花小呆表情/动作包替换 |
 | 鲸娘（像素鲸鱼娘表情） | `app/tool/pet_src/whale-girl/`、`app/assets/pets/whale-girl/`、`app/assets/star/star_whale.webp`、`star_month1.webp` | DSH-TUI 吉祥物；新品牌不再新增使用，待花小呆授权素材替换 |

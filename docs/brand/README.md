@@ -107,6 +107,13 @@ python3 app/tool/make_windbuddy_brand.py
 
 ## 7. 后续替换原则
 
+伙伴小屋使用同一品牌母版派生清晰毛绒身体，面部和动作在 Flutter 中实时绘制；对应的内置角色封面与四张 CHARX 卡也由同一脚本生成：
+
+```bash
+cd app
+python3 tool/make_windbuddy_companion_art.py
+```
+
 聊天输入框上方默认显示的花小呆宠物包由 `app/tool/make_windbuddy_pet.py` 从 `windbuddy-mark.png` 确定性生成，包含 idle、思考、输入、完成、提醒、睡眠、拖拽、挥手、转圈、跳舞、伸懒腰、打哈欠、害羞、探头、欢呼、坐下和打喷嚏等 29 组高密度像素动画。重新生成：
 
 ```bash

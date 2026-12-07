@@ -1458,5 +1458,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "tavernStarterTitle": "Starter characters",
+  "tavernStarterSubtitle": "Four complete characters, ready to talk to.",
+  "tavernStarterHint": "These ship with Wind Buddy. Once added, each is an ordinary card you can edit, export or delete.",
+  "tavernStarterLibraryHint": "Pick a story when the shelf is empty or you want a change",
+  "tavernStarterBrowse": "Choose a starter",
+  "tavernStarterAdd": "Add to shelf",
+  "tavernStarterOpen": "Open character",
+  "tavernStarterAdded": "On your shelf"
 }

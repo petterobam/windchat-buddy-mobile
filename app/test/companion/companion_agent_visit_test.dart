@@ -178,7 +178,11 @@ class _UnrestoredModel extends CompanionSessions {
   Map<String, CompanionBinding> build() => const {};
   @override
   Future<CompanionBinding> ensureForCharacter(String? sourceKey, {
-    String? memoryArchiveId, int? memoryControlRevision, String? replaceSessionId, String? requireSessionId,
+    String? memoryArchiveId,
+    int? memoryControlRevision,
+    String? replaceSessionId,
+    String? requireSessionId,
+    ModelSelection? preferredModel,
   }) async => throw DshRemoteException(code, 'Original model could not be restored');
 }
 

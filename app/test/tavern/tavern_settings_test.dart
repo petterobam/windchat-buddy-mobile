@@ -1,3 +1,5 @@
+import 'package:dsh_app/state/settings_state.dart';
+import 'package:dsh_app/tavern/tavern_provider.dart';
 import 'package:dsh_app/tavern/tavern_settings.dart';
 import 'package:dsh_app/ui/tavern/tavern_settings_page.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
@@ -9,7 +11,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_fonts.dart';
 
+class _NoKeySettings extends SettingsController {
+  @override
+  AppSettings build() => const AppSettings(loaded: true);
+}
+
 void main() {
+  test('managed Huace models never show the DeepSeek-key gate', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(overrides: [settingsProvider.overrideWith(_NoKeySettings.new)]);
+    addTearDown(container.dispose);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(tavernNeedsKeyProvider), isFalse);
+
+    await container.read(tavernSettingsProvider.notifier).setChannel(null);
+    expect(container.read(tavernNeedsKeyProvider), isTrue);
+
+    await container.read(tavernSettingsProvider.notifier).useWindChatModels();
+    expect(container.read(tavernNeedsKeyProvider), isFalse);
+  });
 
   test('华策托管 is the signed-in default until a channel is chosen explicitly', () async {
     SharedPreferences.setMockInitialValues({});

@@ -14,6 +14,8 @@ import '../state/connection_state.dart';
 import '../state/hosts_state.dart';
 import '../state/phone_state.dart' show phoneChannelProvider;
 import '../state/sessions_state.dart';
+import '../windchat/mobile_product_state.dart';
+import '../windchat/windchat_auth.dart';
 import 'companion_pack.dart' show companionBundledCharacterKey;
 
 /// Full mode's preset, declared in runtime/bridge/dsh-go-bridge/cordis.patch.yml.
@@ -134,8 +136,16 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
     return owner.mounted ? ofCharacter(host, sourceKey) : null;
   }
 
-  Future<CompanionBinding> ensure({String? memoryArchiveId, int? memoryControlRevision}) =>
-      _ensure(companionBundledCharacterKey, memoryArchiveId, memoryControlRevision);
+  Future<CompanionBinding> ensure({
+    String? memoryArchiveId,
+    int? memoryControlRevision,
+    ModelSelection? preferredModel,
+  }) => _ensure(
+    companionBundledCharacterKey,
+    memoryArchiveId,
+    memoryControlRevision,
+    preferredModel: preferredModel,
+  );
 
   Future<CompanionBinding> ensureForCharacter(
     String? sourceKey, {
@@ -143,12 +153,17 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
     int? memoryControlRevision,
     String? replaceSessionId,
     String? requireSessionId,
+    ModelSelection? preferredModel,
   }) {
     if (sourceKey == companionBundledCharacterKey && replaceSessionId == null && requireSessionId == null) {
-      return ensure(memoryArchiveId: memoryArchiveId, memoryControlRevision: memoryControlRevision);
+      return ensure(
+        memoryArchiveId: memoryArchiveId,
+        memoryControlRevision: memoryControlRevision,
+        preferredModel: preferredModel,
+      );
     }
     return _ensure(sourceKey, memoryArchiveId, memoryControlRevision,
-        replaceSessionId: replaceSessionId, requireSessionId: requireSessionId);
+        replaceSessionId: replaceSessionId, requireSessionId: requireSessionId, preferredModel: preferredModel);
   }
 
   /// Start a clean full-mode conversation for this host and character now.
@@ -168,6 +183,7 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
     bool startNew = false,
     String? replaceSessionId,
     String? requireSessionId,
+    ModelSelection? preferredModel,
   }) async {
     final owner = ref;
     final epoch = _ownershipEpoch;
@@ -223,6 +239,17 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
           // Full bindings normally need only this one existence read. A preset
           // changed on the host must be negotiated again before sending.
           if (!existing.inlinePersona && (projections?.agentPreset == null || projections?.agentPreset == companionPresetId)) {
+            if (existing.model == null && preferredModel != null) {
+              await restoreModel(existing.sessionId, preferredModel);
+              return await save(
+                CompanionBinding(
+                  existing.sessionId,
+                  model: preferredModel,
+                  memoryArchiveId: existing.memoryArchiveId,
+                  memoryControlRevision: existing.memoryControlRevision,
+                ),
+              );
+            }
             return existing;
           }
           final selected = projections?.agentPreset == companionPresetId ||
@@ -253,7 +280,7 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
       final sessions = owner.read(sessionsProvider.notifier);
       final id = await sessions.createForConnection(conn, autoApprove: false, isCurrent: current);
       checkCurrent();
-      final model = projections?.nextModel ?? existing?.model;
+      final model = projections?.nextModel ?? existing?.model ?? preferredModel;
       CompanionBinding binding(bool selected) => CompanionBinding(
         id,
         inlinePersona: !selected,
@@ -420,6 +447,32 @@ class CompanionModeSetting extends Notifier<CompanionMode?> {
 }
 
 final companionModeProvider = NotifierProvider<CompanionModeSetting, CompanionMode?>(CompanionModeSetting.new);
+
+/// The explicit model a fresh local companion session should use when the
+/// signed-in Huace route is available. This does not rewrite the engine's
+/// global default model; it only keeps her new session from inheriting a stale
+/// DeepSeek default.
+ModelSelection? companionLocalManagedModel({
+  required HostRef host,
+  required CompanionMode? mode,
+  required MobileModelAccessState access,
+}) {
+  if (host != HostRef.local || mode == CompanionMode.light || !access.canConfigureLocal) return null;
+  final model = access.selectedModel ?? access.models.firstOrNull?.id;
+  if (model == null || model.isEmpty) return null;
+  return ModelSelection(provider: windChatManagedProviderRoute, model: model);
+}
+
+final companionLocalManagedModelProvider = Provider<ModelSelection?>((ref) {
+  if (!(ref.watch(windChatAuthProvider.select((auth) => auth.value?.signedIn ?? false)))) return null;
+  final access = ref.watch(mobileModelAccessProvider).value;
+  if (access == null) return null;
+  return companionLocalManagedModel(
+    host: ref.watch(activeHostProvider),
+    mode: ref.watch(companionModeProvider),
+    access: access,
+  );
+});
 
 const _nameKey = 'companion_name';
 

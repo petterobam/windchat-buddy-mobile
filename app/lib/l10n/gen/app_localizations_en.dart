@@ -5908,6 +5908,13 @@ class L10nEn extends L10n {
   String get companionMenuMode => 'How she talks';
 
   @override
+  String get companionModeLocal => 'This phone';
+
+  @override
+  String get companionModeLocalHint =>
+      'Chat on this phone’s DSH engine; signed-in accounts use Huace models automatically';
+
+  @override
   String get companionModeLight => 'Light';
 
   @override
@@ -5920,7 +5927,8 @@ class L10nEn extends L10n {
   String get companionModeFullHint => 'DSH on the host, with tools and phone control';
 
   @override
-  String get companionLightNoKey => 'Light mode needs a DeepSeek API key. Add one in Settings and we can talk.';
+  String get companionLightNoKey =>
+      'Light mode needs a DeepSeek API key. When signed in, choose This phone to use Huace models instead.';
 
   @override
   String get companionLightBadKey => 'The API key seems wrong, or it is no longer valid.';
@@ -27668,6 +27676,31 @@ class L10nEn extends L10n {
   String tavernIslandStoryFailed(String reason) {
     return 'Could not read this message’s data: $reason';
   }
+
+  @override
+  String get tavernStarterTitle => 'Starter characters';
+
+  @override
+  String get tavernStarterSubtitle => 'Four complete characters, ready to talk to.';
+
+  @override
+  String get tavernStarterHint =>
+      'These ship with Wind Buddy. Once added, each is an ordinary card you can edit, export or delete.';
+
+  @override
+  String get tavernStarterLibraryHint => 'Pick a story when the shelf is empty or you want a change';
+
+  @override
+  String get tavernStarterBrowse => 'Choose a starter';
+
+  @override
+  String get tavernStarterAdd => 'Add to shelf';
+
+  @override
+  String get tavernStarterOpen => 'Open character';
+
+  @override
+  String get tavernStarterAdded => 'On your shelf';
 
   @override
   String get tavernPacks => 'Gameplay packs';

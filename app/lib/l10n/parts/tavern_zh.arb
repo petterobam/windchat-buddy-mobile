@@ -1458,5 +1458,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "tavernStarterTitle": "内置角色",
+  "tavernStarterSubtitle": "四位完整角色，选中就能开始聊。",
+  "tavernStarterHint": "他们和有风 Buddy 一起提供，导入后就是你的普通角色卡，可以改写、导出或删除。",
+  "tavernStarterLibraryHint": "没有角色或想换个故事时，从这里挑一个",
+  "tavernStarterBrowse": "挑选内置角色",
+  "tavernStarterAdd": "加入书架",
+  "tavernStarterOpen": "打开角色",
+  "tavernStarterAdded": "已在书架"
 }
