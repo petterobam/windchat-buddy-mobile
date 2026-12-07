@@ -58,6 +58,47 @@ void main() {
       expect(meetings.single.participants.single.name, 'Alice');
     });
 
+    test('loads every meeting page', () async {
+      var calls = 0;
+      final client = MockClient((request) async {
+        calls += 1;
+        final offset = request.url.queryParameters['offset'];
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'meetings': [
+                {
+                  'id': 'm$offset',
+                  'code': '10000$offset',
+                  'title': '会议 $offset',
+                  'status': 'ended',
+                  'audio_only': true,
+                  'captions_enabled': true,
+                  'duration_minutes': 30,
+                  'created_at': '2026-12-07T10:00:00Z',
+                  'participants': <Object?>[],
+                },
+              ],
+              'has_more': calls == 1,
+              'next_offset': calls == 1 ? 1 : 2,
+              'total': 2,
+            }),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      final api = MeetingApi(
+        accessToken: ({bool forceRefresh = false}) async => 'access',
+        client: client,
+        baseUri: Uri.parse('https://example.com/api/messenger'),
+      );
+
+      final meetings = await api.listMeetings();
+      expect(meetings.map((meeting) => meeting.id), ['m0', 'm1']);
+      expect(calls, 2);
+    });
+
     test('sends stable mobile identity when joining', () async {
       late Map<String, Object?> body;
       final client = MockClient((request) async {

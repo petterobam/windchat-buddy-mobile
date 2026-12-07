@@ -319,8 +319,17 @@ class MeetingApi {
   }
 
   Future<List<MeetingInfo>> listMeetings() async {
-    final json = await _request('GET', '/meetings');
-    return [for (final item in _list(json['meetings'])) MeetingInfo.fromJson(_map(item))];
+    final meetings = <MeetingInfo>[];
+    var offset = 0;
+    for (var page = 0; page < 100; page += 1) {
+      final json = await _request('GET', '/meetings', query: {'limit': '100', 'offset': '$offset'});
+      meetings.addAll([for (final item in _list(json['meetings'])) MeetingInfo.fromJson(_map(item))]);
+      if (json['has_more'] != true) break;
+      final next = _int(json['next_offset']);
+      if (next == null || next <= offset) break;
+      offset = next;
+    }
+    return meetings;
   }
 
   Future<MeetingJoinResult> joinMeeting(
