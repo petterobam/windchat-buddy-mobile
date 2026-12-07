@@ -84,7 +84,11 @@ if ((IOS)); then
     if [[ $MODE == release ]]; then
       bash "$ROOT/tooling/ios/prepare-engine.sh"
     fi
-    (cd "$APP" && flutter build ipa --"$MODE" --build-name "$VERSION" --build-number "$BUILD_NUMBER")
+    ipa_args=(--"$MODE" --build-name "$VERSION" --build-number "$BUILD_NUMBER")
+    if [[ $MODE == release ]]; then
+      ipa_args+=(--export-options-plist "$ROOT/tooling/ios/ExportOptions.plist")
+    fi
+    (cd "$APP" && flutter build ipa "${ipa_args[@]}")
     ipa=$(find "$APP/build/ios/ipa" -maxdepth 1 -name '*.ipa' -print -quit)
     if [[ -n $ipa ]]; then
       python3 -I -B "$ROOT/tooling/ios/verify-engine-payload.py" "$ipa"

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>method</key>
+  <string>app-store-connect</string>
+  <key>destination</key>
+  <string>export</string>
+  <key>signingStyle</key>
+  <string>manual</string>
+  <key>teamID</key>
+  <string>27F3J29B8W</string>
+  <key>uploadSymbols</key>
+  <true/>
+  <key>stripSwiftSymbols</key>
+  <true/>
+  <key>provisioningProfiles</key>
+  <dict>
+    <key>com.huace.windchatbuddy.mobile</key>
+    <string>Wind Buddy Mobile App Store 20261203</string>
+    <key>com.huace.windchatbuddy.mobile.ShareExtension</key>
+    <string>Wind Buddy Share Extension App Store 20261203</string>
+    <key>com.huace.windchatbuddy.mobile.CompanionWidget</key>
+    <string>Wind Buddy Companion Widget App Store 20261203</string>
+  </dict>
+</dict>
+</plist>
