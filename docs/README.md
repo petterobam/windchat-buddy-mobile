@@ -125,6 +125,7 @@
 | [08-iteration-log.md](08-iteration-log.md) | 当前决策、待验证假设、待确认问题和每次迭代的记录模板 |
 | [09-cross-platform-delivery.md](09-cross-platform-delivery.md) | `windchat-buddy-mobile` 仓库结构、iOS/Android 双端工程、平台权限、推送、签名与 CI 交付要求 |
 | [brand/README.md](brand/README.md) | 花小呆品牌标记、华策虚化印章、图标变体、开场动画与资源再生成规范 |
+| [design/ios-local-runtime-packaging/README.md](design/ios-local-runtime-packaging/README.md) | iOS 本机模式运行时准备、Release 硬门禁、IPA 载荷校验和新包发布契约 |
 
 ## 3. 建议的下一步
 

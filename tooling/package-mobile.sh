@@ -78,9 +78,18 @@ if ((IOS)); then
   if [[ "$(uname -s)" != Darwin ]]; then
     echo "iOS packaging requires macOS" >&2
   else
+    # flutter build ipa does not prepare this ignored build input itself. A
+    # Release package without it silently loses 本机模式, so make preparation
+    # part of the packaging command rather than an operator ritual.
+    if [[ $MODE == release ]]; then
+      bash "$ROOT/tooling/ios/prepare-engine.sh"
+    fi
     (cd "$APP" && flutter build ipa --"$MODE" --build-name "$VERSION" --build-number "$BUILD_NUMBER")
     ipa=$(find "$APP/build/ios/ipa" -maxdepth 1 -name '*.ipa' -print -quit)
-    [[ -n $ipa ]] && cp "$ipa" "$DEST/ios/windchat-buddy-mobile-$VERSION.ipa"
+    if [[ -n $ipa ]]; then
+      python3 -I -B "$ROOT/tooling/ios/verify-engine-payload.py" "$ipa"
+      cp "$ipa" "$DEST/ios/windchat-buddy-mobile-$VERSION.ipa"
+    fi
   fi
 fi
 

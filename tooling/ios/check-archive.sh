@@ -34,6 +34,8 @@ fi
 
 app="$archive/Products/Applications/Runner.app"
 [ -d "$app" ] || { fail "no Runner.app in the archive"; exit 1; }
+python3 -I -B tooling/ios/verify-engine-payload.py "$app" \
+  || fail 'the archive cannot offer local DSH mode'
 frameworks="$app/Frameworks"
 note 'archive frameworks' "$(ls "$frameworks" | tr '\n' ' ')"
 # What the engine opens itself, by these exact paths, when it starts.

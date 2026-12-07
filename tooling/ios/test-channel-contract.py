@@ -125,5 +125,28 @@ class IOSProjectSourceContract(unittest.TestCase):
         self.assertNotIn(protection, unit_sources)
 
 
+class IOSLocalEnginePackagingContract(unittest.TestCase):
+    def test_release_and_device_builds_cannot_omit_the_local_runtime(self):
+        project = (ROOT / 'app/ios/Runner.xcodeproj/project.pbxproj').read_text()
+        script = (ROOT / 'tooling/ios/embed-engine.sh').read_text()
+        self.assertIn('Embed DSH Engine', project)
+        self.assertIn('tooling/ios/embed-engine.sh', project)
+        self.assertIn('${CONFIGURATION:-}" = "Release', script)
+        self.assertIn('${PLATFORM_NAME:-}" = "iphoneos', script)
+        self.assertIn('app/ios/Engine isn\'t prepared', script)
+        self.assertIn('tooling/ios/prepare-engine.sh', script)
+
+    def test_package_and_archive_gates_verify_the_runtime_payload(self):
+        for relative in ('tooling/ios/check-archive.sh', 'tooling/package-mobile.sh'):
+            source = (ROOT / relative).read_text()
+            self.assertIn('verify-engine-payload.py', source, relative)
+        package = (ROOT / 'tooling/package-mobile.sh').read_text()
+        self.assertIn('bash "$ROOT/tooling/ios/prepare-engine.sh"', package)
+        verifier = (ROOT / 'tooling/ios/verify-engine-payload.py').read_text()
+        self.assertIn('dsh-runtime/runtime.zip', verifier)
+        for name in ('NodeMobile', 'DshNodeHost', 'DshGuestBridge'):
+            self.assertIn(name, verifier)
+
+
 if __name__ == '__main__':
     unittest.main()

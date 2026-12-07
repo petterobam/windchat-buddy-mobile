@@ -7,7 +7,15 @@ set -eu
 ROOT="$(cd "$SRCROOT/../.." && pwd)"
 ENGINE="$ROOT/app/ios/Engine"
 if [ ! -f "$ENGINE/.ready" ]; then
-  echo "note: app/ios/Engine isn't prepared; this build connects to remote hosts only."
+  # A remote-only simulator/debug build is a supported developer path. A
+  # Release or physical-device build is not: TestFlight must keep 「本机」, and
+  # silently shipping without the runtime is exactly how it disappears.
+  if [ "${CONFIGURATION:-}" = "Release" ] || [ "${PLATFORM_NAME:-}" = "iphoneos" ]; then
+    echo "error: app/ios/Engine isn't prepared; this Release/device build would have no local DSH runtime." >&2
+    echo "error: run tooling/ios/prepare-engine.sh before building/archiving the app." >&2
+    exit 1
+  fi
+  echo "note: app/ios/Engine isn't prepared; this debug/simulator build connects to remote hosts only."
   exit 0
 fi
 # A stale prepared runtime would still load loose .so names after native rebuild.

@@ -49,6 +49,7 @@ jobs:
           bash tooling/ios/build-phone-self-runner.sh --check
           python3 tooling/ios/tests/phone-self-runner.test.py -v
           python3 -B tooling/ios/test-channel-contract.py -v
+          python3 -B tooling/ios/test-engine-payload.py -v
 
   compile:
     if: ${{ !inputs.regression_only }}
@@ -158,6 +159,7 @@ jobs:
       - name: Check background pause budget and lifecycle grants
         run: |
           python3 -B tooling/ios/test-channel-contract.py -v
+          python3 -B tooling/ios/test-engine-payload.py -v
           xcrun swiftc -swift-version 5 -typecheck \
             -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
             -target arm64-apple-ios17.0-simulator \
