@@ -14,6 +14,7 @@ void main() {
       expect(body['intent'], 'pair_claim');
       expect(body['deviceId'], 'phone-device');
       expect(body['identityKey'], 'A' * 43);
+      expect(body['remoteUrl'], 'https://remote.example.test');
       return http.Response(
         jsonEncode({
           'grant': 'remote-grant',
@@ -34,6 +35,7 @@ void main() {
       identityKey: 'A' * 43,
       platform: 'ios',
       clientVersion: '0.1.0',
+      remoteUrl: 'https://remote.example.test',
     );
     expect(grant.grant, 'remote-grant');
     expect(grant.remoteUrl, 'https://remote.example.test');

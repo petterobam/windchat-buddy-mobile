@@ -65,6 +65,7 @@ class BuddyRemoteGrantApi {
     required String platform,
     String? clientVersion,
     String? harnessVersion,
+    String? remoteUrl,
   }) async {
     final bearer = accessToken.isNotEmpty
         ? accessToken
@@ -85,6 +86,7 @@ class BuddyRemoteGrantApi {
         'platform': platform,
         'clientVersion': ?clientVersion,
         'harnessVersion': ?harnessVersion,
+        'remoteUrl': ?remoteUrl,
       }),
     );
     Object? decoded;
@@ -99,10 +101,10 @@ class BuddyRemoteGrantApi {
     }
     if (decoded is! Map) throw const BuddyRemoteGrantException('Remote 授权响应缺少数据');
     final grant = decoded['grant']?.toString();
-    final remoteUrl = decoded['remoteUrl']?.toString();
+    final grantRemoteUrl = decoded['remoteUrl']?.toString();
     final expiresAt = decoded['expiresAt'];
     final buddyUserId = decoded['buddyUserId']?.toString();
-    if (grant == null || grant.isEmpty || remoteUrl == null || remoteUrl.isEmpty || buddyUserId == null || buddyUserId.isEmpty) {
+    if (grant == null || grant.isEmpty || grantRemoteUrl == null || grantRemoteUrl.isEmpty || buddyUserId == null || buddyUserId.isEmpty) {
       throw const BuddyRemoteGrantException('Remote 授权响应不完整');
     }
     final expires = expiresAt is int
@@ -110,7 +112,7 @@ class BuddyRemoteGrantApi {
         : DateTime.now().toUtc().add(const Duration(minutes: 2));
     return BuddyRemoteGrant(
       grant: grant,
-      remoteUrl: remoteUrl,
+      remoteUrl: grantRemoteUrl,
       expiresAt: expires,
       buddyUserId: buddyUserId,
     );
