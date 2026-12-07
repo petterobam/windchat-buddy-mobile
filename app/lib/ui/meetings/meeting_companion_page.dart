@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../meetings/meeting_api.dart';
 import '../../meetings/meeting_providers.dart';
@@ -524,13 +525,29 @@ class _SummaryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final summary = session.summary?.trim();
+    final ready = summary != null && summary.isNotEmpty;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-      child: SelectableText(
-        summary == null || summary.isEmpty
-            ? _text(context, '纪要生成后会在这里显示', 'The meeting summary will appear here')
-            : summary,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (ready)
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                onPressed: () => unawaited(
+                  SharePlus.instance.share(ShareParams(text: summary, subject: session.meeting?.title ?? '会议纪要')),
+                ),
+                icon: const Icon(AppIcons.share, size: 18),
+                label: Text(_text(context, '分享纪要', 'Share notes')),
+              ),
+            ),
+          if (ready) const SizedBox(height: 10),
+          SelectableText(
+            ready ? summary : _text(context, '纪要生成后会在这里显示', 'The meeting summary will appear here'),
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
+          ),
+        ],
       ),
     );
   }
