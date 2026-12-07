@@ -103,6 +103,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
     final l10n = context.l10n;
     final active = ref.watch(activeHostProvider);
     final windChatSignedIn = (ref.watch(windChatAuthProvider).value?.signedIn ?? false) || BuddyRemoteGrantConfig.devToken.isNotEmpty;
+    final hasLegacyRemote = ref.watch(legacyHostedRemoteAuthorizationProvider).value ?? false;
     final (signedIn, refreshing) = ref.watch(
       relayAccountProvider.select((a) => (a.value?.signedIn ?? false, a.value?.refreshing ?? false)),
     );
@@ -121,6 +122,19 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
       children: [
         const WindChatAccountCard(),
         _ActiveCard(active: active),
+        if (windChatSignedIn && hasLegacyRemote)
+          SettingsSection(
+            title: l10n.remotePairTitle,
+            footer: Text(l10n.remotePairSubtitle),
+            children: [
+              SettingsTile(
+                icon: AppIcons.qrCode,
+                tinted: false,
+                title: l10n.remotePairAddComputer,
+                onTap: () => Navigator.of(context).push(RemotePairingPage.route()),
+              ),
+            ],
+          ),
         if (windChatSignedIn)
           SettingsSection(
             title: l10n.windChatSettingsConnectTitle,
