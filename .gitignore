@@ -12,6 +12,7 @@ runtime/.build-*.log
 # Dart / Flutter tool state
 **/.dart_tool/
 app/build/
+app/ios/build/
 # Gradle writes reports (problems-report.html) here even though Flutter moves the build dir
 app/android/build/
 # build outputs never belong in git
