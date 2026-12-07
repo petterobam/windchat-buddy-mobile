@@ -499,9 +499,9 @@ class PairingStatus {
 }
 
 /// The exact claim body, serialized once (its bytes are what the proof signs).
-String pairingClaimBody({required String scanSecret, required PairingDevice device, String? deepseekUserId}) {
+String pairingClaimBody({required String scanSecret, required PairingDevice device, String? deepseekUserId, String? buddyGrant}) {
   if (deepseekUserId != null && (deepseekUserId.isEmpty || deepseekUserId.length > 256)) {
     throw ArgumentError.value(deepseekUserId, 'deepseekUserId', 'must be 1–256 characters');
   }
-  return jsonEncode({'scanSecret': scanSecret, 'device': device.toJson(), 'deepseekUserId': ?deepseekUserId});
+  return jsonEncode({'scanSecret': scanSecret, 'device': device.toJson(), 'deepseekUserId': ?deepseekUserId, 'buddyGrant': ?buddyGrant});
 }

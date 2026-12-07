@@ -51,7 +51,11 @@ class _Backend extends UnavailableRelayBackend implements RelayPairingBackend {
   }
 
   @override
-  Future<RelayPairingSession> claimPairing(RelayPairingOffer offer, {String? deepseekUserId}) async {
+  Future<RelayPairingSession> claimPairing(
+    RelayPairingOffer offer, {
+    String? deepseekUserId,
+    PairingGrantProvider? grantProvider,
+  }) async {
     claims.add(deepseekUserId);
     return RelayPairingSession(
       code: '00123456',

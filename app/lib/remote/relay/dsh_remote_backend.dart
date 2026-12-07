@@ -31,6 +31,7 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     bool direct = true,
     Future<RemoteNetworkRoute> Function()? resolveNetworkRoute,
     this._loadCompactHistory,
+    this.pairingGrantProvider,
   }) : account =
            account ??
            remote.RemoteAccount(
@@ -54,6 +55,7 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
 
   final remote.RemoteAccount account;
   final Future<bool> Function()? _loadCompactHistory;
+  final PairingGrantProvider? pairingGrantProvider;
   final _loggedSessions = Expando<bool>('logged remote network');
 
   /// The WebRTC stack [direct] connections use.
@@ -310,10 +312,25 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
   });
 
   @override
-  Future<RelayPairingSession> claimPairing(RelayPairingOffer offer, {String? deepseekUserId}) => _pairing(() async {
+  Future<RelayPairingSession> claimPairing(
+    RelayPairingOffer offer, {
+    String? deepseekUserId,
+    PairingGrantProvider? grantProvider,
+  }) => _pairing(() async {
     final token = offer.token;
     if (token is! remote.PairingOffer) throw ArgumentError.value(offer, 'offer');
-    final pairing = await account.claimPairing(token, deepseekUserId: deepseekUserId);
+    final provider = grantProvider ?? pairingGrantProvider;
+    final pairing = await account.claimPairing(
+      token,
+      deepseekUserId: deepseekUserId,
+      buddyGrantProvider: provider == null
+          ? null
+          : (mobile) => provider(
+              deviceId: mobile.deviceId,
+              identityKey: mobile.identityKey,
+              remoteUrl: account.serverUrl.toString(),
+            ),
+    );
     return RelayPairingSession(
       code: pairing.verificationCode,
       codeExpiresAt: pairing.codeExpiresAt,

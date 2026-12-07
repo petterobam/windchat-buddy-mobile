@@ -8,6 +8,7 @@ import '../../runtime/local_footprint.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
+import '../../remote/buddy_remote_grant.dart';
 import '../../windchat/windchat_auth.dart';
 import '../common/ask_ai.dart';
 import '../common/overview_card.dart';
@@ -101,7 +102,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final active = ref.watch(activeHostProvider);
-    final windChatSignedIn = ref.watch(windChatAuthProvider).value?.signedIn ?? false;
+    final windChatSignedIn = (ref.watch(windChatAuthProvider).value?.signedIn ?? false) || BuddyRemoteGrantConfig.devToken.isNotEmpty;
     final (signedIn, refreshing) = ref.watch(
       relayAccountProvider.select((a) => (a.value?.signedIn ?? false, a.value?.refreshing ?? false)),
     );

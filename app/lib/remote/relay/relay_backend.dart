@@ -487,7 +487,7 @@ class RelayPairingOffer {
     required this.token,
   });
 
-  /// Origin of the Server the code belongs to (`https://dsh.r2049.cn`).
+  /// Origin of the Server the code belongs to (`https://remote.huacemedia.com`).
   final String server;
 
   /// Untrusted display name from the code / Server.
@@ -586,6 +586,13 @@ class RelayPairingError implements Exception {
   String toString() => 'RelayPairingError($kind${detail == null ? '' : ', $detail'})';
 }
 
+/// Requests a short-lived Buddy Remote grant for the phone identity being paired.
+typedef PairingGrantProvider = Future<String?> Function({
+  required String deviceId,
+  required String identityKey,
+  required String remoteUrl,
+});
+
 /// Scan-to-pair, implemented by `DshRemoteRelayBackend`; a backend without it
 /// shows no pairing entry.
 abstract interface class RelayPairingBackend {
@@ -597,5 +604,9 @@ abstract interface class RelayPairingBackend {
 
   /// Claims [offer] once the person confirmed the computer. [deepseekUserId]
   /// is optional, unverified metadata.
-  Future<RelayPairingSession> claimPairing(RelayPairingOffer offer, {String? deepseekUserId});
+  Future<RelayPairingSession> claimPairing(
+    RelayPairingOffer offer, {
+    String? deepseekUserId,
+    PairingGrantProvider? grantProvider,
+  });
 }

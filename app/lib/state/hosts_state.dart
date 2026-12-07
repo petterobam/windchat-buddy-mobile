@@ -13,6 +13,7 @@ import 'android_features.dart';
 import 'app_info.dart';
 import '../remote/relay/relay_backend.dart';
 import '../remote/relay/webrtc_peer.dart';
+import '../remote/buddy_remote_grant.dart';
 import '../remote/secret_store.dart';
 import '../remote/ssh/ssh_host_config.dart';
 import '../remote/ssh/ssh_transport.dart';
@@ -481,7 +482,10 @@ class _RelayServerActions {
   }
 }
 
-const defaultRelayServer = 'https://dsh.r2049.cn';
+const defaultRelayServer = String.fromEnvironment(
+  'BUDDY_REMOTE_URL',
+  defaultValue: 'https://remote.huacemedia.com',
+);
 
 final relayServerProvider = NotifierProvider<RelayServerController, String?>(RelayServerController.new);
 
@@ -491,7 +495,7 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
   final history = ref.read(remoteCompactHistoryProvider.notifier);
   final backend = DshRemoteRelayBackend(
     secrets: ref.watch(secretStoreProvider),
-    serverUrl: ref.watch(relayServerProvider),
+    serverUrl: ref.watch(relayServerProvider) ?? defaultRelayServer,
     clientVersion: AppInfo.version.split('+').first,
     // flutter_webrtc has no HarmonyOS implementation: straight to the relay,
     // not two handshakes that fail on the way there.
@@ -499,6 +503,22 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
     loadCompactHistory: () async {
       await history.ready;
       return ref.read(remoteCompactHistoryProvider);
+    },
+    pairingGrantProvider: ({required deviceId, required identityKey, required remoteUrl}) async {
+      final token = await ref.read(windChatAuthProvider.notifier).validAccessToken();
+      if ((token == null || token.isEmpty) && BuddyRemoteGrantConfig.devToken.isEmpty) {
+        throw StateError('请先登录有风 Buddy 账号');
+      }
+      final grant = await ref.read(buddyRemoteGrantApiProvider).issue(
+        accessToken: token ?? '',
+        intent: 'pair_claim',
+        deviceId: deviceId,
+        role: 'client',
+        identityKey: identityKey,
+        platform: Platform.operatingSystem,
+        clientVersion: AppInfo.version.split('+').first,
+      );
+      return grant.grant;
     },
   );
   ref.listen<bool>(

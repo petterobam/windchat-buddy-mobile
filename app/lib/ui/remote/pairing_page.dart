@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -20,6 +21,7 @@ import '../../remote/relay/relay_backend.dart';
 import '../../windchat/windchat_auth.dart';
 import '../../state/android_features.dart' show operatingSystemProvider;
 import '../../state/hosts_state.dart';
+import '../../remote/buddy_remote_grant.dart';
 import '../../state/remote_pairing_state.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
@@ -70,6 +72,21 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
       onHide: () => ref.read(remotePairingProvider.notifier).setPaused(true),
       onShow: () => ref.read(remotePairingProvider.notifier).setPaused(false),
     );
+    const e2ePairUrl = String.fromEnvironment('BUDDY_REMOTE_E2E_PAIR_URL');
+    if (e2ePairUrl.isNotEmpty) {
+      unawaited(_autoScanForE2E(e2ePairUrl));
+    }
+  }
+
+  Future<void> _autoScanForE2E(String url) async {
+    try {
+      final response = await http.get(Uri.parse(url));
+      if (response.statusCode == 200 && mounted) {
+        await ref.read(remotePairingProvider.notifier).scanned(response.body.trim());
+      }
+    } catch (_) {
+      // The normal scanner remains available if the local E2E helper is down.
+    }
   }
 
   @override
@@ -113,7 +130,7 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
       if (host != null) unawaited(_finish(host));
     });
     // A shown code stays even if the account state flickers.
-    final gated = !(account?.signedIn ?? false) && flow.step.index < PairingStep.claiming.index;
+    final gated = !((account?.signedIn ?? false) || BuddyRemoteGrantConfig.devToken.isNotEmpty) && flow.step.index < PairingStep.claiming.index;
     final Widget body = gated
         ? const _WindChatGate()
         : switch (flow.step) {
