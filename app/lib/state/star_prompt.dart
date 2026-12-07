@@ -27,8 +27,10 @@ import 'phone_state.dart' show phoneChannelProvider;
 import 'sessions_state.dart' show currentSessionProvider;
 import 'voice_state.dart';
 
-/// The release switch: `--dart-define=DSH_STAR_PROMPT=true` on the public build.
-const starPromptEnabled = bool.fromEnvironment('DSH_STAR_PROMPT');
+/// The legacy prompt is retired: builds no longer inject the old switch and
+/// HomeShell no longer mounts [StarPromptHost]. Kept false for old tests and
+/// for any stored preference written by a previous build.
+const starPromptEnabled = false;
 
 /// The switch as the app reads it (tests turn it on).
 final starPromptGateProvider = Provider<bool>((ref) => starPromptEnabled);

@@ -22067,6 +22067,15 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get shellNoWorkspace => 'No workspace';
+
+  @override
+  String get shellShowProjects => 'Group by workspace';
+
+  @override
+  String get shellShowTimeline => 'Show timeline';
+
+  @override
   String get speechReadAloud => 'Read aloud';
 
   @override

@@ -104,9 +104,25 @@ enum DrawerSort {
   created,
 }
 
-/// The drawer's view of one host: folders in display order and the sort.
+/// How the drawer cuts its conversations: the familiar day timeline, or one
+/// section per Host workspace ("project mode").
+enum DrawerLayoutMode {
+  /// Pinned, folders, then calendar days.
+  timeline,
+
+  /// One section per workspace; unassigned conversations come last.
+  projects,
+}
+
+/// The drawer's view of one host: folders in display order, the sort, and
+/// whether the list is a timeline or grouped by workspace.
 class DrawerView {
-  const DrawerView({this.loaded = false, this.folders = const [], this.sort = DrawerSort.activity});
+  const DrawerView({
+    this.loaded = false,
+    this.folders = const [],
+    this.sort = DrawerSort.activity,
+    this.layout = DrawerLayoutMode.timeline,
+  });
 
   factory DrawerView.fromJson(Object? json) {
     final map = json is Map ? json : const {};
@@ -120,16 +136,19 @@ class DrawerView {
             if (DrawerFolder.fromJson(raw) case final f? when seen.add(f.id)) f,
       ],
       sort: map['sort'] == 'created' ? DrawerSort.created : DrawerSort.activity,
+      layout: map['layout'] == 'projects' ? DrawerLayoutMode.projects : DrawerLayoutMode.timeline,
     );
   }
 
   final bool loaded;
   final List<DrawerFolder> folders;
   final DrawerSort sort;
+  final DrawerLayoutMode layout;
 
   Map<String, Object?> toJson() => {
     'folders': [for (final f in folders) f.toJson()],
     'sort': sort.name,
+    'layout': layout.name,
   };
 
   DrawerFolder? byId(String? id) {
@@ -146,8 +165,12 @@ class DrawerView {
       for (final id in f.sessionIds) id: f.id,
   };
 
-  DrawerView copyWith({List<DrawerFolder>? folders, DrawerSort? sort}) =>
-      DrawerView(loaded: loaded, folders: folders ?? this.folders, sort: sort ?? this.sort);
+  DrawerView copyWith({List<DrawerFolder>? folders, DrawerSort? sort, DrawerLayoutMode? layout}) => DrawerView(
+    loaded: loaded,
+    folders: folders ?? this.folders,
+    sort: sort ?? this.sort,
+    layout: layout ?? this.layout,
+  );
 }
 
 /// [DrawerView] of the active host, in shared preferences.
@@ -354,6 +377,8 @@ class DrawerViewController extends Notifier<DrawerView> {
   });
 
   Future<void> setSort(DrawerSort sort) => _update((view) => view.copyWith(sort: sort));
+
+  Future<void> setLayout(DrawerLayoutMode layout) => _update((view) => view.copyWith(layout: layout));
 
   /// Drops only confirmed deleted members, including the last session in a
   /// folder; unlike a guessed empty inventory this is authoritative.
@@ -654,6 +679,14 @@ final class DayBlock extends DrawerBlock {
   final SessionDay day;
 }
 
+/// One workspace's conversations in project mode. A null [workspace] is the
+/// final section for sessions not attached to any registry workspace.
+final class WorkspaceBlock extends DrawerBlock {
+  const WorkspaceBlock(this.workspace, super.items);
+
+  final Workspace? workspace;
+}
+
 /// A status filter's matches, flat (no folders or days).
 final class FilteredBlock extends DrawerBlock {
   const FilteredBlock(this.filter, super.items);
@@ -662,7 +695,10 @@ final class FilteredBlock extends DrawerBlock {
 }
 
 /// The drawer list as blocks. Every conversation shows once: in its folder
-/// if it has one, else under 置顶 if pinned, else under its day.
+/// if it has one, else under 置顶 if pinned, else under its day. Project mode
+/// instead shows one workspace section per group and ignores user folders.
+/// [archivedIds] is applied here as a final guard, so archived conversations
+/// can never leak through either layout.
 List<DrawerBlock> drawerBlocks({
   required List<SessionSummary> sessions,
   required List<String> pinnedIds,
@@ -673,6 +709,8 @@ List<DrawerBlock> drawerBlocks({
   required Map<String, DateTime> createdAt,
   required DateTime now,
   bool scoped = false,
+  List<Workspace> workspaces = const [],
+  Set<String> archivedIds = const {},
 }) {
   DateTime keyOf(SessionSummary s) =>
       view.sort == DrawerSort.created ? (createdAt[s.sessionId] ?? s.updatedAt) : s.updatedAt;
@@ -682,16 +720,44 @@ List<DrawerBlock> drawerBlocks({
     DrawerFilter.unread => unread.contains(s.sessionId),
     DrawerFilter.all => true,
   };
-  final sorted = (filter == DrawerFilter.all ? [...sessions] : sessions.where(matches).toList())
+  final listed = sessions.where((s) => !archivedIds.contains(s.sessionId));
+  final sorted = (filter == DrawerFilter.all ? listed.toList() : listed.where(matches).toList())
     ..sort((a, b) {
       final byKey = keyOf(b).compareTo(keyOf(a));
       return byKey != 0 ? byKey : a.sessionId.compareTo(b.sessionId);
     });
+  final pinnedSet = pinnedIds.toSet();
+  List<SessionSummary> pinnedFirst(Iterable<SessionSummary> items) => [
+    for (final s in items)
+      if (pinnedSet.contains(s.sessionId)) s,
+    for (final s in items)
+      if (!pinnedSet.contains(s.sessionId)) s,
+  ];
+  if (view.layout == DrawerLayoutMode.projects) {
+    if (sorted.isEmpty) {
+      return filter == DrawerFilter.all ? const [] : [FilteredBlock(filter, const [])];
+    }
+    final owner = <String, Workspace>{};
+    for (final workspace in workspaces) {
+      for (final id in workspace.sessionIds) {
+        owner.putIfAbsent(id, () => workspace);
+      }
+    }
+    final grouped = <String, List<SessionSummary>>{};
+    for (final session in sorted) {
+      final id = owner[session.sessionId]?.workspaceId ?? '';
+      grouped.putIfAbsent(id, () => []).add(session);
+    }
+    return [
+      for (final workspace in workspaces)
+        if (grouped[workspace.workspaceId] case final items?) WorkspaceBlock(workspace, pinnedFirst(items)),
+      if (grouped[''] case final items?) WorkspaceBlock(null, pinnedFirst(items)),
+    ];
+  }
   if (filter != DrawerFilter.all) {
     return [FilteredBlock(filter, sorted)];
   }
   final folderOf = view.folderOf;
-  final pinnedSet = pinnedIds.toSet();
   final byId = {for (final s in sorted) s.sessionId: s};
   final blocks = <DrawerBlock>[];
   final pinned = [
@@ -743,9 +809,10 @@ List<DrawerBlock>? watchDrawerBlocks(WidgetRef ref, {DateTime? now}) {
   final scope = ref.watch(drawerScopeProvider);
   if (scope == null) return null;
   final view = ref.watch(drawerViewProvider);
+  final registry = ref.watch(workspacesProvider);
   return drawerBlocks(
     sessions: scope.sessions,
-    pinnedIds: ref.watch(workspacesProvider.select((s) => s.pinnedSessionIds)),
+    pinnedIds: registry.pinnedSessionIds,
     view: view,
     filter: ref.watch(drawerFilterProvider),
     pending: scope.readOnly ? const {} : ref.watch(pendingInteractionsProvider),
@@ -753,5 +820,7 @@ List<DrawerBlock>? watchDrawerBlocks(WidgetRef ref, {DateTime? now}) {
     createdAt: view.sort == DrawerSort.created ? ref.watch(sessionCreatedProvider) : const {},
     now: now ?? ref.watch(drawerClockProvider)(),
     scoped: scope.scoped,
+    workspaces: registry.workspaces,
+    archivedIds: registry.archivedSessionIds.toSet(),
   );
 }

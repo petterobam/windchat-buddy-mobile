@@ -8,8 +8,9 @@
 // The one-month ask comes the same way, once, for everyone (even those who
 // starred), in place of a regular ask that would be due with it.
 //
-// Lives with the home shell, so first run is over. With the release switch
-// off this draws nothing and does nothing.
+// Legacy: the mobile shell no longer mounts this host. The code remains so
+// historical tests and stored records keep their meaning, but it cannot show
+// a prompt from the shipped app.
 
 import 'dart:async';
 
@@ -22,7 +23,7 @@ import '../../state/notify_state.dart' show launchNoticeShownProvider;
 import '../../state/star_prompt.dart';
 import 'star_prompt_dialog.dart';
 
-/// Lives with the home shell; draws nothing.
+/// Retired prompt host; draws nothing and is not mounted by the shell.
 class StarPromptHost extends ConsumerStatefulWidget {
   const StarPromptHost({super.key, this.drawer, this.quickPanel});
 

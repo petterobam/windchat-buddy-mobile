@@ -85,6 +85,21 @@ void main() {
     expect(container.read(pendingSessionFolderProvider), isNull);
   });
 
+  testWidgets('时间 / 项目 switches the list between timeline and workspace grouping', (tester) async {
+    final (_, container) = await _start(tester);
+    expect(container.read(drawerViewProvider).layout, DrawerLayoutMode.timeline);
+    expect(find.text('今天'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('drawer-layout-toggle')));
+    await _settle(tester);
+    expect(container.read(drawerViewProvider).layout, DrawerLayoutMode.projects);
+    expect(find.text('未归入工作区'), findsOneWidget);
+    expect(find.text('今天'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('drawer-layout-toggle')));
+    await _settle(tester);
+    expect(container.read(drawerViewProvider).layout, DrawerLayoutMode.timeline);
+    expect(find.text('今天'), findsOneWidget);
+  });
+
   testWidgets('新建文件夹 from the options sheet, then file a conversation in it and undo', (tester) async {
     final (_, container) = await _start(tester);
     await tester.tap(find.byType(DrawerViewButton));

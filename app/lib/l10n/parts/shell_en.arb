@@ -285,5 +285,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "shellNoWorkspace": "No workspace",
+  "shellShowProjects": "Group by workspace",
+  "shellShowTimeline": "Show timeline"
 }

@@ -46,6 +46,8 @@ List<DrawerBlock> _blocks({
   Set<String> unread = const {},
   Map<String, DateTime> created = const {},
   bool scoped = false,
+  List<Workspace> workspaces = const [],
+  Set<String> archived = const {},
 }) => drawerBlocks(
   sessions: sessions ?? _sample(),
   pinnedIds: pinned,
@@ -56,6 +58,8 @@ List<DrawerBlock> _blocks({
   createdAt: created,
   now: _now,
   scoped: scoped,
+  workspaces: workspaces,
+  archivedIds: archived,
 );
 
 List<String> _ids(DrawerBlock b) => [for (final s in b.items) s.sessionId];
@@ -120,6 +124,30 @@ void main() {
       // Pinned members first, then by the sort key.
       expect(_ids(folders[0]), ['d', 'b']);
       expect(folders[1].items, isEmpty);
+    });
+
+    test('project mode groups by workspace, pinned first, unassigned last, archived hidden', () {
+      const view = DrawerView(loaded: true, layout: DrawerLayoutMode.projects);
+      const workspaces = [
+        Workspace(workspaceId: 'w1', path: '/work/one', title: '一', sessionIds: ['b', 'archived']),
+        Workspace(workspaceId: 'w2', path: '/work/two', title: '二', sessionIds: ['a']),
+        Workspace(workspaceId: 'w3', path: '/work/empty', title: '空', sessionIds: ['missing']),
+      ];
+      final blocks = _blocks(
+        sessions: [..._sample(), _s('archived', _now.subtract(const Duration(minutes: 2)))],
+        pinned: ['b'],
+        view: view,
+        workspaces: workspaces,
+        archived: {'archived'},
+      );
+      final groups = blocks.whereType<WorkspaceBlock>().toList();
+      expect(groups.map((b) => b.workspace?.workspaceId), ['w1', 'w2', null]);
+      expect(_ids(groups[0]), ['b']);
+      expect(_ids(groups[1]), ['a']);
+      expect(_ids(groups[2]), ['c', 'd', 'e']);
+      expect([for (final b in blocks) ..._ids(b)], isNot(contains('archived')));
+      expect(blocks.whereType<DayBlock>(), isEmpty);
+      expect(blocks.whereType<FolderBlock>(), isEmpty);
     });
 
     test('inside a workspace, folders without members there are hidden', () {
@@ -236,9 +264,11 @@ void main() {
       expect(state.byId(work)!.sessionIds, ['b']);
 
       await view.setSort(DrawerSort.created);
+      await view.setLayout(DrawerLayoutMode.projects);
       final prefs = await SharedPreferences.getInstance();
       final stored = DrawerView.fromJson(jsonDecode(prefs.getString('drawer.view.local.local')!));
       expect(stored.sort, DrawerSort.created);
+      expect(stored.layout, DrawerLayoutMode.projects);
       expect(stored.folders.map((f) => f.name), ['工作', '阅读']);
       expect(stored.byId(read)!.emoji, '📚');
 

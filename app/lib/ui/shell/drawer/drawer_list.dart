@@ -154,6 +154,14 @@ class DrawerConversationList extends ConsumerWidget {
               childrenBuilder: () => [for (final s in items) tile(s, inFolder: true)],
             ),
           );
+        case WorkspaceBlock(:final workspace, :final items):
+          final id = workspace?.workspaceId ?? 'none';
+          final key = ValueKey('workspace-group-$id');
+          add(
+            key,
+            (_) => DrawerEyebrow(workspace == null ? l10n.shellNoWorkspace : workspaceTitle(workspace), key: key),
+          );
+          addSessions(items);
         case DayBlock(:final day, :final items):
           final key = ValueKey('day-${day.name}');
           add(key, (_) => DrawerEyebrow(sessionDayLabels[day]!, key: key));

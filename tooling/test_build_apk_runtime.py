@@ -33,6 +33,9 @@ class BuildApkRuntimeTest(unittest.TestCase):
         tawcroot = self.root / "runtime/tawcroot"
         tawcroot.mkdir(parents=True)
         (tawcroot / "build.py").write_text("import os, sys\nsys.exit(int(os.environ.get('TAWCROOT_EXIT', '0')))\n")
+        # Stand-in for tooling/check_apk_runtime.py: the shell flow only needs the gate to run.
+        (self.root / "tooling/check_apk_runtime.py").write_text(
+            "import os, sys\nsys.exit(int(os.environ.get('APK_RUNTIME_EXIT', '0')))\n")
         # Stand-in for tooling/check_apk_jni.py: notes each APK; JNI_CHECK_EXIT decides whether it passes.
         self.jni_file = self.root / "jni-checks.txt"
         (self.root / "tooling/check_apk_jni.py").write_text(
@@ -211,6 +214,13 @@ apk.write_bytes(b'fake APK: shell flow only')
         checked = [Path(line).name for line in self.jni_file.read_text().splitlines()]
         self.assertEqual(checked, ["app-arm64-release.apk", "app-x64-release.apk"])
 
+    def test_an_apk_without_the_runtime_payload_stops_the_build(self):
+        self.make_bundle("arm64", 2)
+        self.env["APK_RUNTIME_EXIT"] = "1"
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("local runtime is not packaged", result.stderr)
+
     def test_an_apk_without_the_onnx_jni_classes_stops_the_build(self):
         self.make_bundle("arm64", 1)
         self.env["JNI_CHECK_EXIT"] = "1"
@@ -281,27 +291,12 @@ apk.write_bytes(b'fake APK: shell flow only')
         self.assertEqual(self.calls(), [])
         self.assertEqual(result.stdout.count("flutter build apk"), 2)
 
-    def test_public_release_builds_ask_for_a_star(self):
-        star = "--dart-define-from-file=../tooling/star-prompt-on.json"
-        self.assertEqual(json.loads((ROOT / "tooling/star-prompt-on.json").read_text()), {"DSH_STAR_PROMPT": "true"})
+    def test_public_release_no_longer_enables_the_star_prompt(self):
         self.make_bundle("arm64", 2)
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(star, self.calls()[0])
-        # Ahead of the extra flags: a DSH_STAR_PROMPT there, inline or in a file, wins.
-        result = self.run_script("--", "--dart-define-from-file=release.json")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        args = self.calls()[0]
-        self.assertLess(args.index(star), args.index("--dart-define-from-file=release.json"))
-        token = self.root / "beta.token"
-        token.write_text("dshc_fixture\n")
-        token.chmod(0o600)
-        self.env["DSH_BETA_TOKEN_FILE"] = str(token)
-        for args in (("--no-star",), ("--side",), ("--beta",), ("--debug",)):
-            with self.subTest(args=args):
-                result = self.run_script(*args)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertNotIn(star, self.calls()[0])
+        self.assertNotIn("DSH_STAR_PROMPT", self.calls()[0])
+        self.assertFalse((ROOT / "tooling/star-prompt-on.json").exists())
 
     def test_leading_zero_build_number_uses_one_decimal_value(self):
         result = self.run_script("--debug", "-n", "00010251234")

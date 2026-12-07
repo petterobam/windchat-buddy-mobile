@@ -20869,6 +20869,15 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get shellNoWorkspace => '未归入工作区';
+
+  @override
+  String get shellShowProjects => '按工作区显示';
+
+  @override
+  String get shellShowTimeline => '按时间显示';
+
+  @override
   String get speechReadAloud => '朗读';
 
   @override

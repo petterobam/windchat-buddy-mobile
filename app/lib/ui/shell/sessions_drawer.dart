@@ -81,7 +81,8 @@ Color sessionSelectionColor(BuildContext context) {
 
 /// The sessions drawer: brand and "新对话" on top, search, the workspace
 /// switcher with the list's options, the status filters, the active host's
-/// conversations (pinned, folders, then by day), and an identity bar at the
+/// conversations (pinned, folders, then by day in 时间 mode; by workspace in
+/// 项目 mode), and an identity bar at the
 /// bottom (the host, 网页版, 设置). In multi-select the brand row and the
 /// identity bar give way to the selection header and its action bar.
 class SessionsDrawer extends ConsumerWidget {
@@ -204,7 +205,15 @@ class SessionsDrawer extends ConsumerWidget {
       WebWorkspaceMenu(onSelected: openWorkspace),
       SessionSearchBar(
         onClose: onClose,
-        trailing: switcher ? null : _ViewOptionsKey(onClose: onClose, besideSearch: true),
+        trailing: switcher
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const DrawerLayoutButton(),
+                  _ViewOptionsKey(onClose: onClose, besideSearch: true),
+                ],
+              ),
       ),
       // 伙伴小屋 has a fixed place here, whatever list or host is showing.
       CompanionDrawerRow(
@@ -226,6 +235,7 @@ class SessionsDrawer extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(child: WorkspaceSwitcher(onManage: manageWorkspaces)),
+              const DrawerLayoutButton(),
               _ViewOptionsKey(onClose: onClose),
             ],
           ),

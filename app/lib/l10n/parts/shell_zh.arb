@@ -634,5 +634,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "shellNoWorkspace": "未归入工作区",
+  "shellShowProjects": "按工作区显示",
+  "shellShowTimeline": "按时间显示"
 }

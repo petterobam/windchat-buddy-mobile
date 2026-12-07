@@ -1,5 +1,5 @@
 // The drawer's status filters (全部 / 运行中 / 待确认 /
-// 未读) as quiet capsules, and the list's options key.
+// 未读) as quiet capsules, plus the 时间 / 项目 mode key.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +66,51 @@ class DrawerFilterBar extends ConsumerWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 时间 / 项目: one quiet key beside the workspace switcher. Its icon and
+/// tooltip name what a tap will show; the list mode persists per host.
+class DrawerLayoutButton extends ConsumerWidget {
+  const DrawerLayoutButton({super.key});
+
+  static const size = DrawerViewButton.size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final projects = ref.watch(drawerViewProvider.select((v) => v.layout)) == DrawerLayoutMode.projects;
+    final label = projects ? l10n.shellShowTimeline : l10n.shellShowProjects;
+    void toggle() => ref
+        .read(drawerViewProvider.notifier)
+        .setLayout(projects ? DrawerLayoutMode.timeline : DrawerLayoutMode.projects);
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        selected: projects,
+        onTap: toggle,
+        excludeSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const ValueKey('drawer-layout-toggle'),
+            onTap: toggle,
+            child: SizedBox.square(
+              dimension: size,
+              child: Icon(
+                projects ? AppIcons.workspaceGroup : AppIcons.history,
+                size: 19,
+                color: projects ? Theme.of(context).colorScheme.primary : DshColors.of(context).textTertiary,
+              ),
+            ),
+          ),
         ),
       ),
     );

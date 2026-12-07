@@ -38334,6 +38334,24 @@ abstract class L10n {
   /// **'在「{path}」里调整'**
   String shellQuickPanelHint(String path);
 
+  /// No description provided for @shellNoWorkspace.
+  ///
+  /// In zh, this message translates to:
+  /// **'未归入工作区'**
+  String get shellNoWorkspace;
+
+  /// No description provided for @shellShowProjects.
+  ///
+  /// In zh, this message translates to:
+  /// **'按工作区显示'**
+  String get shellShowProjects;
+
+  /// No description provided for @shellShowTimeline.
+  ///
+  /// In zh, this message translates to:
+  /// **'按时间显示'**
+  String get shellShowTimeline;
+
   /// No description provided for @speechReadAloud.
   ///
   /// In zh, this message translates to:
