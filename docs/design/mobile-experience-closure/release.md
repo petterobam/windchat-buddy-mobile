@@ -29,7 +29,7 @@
 - 出口合规：`usesNonExemptEncryption=false`
 - 内部 TestFlight 组：`Wind Buddy Internal`
 - 内部构建状态：`IN_BETA_TESTING`
-- 已知问题：该 build 未携带 `dsh-runtime/runtime.zip` 和本机 framework，TestFlight 安装后本机模式不可用；修复与打包门禁见 [iOS 本机模式打包契约](../ios-local-runtime-packaging/README.md)。该构建不能作为本机模式验收证据。
+- 已知问题：该 build 未携带 `dsh-runtime/runtime.zip` 和本机 framework，TestFlight 安装后本机模式不可用；修复与打包门禁见 [移动端本机模式打包契约](../mobile-runtime-packaging/README.md)。该构建不能作为本机模式验收证据。
 
 - Xcode：26.6
 - Flutter：3.50.1
