@@ -69,3 +69,12 @@
 - 伙伴小屋：高分辨率毛绒身体 + Flutter 实时表情/眨眼/口型 + 连续动作和漂浮表情图标，替换整屏像素放大。
 - 伙伴小屋：新增「本机」入口；本机完整会话会显式使用登录后的华策模型，避免旧默认模型导致无法对话。
 - 验证：定向 Flutter/Dart 测试、静态分析和资源解码检查。
+
+
+### 2026-12-07 0.1.4 TestFlight
+
+- 版本 `0.1.4 (2030490782)` 已归档、导出并通过 `altool` 上传。
+- Apple 处理状态 `VALID`，Build audience `APP_STORE_ELIGIBLE`，出口合规不加密。
+- 已加入内部 TestFlight 组 `Wind Buddy Internal`，内部构建状态 `IN_BETA_TESTING`。
+- IPA SHA-256：`afdd1a8e4fed92a1835781d802b270ed4fe481185219ad7fef882f5d9e924a36`。
+- 上传仅有一条未来 SDK 要求警告：2027 年 4 月起需使用 iOS 27 SDK。
