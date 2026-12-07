@@ -12,7 +12,7 @@
 
 - `app/assets/pets/windbuddy/`
 - 约 344 KB
-- 19 组动画
+- 29 组高密度动画
 - 包含 `idle`、`thinking`、`typing`、`sleeping`、`happy`、拖拽和点击反应等
 
 ## 方案

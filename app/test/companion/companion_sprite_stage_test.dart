@@ -48,6 +48,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(touched, isEmpty);
 
+    for (final (action, animation) in [
+      ('wave', 'wave'),
+      ('spin', 'spin'),
+      ('dance', 'dance'),
+      ('stretch', 'stretch'),
+      ('yawn', 'yawn'),
+      ('shy', 'shy'),
+      ('peek', 'peek'),
+      ('cheer', 'cheer'),
+      ('sit', 'sit'),
+      ('sneeze', 'sneeze'),
+    ]) {
+      controller.command('action', {'name': action});
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.widget<PetSprite>(find.byType(PetSprite)).anim.name, animation, reason: action);
+    }
+
     final gesture = find.ancestor(of: find.byType(PetSprite), matching: find.byType(GestureDetector)).first;
     await tester.tap(gesture);
     await tester.pump(const Duration(milliseconds: 500));

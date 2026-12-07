@@ -255,22 +255,26 @@ void main() {
     test('the approved mascot is the shipped default pixel pack', () {
       expect(windbuddy.id, 'windbuddy');
       expect(windbuddy.name, '花小呆');
-      expect(windbuddy.scale, 6);
+      expect(windbuddy.scale, 4);
       expect(windbuddy.pixelArt, isTrue);
-      expect(windbuddy.canvas, const Size(46, 48));
-      expect(windbuddy.anchorX, 23);
-      expect(windbuddy.baseline, 41);
-      expect(windbuddy.contentBox, const Rect.fromLTWH(9, 7, 28, 34));
+      expect(windbuddy.canvas, const Size(138, 144));
+      expect(windbuddy.anchorX, 69);
+      expect(windbuddy.baseline, 123);
+      expect(windbuddy.contentBox, const Rect.fromLTWH(27, 21, 84, 102));
       expect(windbuddy.animFor(PetStateName.idle).name, 'idle');
       expect(windbuddy.animFor(PetStateName.thinking).name, 'thinking');
       expect(windbuddy.animFor(PetStateName.notification).name, 'notification');
-      expect(windbuddy.reaction('tapLeft')!.name, 'react-left');
-      expect(windbuddy.reaction('tapRight')!.name, 'react-right');
-      expect(windbuddy.reaction('tickle')!.name, 'react-double');
+      expect(windbuddy.reaction('tapLeft')!.name, 'wave');
+      expect(windbuddy.reaction('tapRight')!.name, 'peek');
+      expect(windbuddy.reaction('tickle')!.name, 'dance');
       expect(windbuddy.reaction('drag')!.name, 'react-drag');
       expect(windbuddy.roam.name, 'roam-hop');
       expect(windbuddy.roamFacing, PetFacing.front);
       expect(windbuddy.mirrorWalking(right: true), isFalse);
+      expect(
+        windbuddy.idles.map((idle) => idle.anim),
+        containsAll(['idle-look', 'peek', 'stretch', 'yawn', 'spin', 'dance']),
+      );
       expect(windbuddy.wakeDuration, 720);
     });
   });

@@ -16,11 +16,7 @@ import 'companion_chrome.dart';
 import 'companion_stage.dart';
 
 class CompanionSpriteStage extends ConsumerStatefulWidget {
-  const CompanionSpriteStage({
-    super.key,
-    required this.controller,
-    required this.events,
-  });
+  const CompanionSpriteStage({super.key, required this.controller, required this.events});
 
   final CompanionStageController controller;
   final CompanionStageEvents events;
@@ -60,10 +56,23 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
   }
 
   void _touch(TapUpDetails detail, {required String kind}) {
-    final height = context.size?.height ?? 1;
-    final zone = detail.localPosition.dy < height * 0.52 ? 'face' : 'body';
+    final size = context.size ?? const Size(1, 1);
+    final zone = detail.localPosition.dy < size.height * 0.52 ? 'face' : 'body';
+    final left = detail.localPosition.dx < size.width / 2;
+    _react(zone, kind, left: left);
+  }
+
+  void _react(String zone, String kind, {bool left = false}) {
     widget.events.onTouch(zone, kind);
-    _play('react-left', thenIdle: true);
+    final animation = switch ((zone, kind)) {
+      ('face', _) => 'shy',
+      ('body', 'tease') => 'dance',
+      ('body', 'hug') => 'shy',
+      ('body', 'pat') when left => 'wave',
+      ('body', 'pat') => 'peek',
+      _ => 'peek',
+    };
+    _play(animation, thenIdle: true);
   }
 
   void _play(String name, {bool thenIdle = false}) {
@@ -100,31 +109,35 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
         });
       case 'emotion':
         final name = args['name']?.toString() ?? '';
-        _play(
-          switch (name) {
-            'happy' || 'surprised' => 'happy',
-            'shy' || 'worried' || 'calm' => 'idle-look',
-            _ => 'idle-look',
-          },
-          thenIdle: true,
-        );
+        _play(switch (name) {
+          'happy' => 'cheer',
+          'surprised' => 'peek',
+          'shy' || 'worried' || 'calm' => 'shy',
+          _ => 'idle-look',
+        }, thenIdle: true);
       case 'action':
         final name = args['name']?.toString() ?? '';
-        _play(
-          switch (name) {
-            'hop' => 'roam-hop',
-            'wave' => 'react-right',
-            'nodSmall' || 'tilt' => 'idle-look',
-            'shake' => 'react-double',
-            _ => 'idle-look',
-          },
-          thenIdle: true,
-        );
+        _play(switch (name) {
+          'hop' => 'roam-hop',
+          'wave' => 'wave',
+          'spin' => 'spin',
+          'dance' => 'dance',
+          'stretch' => 'stretch',
+          'yawn' => 'yawn',
+          'shy' => 'shy',
+          'peek' => 'peek',
+          'cheer' => 'cheer',
+          'sit' => 'sit',
+          'sneeze' => 'sneeze',
+          'nodSmall' || 'tilt' => 'idle-look',
+          'shake' => 'sneeze',
+          _ => 'idle-look',
+        }, thenIdle: true);
       case 'activity':
         final name = args['name']?.toString() ?? '';
         _play(switch (name) {
-          'snack' => 'music',
-          'play' => 'react-double',
+          'snack' => 'happy',
+          'play' => 'dance',
           'rest' || 'sleep' => 'sleeping',
           _ => 'idle',
         });
@@ -145,8 +158,7 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
             setState(() => _anim = pack?.animations['sleeping']);
           }
         }
-      case 'prop' || 'glance' || 'beckon' || 'place' || 'adapter' || 'mouth' ||
-          'level' || 'activity-level':
+      case 'prop' || 'glance' || 'beckon' || 'place' || 'adapter' || 'mouth' || 'level' || 'activity-level':
         // The pixel stage owns its presentation; these Live2D-facing commands
         // have no direct sheet equivalent.
         break;
@@ -157,8 +169,8 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
     widget.events.onObject(id);
     widget.events.onActivity(id);
     _play(switch (id) {
-      'snack' => 'music',
-      'play' => 'react-double',
+      'snack' => 'happy',
+      'play' => 'dance',
       _ => 'sleeping',
     });
   }
@@ -175,9 +187,7 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final height = MediaQuery.sizeOf(context).height;
     final bodyHeight = (height * 0.34).clamp(160.0, 320.0);
-    final scale = pack == null
-        ? 1.0
-        : (bodyHeight * dpr / pack.contentBox.height).round().clamp(1, 1000) / dpr;
+    final scale = pack == null ? 1.0 : (bodyHeight * dpr / pack.contentBox.height).round().clamp(1, 1000) / dpr;
     final l10n = context.l10n;
     return CompanionWater(
       child: Stack(
@@ -190,10 +200,7 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
                   gradient: RadialGradient(
                     center: const Alignment(0, 0.12),
                     radius: 0.72,
-                    colors: [
-                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.13),
-                      Colors.transparent,
-                    ],
+                    colors: [Theme.of(context).colorScheme.primary.withValues(alpha: 0.13), Colors.transparent],
                   ),
                 ),
               ),
@@ -206,8 +213,8 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (detail) => _touch(detail, kind: 'pat'),
-                onDoubleTap: () => widget.events.onTouch('body', 'tease'),
-                onLongPress: () => widget.events.onTouch('body', 'hug'),
+                onDoubleTap: () => _react('body', 'tease'),
+                onLongPress: () => _react('body', 'hug'),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

@@ -116,7 +116,7 @@ void main() {
       expect(painted, greaterThan(500));
     });
 
-    testWidgets('花小呆 at ${dpr}x: the Wind Buddy mascot samples its 6× sheet cleanly', (tester) async {
+    testWidgets('花小呆 at ${dpr}x: the Wind Buddy mascot samples its dense sheet cleanly', (tester) async {
       final anim = windbuddy.animFor(PetStateName.idle);
       final (rgba, w, h, k) = await render(tester, windbuddy, anim, PetSize.medium, dpr);
       final palette = await tester.runAsync(() async {
