@@ -52,3 +52,11 @@
   - Delivery UUID：`90451f6e-ace0-40ef-9e8e-bbfda75452ca`。
   - `processingState=VALID`，`buildAudienceType=APP_STORE_ELIGIBLE`，`usesNonExemptEncryption=false`。
   - 已加入内部组 `Wind Buddy Internal`，`internalBuildState=IN_BETA_TESTING`。
+
+### 2026-12-07 花小呆清晰化与 TestFlight
+
+- `make_windbuddy_pet.py` 将逻辑画布提升到 `138×144`，保留 4× 像素化输出，减低 Retina 屏幕上的大块放大感。
+- 动画由 19 组扩展到 29 组，新增 `wave`、`spin`、`dance`、`stretch`、`yawn`、`shy`、`peek`、`cheer`、`sit`、`sneeze`。
+- 伙伴小屋把点击、双击、长按、表情和活动映射到新动作；空闲轮换缩短并加入探头、伸懒腰、打哈欠、转圈和跳舞。
+- 定向测试：pet pack、pixel sampling、动作映射、伙伴小屋页面全部通过。
+- TestFlight `0.1.3 (2030490351)` 已上传、处理为 `VALID`，加入 `Wind Buddy Internal`，状态 `IN_BETA_TESTING`。
