@@ -6,91 +6,130 @@ import '../../state/web_workspace_state.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-class WebWorkspaceMenu extends ConsumerWidget {
-  const WebWorkspaceMenu({super.key, required this.onSelected, this.compact = false});
-
-  final ValueChanged<WebWorkspaceSurface> onSelected;
-  final bool compact;
+/// Persistent four-slot navigation for the native shell.
+///
+/// Conversation is the leftmost and default slot (`webWorkspaceProvider` is
+/// null), followed by the three hosted WindChat surfaces.
+class WorkspaceBottomBar extends ConsumerWidget {
+  const WorkspaceBottomBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final selected = ref.watch(webWorkspaceProvider);
-    final entries = WebWorkspaceSurface.values;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(10, compact ? 0 : 2, 10, compact ? 6 : 10),
-      child: Row(
-        children: [
-          for (var index = 0; index < entries.length; index++) ...[
-            if (index > 0) const SizedBox(width: 6),
-            Expanded(
-              child: _WorkspaceKey(
-                surface: entries[index],
-                selected: selected == entries[index],
-                compact: compact,
-                onTap: () => onSelected(entries[index]),
-              ),
+    final entries = <_WorkspaceEntry>[
+      _WorkspaceEntry(surface: null, icon: AppIcons.conversations, label: l10n.chatChat, keyName: 'conversation'),
+      _WorkspaceEntry(
+        surface: WebWorkspaceSurface.messages,
+        icon: AppIcons.chat,
+        label: l10n.webWorkspaceMessages,
+        keyName: 'messages',
+      ),
+      _WorkspaceEntry(
+        surface: WebWorkspaceSurface.meetings,
+        icon: AppIcons.call,
+        label: l10n.webWorkspaceMeetings,
+        keyName: 'meetings',
+      ),
+      _WorkspaceEntry(
+        surface: WebWorkspaceSurface.documents,
+        icon: AppIcons.document,
+        label: l10n.webWorkspaceDocuments,
+        keyName: 'documents',
+      ),
+    ];
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 6),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+        child: GlassSurface(
+          tier: GlassTier.card,
+          blur: false,
+          borderRadius: BorderRadius.circular(22),
+          child: SizedBox(
+            height: 58,
+            child: Row(
+              children: [
+                for (final entry in entries)
+                  Expanded(
+                    child: _BottomBarItem(
+                      entry: entry,
+                      selected: selected == entry.surface,
+                      onTap: () {
+                        if (entry.surface == null) {
+                          ref.read(webWorkspaceProvider.notifier).close();
+                        } else {
+                          ref.read(webWorkspaceProvider.notifier).open(entry.surface!);
+                        }
+                      },
+                    ),
+                  ),
+              ],
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
 }
 
-class _WorkspaceKey extends StatelessWidget {
-  const _WorkspaceKey({required this.surface, required this.selected, required this.compact, required this.onTap});
+class _WorkspaceEntry {
+  const _WorkspaceEntry({required this.surface, required this.icon, required this.label, required this.keyName});
 
-  final WebWorkspaceSurface surface;
+  final WebWorkspaceSurface? surface;
+  final IconData icon;
+  final String label;
+  final String keyName;
+}
+
+class _BottomBarItem extends StatelessWidget {
+  const _BottomBarItem({required this.entry, required this.selected, required this.onTap});
+
+  final _WorkspaceEntry entry;
   final bool selected;
-  final bool compact;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final colors = DshColors.of(context);
-    final (icon, label) = switch (surface) {
-      WebWorkspaceSurface.messages => (AppIcons.chat, l10n.webWorkspaceMessages),
-      WebWorkspaceSurface.meetings => (AppIcons.call, l10n.webWorkspaceMeetings),
-      WebWorkspaceSurface.documents => (AppIcons.document, l10n.webWorkspaceDocuments),
-    };
+    final foreground = selected ? scheme.primary : colors.textTertiary;
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: entry.label,
       onTap: onTap,
       excludeSemantics: true,
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: theme.brightness == Brightness.dark ? 0.24 : 0.10)
-            : Colors.transparent,
-        shape: Squircle.border(AppShape.md),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: ValueKey('web-workspace-${surface.id}'),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: compact ? 42 : 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+        child: Material(
+          color: selected
+              ? scheme.primary.withValues(alpha: theme.brightness == Brightness.dark ? 0.22 : 0.09)
+              : Colors.transparent,
+          shape: Squircle.border(AppShape.md),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey('workspace-tab-${entry.keyName}'),
+            onTap: onTap,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6, vertical: compact ? 6 : 8),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: compact ? 19 : 20, color: selected ? scheme.primary : colors.textTertiary),
-                  if (!compact) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      ),
+                  Icon(entry.icon, size: 20, color: foreground),
+                  const SizedBox(height: 2),
+                  Text(
+                    entry.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: foreground,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      height: 1.1,
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
