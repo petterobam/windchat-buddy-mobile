@@ -17,6 +17,7 @@ import 'ui/common/third_party_licenses.dart';
 import 'ui/fx/metal/metal_shader.dart';
 import 'ui/fx/waves/distortion_wave.dart';
 import 'ui/settings/font_licenses.dart';
+import 'ui/remote/pairing_page.dart';
 import 'ui/tavern/tavern_home_page.dart';
 import 'ui/theme/theme.dart';
 
@@ -43,5 +44,6 @@ Future<void> _startApp() async {
   // through AnnotatedRegion(dshSystemOverlay(...)).
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(dshSystemOverlay(PlatformDispatcher.instance.platformBrightness));
-  runApp(const ProviderScope(child: DshApp()));
+  const remoteE2E = bool.fromEnvironment('BUDDY_REMOTE_E2E');
+  runApp(ProviderScope(child: DshApp(home: remoteE2E ? const RemotePairingPage() : null)));
 }
