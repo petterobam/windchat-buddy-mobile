@@ -32,7 +32,8 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     Future<RemoteNetworkRoute> Function()? resolveNetworkRoute,
     this._loadCompactHistory,
     this.pairingGrantProvider,
-  }) : account =
+  }) : _secretStore = secrets,
+       account =
            account ??
            remote.RemoteAccount(
              secrets: _Secrets(secrets),
@@ -54,6 +55,7 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
   }
 
   final remote.RemoteAccount account;
+  final SecretStore _secretStore;
   final Future<bool> Function()? _loadCompactHistory;
   final PairingGrantProvider? pairingGrantProvider;
   final _loggedSessions = Expando<bool>('logged remote network');
@@ -111,6 +113,25 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     final user = await account.currentUser();
     return user == null ? null : _user(user);
   });
+
+  @override
+  Future<bool> hasLegacyHostedAuthorization() async {
+    if (account.serverUrl.toString() == 'https://dsh.r2049.cn') return false;
+    final legacy = remote.RemoteAccount(
+      secrets: _Secrets(_secretStore),
+      serverUrl: 'https://dsh.r2049.cn',
+      deviceName: account.deviceName,
+      platform: account.platform,
+      clientVersion: account.clientVersion,
+    );
+    try {
+      return await legacy.currentUser() != null;
+    } catch (_) {
+      return false;
+    } finally {
+      await legacy.close();
+    }
+  }
 
   @override
   Future<List<RelayAuthProvider>> loginProviders() => _map(() async {

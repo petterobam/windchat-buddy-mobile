@@ -121,6 +121,10 @@ abstract class RelayBackend {
 
   Future<RelayUser?> currentUser();
 
+  /// True when the old hosted DSH authorization is still present but the
+  /// private Remote origin is now selected.
+  Future<bool> hasLegacyHostedAuthorization() async => false;
+
   /// Providers this Server offers for browser sign-in. Empty when it offers
   /// none (self-hosted Servers sign in with email + password).
   Future<List<RelayAuthProvider>> loginProviders();
@@ -183,6 +187,9 @@ class UnavailableRelayBackend implements RelayBackend {
 
   @override
   Future<RelayUser?> currentUser() async => null;
+
+  @override
+  Future<bool> hasLegacyHostedAuthorization() async => false;
 
   @override
   Future<List<RelayAuthProvider>> loginProviders() async => const [];

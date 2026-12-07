@@ -489,6 +489,12 @@ const defaultRelayServer = String.fromEnvironment(
 
 final relayServerProvider = NotifierProvider<RelayServerController, String?>(RelayServerController.new);
 
+/// The old hosted DSH authorization is intentionally not migrated. This only
+/// detects it so the private build can ask the person to pair once more.
+final legacyHostedRemoteAuthorizationProvider = FutureProvider<bool>((ref) {
+  return ref.watch(relayBackendProvider).hasLegacyHostedAuthorization();
+});
+
 /// The relay client (`packages/dsh_remote`) for the chosen server. Tests
 /// override with a fake; [UnavailableRelayBackend] turns the native relay off.
 final relayBackendProvider = Provider<RelayBackend>((ref) {

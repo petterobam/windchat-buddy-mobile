@@ -443,13 +443,13 @@ void main() {
       expect(state.signedIn, isFalse);
     });
 
-    test('default backend is dsh_remote: available, signed out with an empty store', () async {
+    test('default backend is private Buddy Remote: available, signed out with an empty store', () async {
       final c = ProviderContainer(overrides: [secretStoreProvider.overrideWithValue(secrets)]);
       addTearDown(c.dispose);
       expect(c.read(relayBackendProvider), isA<DshRemoteRelayBackend>());
       final state = await c.read(relayAccountProvider.future);
       expect(state.available, isTrue);
-      expect(state.server, 'dsh.r2049.cn');
+      expect(state.server, 'remote.huacemedia.com');
       expect(state.signedIn, isFalse);
     });
 
