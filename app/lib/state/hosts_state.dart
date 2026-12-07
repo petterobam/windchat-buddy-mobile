@@ -523,7 +523,11 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
         identityKey: identityKey,
         platform: Platform.operatingSystem,
         clientVersion: AppInfo.version.split('+').first,
+        remoteUrl: remoteUrl,
       );
+      if (Uri.parse(grant.remoteUrl).origin != Uri.parse(remoteUrl).origin) {
+        throw StateError('Remote 授权服务返回了不同的服务器');
+      }
       return grant.grant;
     },
   );
