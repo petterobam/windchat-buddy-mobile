@@ -91,12 +91,12 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
   /// pins only a key whose fingerprint is exactly the one they saw.
   final Map<String, String> _approved = {};
 
-  /// The server's origin (`https://dsh.r2049.cn`), or a [HostLinkError] for
-  /// something that isn't one (self-hosted servers: HTTPS, or HTTP on a
+  /// The normalized server URL, including an optional reverse-proxy base path,
+  /// or a [HostLinkError] for something invalid (self-hosted servers: HTTPS, or HTTP on a
   /// private address).
   static String normalizeServer(String input) {
     try {
-      return remote.normalizeServerUrl(input).origin;
+      return remote.normalizeServerUrl(input).toString();
     } on ArgumentError {
       throw HostLinkError(HostLinkErrorKind.other, appL10n.remoteErrInvalidServer);
     }

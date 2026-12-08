@@ -5545,6 +5545,12 @@ class L10nZh extends L10n {
   String get companionMenuMode => '对话方式';
 
   @override
+  String get companionModeLocal => '本机';
+
+  @override
+  String get companionModeLocalHint => '在这台手机的 DSH 引擎里聊，登录后自动使用华策模型';
+
+  @override
   String get companionModeLight => '轻量';
 
   @override
@@ -5557,7 +5563,7 @@ class L10nZh extends L10n {
   String get companionModeFullHint => '主机上的 DSH 引擎，带工具和手机操控';
 
   @override
-  String get companionLightNoKey => '轻量模式要用 DeepSeek API Key，在设置里填上就能和我聊啦。';
+  String get companionLightNoKey => '轻量模式需要 DeepSeek API Key。登录后可以选择「本机」模式，直接使用华策模型。';
 
   @override
   String get companionLightBadKey => 'API Key 好像不对，或者已经失效了。';
@@ -18207,7 +18213,7 @@ class L10nZh extends L10n {
   String get remotePassword => '密码';
 
   @override
-  String get remoteRestoreServer => '改回默认服务器 dsh.r2049.cn';
+  String get remoteRestoreServer => '改回默认服务器 chat.huacemedia.com/remote';
 
   @override
   String get remoteConsole => '远程控制台';
@@ -18231,7 +18237,7 @@ class L10nZh extends L10n {
   String get remoteWebConsole => '网页版远程控制台';
 
   @override
-  String get remoteWebConsoleProvider => 'dsh.r2049.cn · 第三方页面';
+  String get remoteWebConsoleProvider => 'chat.huacemedia.com/remote · 有风私有服务';
 
   @override
   String remoteActiveHost(String name) {
@@ -26224,6 +26230,30 @@ class L10nZh extends L10n {
   String tavernIslandStoryFailed(String reason) {
     return '本条消息的数据读取失败：$reason';
   }
+
+  @override
+  String get tavernStarterTitle => '内置角色';
+
+  @override
+  String get tavernStarterSubtitle => '四位完整角色，选中就能开始聊。';
+
+  @override
+  String get tavernStarterHint => '他们和有风 Buddy 一起提供，导入后就是你的普通角色卡，可以改写、导出或删除。';
+
+  @override
+  String get tavernStarterLibraryHint => '没有角色或想换个故事时，从这里挑一个';
+
+  @override
+  String get tavernStarterBrowse => '挑选内置角色';
+
+  @override
+  String get tavernStarterAdd => '加入书架';
+
+  @override
+  String get tavernStarterOpen => '打开角色';
+
+  @override
+  String get tavernStarterAdded => '已在书架';
 
   @override
   String get tavernPacks => '玩法包';

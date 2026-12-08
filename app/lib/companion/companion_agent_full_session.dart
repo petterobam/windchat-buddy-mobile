@@ -36,6 +36,9 @@ extension on _CompanionAgentVisit {
         memoryControlRevision: run.controlRevision,
         replaceSessionId: replaceId,
         requireSessionId: retry?.sessionId,
+        preferredModel: host.isLocal && connection.isLocal
+            ? ref.read(companionLocalManagedModelProvider)
+            : null,
       );
       if (!current()) return;
       if (retry != null && retry.sessionId != binding.sessionId) throw _agentRetryClosed;

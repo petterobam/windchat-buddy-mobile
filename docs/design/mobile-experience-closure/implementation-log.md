@@ -60,3 +60,21 @@
 - 伙伴小屋把点击、双击、长按、表情和活动映射到新动作；空闲轮换缩短并加入探头、伸懒腰、打哈欠、转圈和跳舞。
 - 定向测试：pet pack、pixel sampling、动作映射、伙伴小屋页面全部通过。
 - TestFlight `0.1.3 (2030490351)` 已上传、处理为 `VALID`，加入 `Wind Buddy Internal`，状态 `IN_BETA_TESTING`。
+
+
+## 2026-12-07 小酒馆与伙伴小屋体验补齐
+
+- 酒馆：修正华策托管模式下仍出现 DeepSeek Key 提示的问题；Key 门禁现在只对显式 DeepSeek 渠道生效。
+- 酒馆：新增四张内置 CHARX 角色卡和带封面的选择页，空书架可直接挑选，资源库也保留入口。
+- 伙伴小屋：高分辨率毛绒身体 + Flutter 实时表情/眨眼/口型 + 连续动作和漂浮表情图标，替换整屏像素放大。
+- 伙伴小屋：新增「本机」入口；本机完整会话会显式使用登录后的华策模型，避免旧默认模型导致无法对话。
+- 验证：定向 Flutter/Dart 测试、静态分析和资源解码检查。
+
+
+### 2026-12-07 0.1.4 TestFlight
+
+- 版本 `0.1.4 (2030490782)` 已归档、导出并通过 `altool` 上传。
+- Apple 处理状态 `VALID`，Build audience `APP_STORE_ELIGIBLE`，出口合规不加密。
+- 已加入内部 TestFlight 组 `Wind Buddy Internal`，内部构建状态 `IN_BETA_TESTING`。
+- IPA SHA-256：`afdd1a8e4fed92a1835781d802b270ed4fe481185219ad7fef882f5d9e924a36`。
+- 上传仅有一条未来 SDK 要求警告：2027 年 4 月起需使用 iOS 27 SDK。

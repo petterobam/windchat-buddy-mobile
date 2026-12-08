@@ -94,7 +94,7 @@ void main() {
       expect(DshRemoteRelayBackend.normalizeServer('remote.example.com/'), 'https://remote.example.com');
       expect(DshRemoteRelayBackend.normalizeServer('http://192.168.1.5:8080'), 'http://192.168.1.5:8080');
       expect(() => DshRemoteRelayBackend.normalizeServer('http://example.com'), throwsA(isA<HostLinkError>()));
-      expect(() => DshRemoteRelayBackend.normalizeServer('https://x.com/path'), throwsA(isA<HostLinkError>()));
+      expect(DshRemoteRelayBackend.normalizeServer('https://chat.huacemedia.com/remote/'), 'https://chat.huacemedia.com/remote');
     });
 
     test('first-use trust pins only the fingerprint the person confirmed', () {
@@ -105,7 +105,7 @@ void main() {
       expect(backend.approves('mac', '3F2A 9C41 07BE'), isTrue);
       expect(backend.approves('mac', '0000 0000 0000'), isFalse, reason: 'key swapped after the prompt');
       expect(backend.approves('mac', null), isFalse);
-      expect(backend.serverLabel, 'dsh.r2049.cn');
+      expect(backend.serverLabel, 'chat.huacemedia.com');
     });
   });
 

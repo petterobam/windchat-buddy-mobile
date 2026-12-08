@@ -168,10 +168,16 @@ final tavernPersonaSelectionProvider = FutureProvider.family<PersonaSelection, S
   return ref.watch(tavernProvider).personaSelection(chatId: chatId);
 });
 
-/// No reply can be asked for until a key is in: only DeepSeek's own channel
-/// needs the app's key; an added one brings its own (or needs none).
-final tavernNeedsKeyProvider = Provider<bool>(
-  (ref) =>
-      ref.watch(tavernSettingsProvider.select((s) => s.activeChannel == null)) &&
-      !ref.watch(settingsProvider.select((s) => s.hasApiKey)),
-);
+/// Only an explicitly selected DeepSeek channel can require the app's DeepSeek
+/// key. The managed Huace route and added channels own their own credentials.
+bool tavernNeedsDeepSeekKey(TavernSettings settings, {required bool hasApiKey}) {
+  if (settings.useWindChatManaged) return false;
+  return settings.activeChannel == null && !hasApiKey;
+}
+
+/// No reply can be asked for until the selected route has a credential.
+final tavernNeedsKeyProvider = Provider<bool>((ref) {
+  final settings = ref.watch(tavernSettingsProvider);
+  final hasApiKey = ref.watch(settingsProvider.select((s) => s.hasApiKey));
+  return tavernNeedsDeepSeekKey(settings, hasApiKey: hasApiKey);
+});

@@ -10280,6 +10280,18 @@ abstract class L10n {
   /// **'对话方式'**
   String get companionMenuMode;
 
+  /// No description provided for @companionModeLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机'**
+  String get companionModeLocal;
+
+  /// No description provided for @companionModeLocalHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在这台手机的 DSH 引擎里聊，登录后自动使用华策模型'**
+  String get companionModeLocalHint;
+
   /// No description provided for @companionModeLight.
   ///
   /// In zh, this message translates to:
@@ -10307,7 +10319,7 @@ abstract class L10n {
   /// No description provided for @companionLightNoKey.
   ///
   /// In zh, this message translates to:
-  /// **'轻量模式要用 DeepSeek API Key，在设置里填上就能和我聊啦。'**
+  /// **'轻量模式需要 DeepSeek API Key。登录后可以选择「本机」模式，直接使用华策模型。'**
   String get companionLightNoKey;
 
   /// No description provided for @companionLightBadKey.
@@ -33453,7 +33465,7 @@ abstract class L10n {
   /// No description provided for @remoteRestoreServer.
   ///
   /// In zh, this message translates to:
-  /// **'改回默认服务器 dsh.r2049.cn'**
+  /// **'改回默认服务器 chat.huacemedia.com/remote'**
   String get remoteRestoreServer;
 
   /// No description provided for @remoteConsole.
@@ -33501,7 +33513,7 @@ abstract class L10n {
   /// No description provided for @remoteWebConsoleProvider.
   ///
   /// In zh, this message translates to:
-  /// **'dsh.r2049.cn · 第三方页面'**
+  /// **'chat.huacemedia.com/remote · 有风私有服务'**
   String get remoteWebConsoleProvider;
 
   /// No description provided for @remoteActiveHost.
@@ -48125,6 +48137,54 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'本条消息的数据读取失败：{reason}'**
   String tavernIslandStoryFailed(String reason);
+
+  /// No description provided for @tavernStarterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'内置角色'**
+  String get tavernStarterTitle;
+
+  /// No description provided for @tavernStarterSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'四位完整角色，选中就能开始聊。'**
+  String get tavernStarterSubtitle;
+
+  /// No description provided for @tavernStarterHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'他们和有风 Buddy 一起提供，导入后就是你的普通角色卡，可以改写、导出或删除。'**
+  String get tavernStarterHint;
+
+  /// No description provided for @tavernStarterLibraryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有角色或想换个故事时，从这里挑一个'**
+  String get tavernStarterLibraryHint;
+
+  /// No description provided for @tavernStarterBrowse.
+  ///
+  /// In zh, this message translates to:
+  /// **'挑选内置角色'**
+  String get tavernStarterBrowse;
+
+  /// No description provided for @tavernStarterAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入书架'**
+  String get tavernStarterAdd;
+
+  /// No description provided for @tavernStarterOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开角色'**
+  String get tavernStarterOpen;
+
+  /// No description provided for @tavernStarterAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已在书架'**
+  String get tavernStarterAdded;
 
   /// No description provided for @tavernPacks.
   ///

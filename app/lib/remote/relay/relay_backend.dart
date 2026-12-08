@@ -494,7 +494,7 @@ class RelayPairingOffer {
     required this.token,
   });
 
-  /// Origin of the Server the code belongs to (`https://remote.huacemedia.com`).
+  /// Server URL the code belongs to (`https://chat.huacemedia.com/remote`).
   final String server;
 
   /// Untrusted display name from the code / Server.

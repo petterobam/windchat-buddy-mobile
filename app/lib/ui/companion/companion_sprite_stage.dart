@@ -1,8 +1,10 @@
-// The built-in 花小呆 companion. It deliberately uses the shipped pixel pet
-// pack rather than pretending PNG sheets are a Live2D model: no network, no
-// proprietary runtime and no extra asset download on first launch.
+// The built-in 花小呆 companion. Her animation package was generated through
+// 有风 Buddy's built-in Utopai Pai Image tool from the original pixel-art
+// identity, then assembled into local sprite sheets. No network, proprietary
+// runtime or first-launch asset download is needed to play it.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,14 +34,14 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
   bool _paused = false;
   String _mood = 'idle';
   double _energy = 0.75;
+  Timer? _idleExtra;
+  final _random = Random();
 
   @override
   void initState() {
     super.initState();
     widget.controller.attachLive(_command);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _markReady();
-    });
+    _scheduleIdleExtra();
   }
 
   void _markReady() {
@@ -52,6 +54,7 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
   void dispose() {
     widget.controller.detachLive(_command);
     _returnToIdle?.cancel();
+    _idleExtra?.cancel();
     super.dispose();
   }
 
@@ -75,12 +78,33 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
     _play(animation, thenIdle: true);
   }
 
+  PetPack? _pack() => ref.read(petPackProvider('windbuddy-detail')).value;
+
+  void _scheduleIdleExtra() {
+    _idleExtra?.cancel();
+    if (_paused) return;
+    final delay = Duration(milliseconds: 7000 + _random.nextInt(11000));
+    _idleExtra = Timer(delay, () {
+      if (!mounted) return;
+      if (!_paused && _anim == null && _mood == 'idle') {
+        final pack = _pack();
+        final choices = pack?.idles ?? const <PetIdle>[];
+        if (choices.isNotEmpty) {
+          final pick = choices[_random.nextInt(choices.length)];
+          _play(pick.anim, thenIdle: true);
+        }
+      }
+      _scheduleIdleExtra();
+    });
+  }
+
   void _play(String name, {bool thenIdle = false}) {
-    final pack = ref.read(petPackProvider('windbuddy')).value;
+    final pack = ref.read(petPackProvider('windbuddy-detail')).value;
     final anim = pack?.animations[name];
     if (anim == null) return;
     setState(() => _anim = anim);
     _returnToIdle?.cancel();
+    _scheduleIdleExtra();
     if (thenIdle && (pack?.playOf(anim) ?? 0) > 0) {
       _returnToIdle = Timer(Duration(milliseconds: pack!.playOf(anim)), () {
         if (mounted) setState(() => _anim = null);
@@ -90,29 +114,35 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
 
   void _command(String type, Map<String, Object?> args) {
     if (!mounted) return;
-    final pack = ref.read(petPackProvider('windbuddy')).value;
+    final pack = ref.read(petPackProvider('windbuddy-detail')).value;
     switch (type) {
       case 'pause':
         setState(() => _paused = true);
+        _idleExtra?.cancel();
       case 'resume':
         setState(() => _paused = false);
+        _scheduleIdleExtra();
       case 'mood':
         final mood = args['mood']?.toString() ?? 'idle';
         _mood = mood;
         setState(() {
           _anim = switch (mood) {
             'thinking' => pack?.animations['thinking'],
-            'speaking' => pack?.animations['conducting'],
-            'listening' => pack?.animations['idle-look'],
+            'speaking' => pack?.animations['speaking'],
+            'listening' => pack?.animations['listening'],
             _ => null,
           };
         });
       case 'emotion':
         final name = args['name']?.toString() ?? '';
         _play(switch (name) {
-          'happy' => 'cheer',
-          'surprised' => 'peek',
-          'shy' || 'worried' || 'calm' => 'shy',
+          'happy' || 'joy' => 'happy',
+          'excited' => 'cheer',
+          'surprised' => 'surprised',
+          'shy' || 'embarrassed' => 'shy',
+          'worried' || 'sad' || 'anxious' => 'sad',
+          'sleepy' || 'tired' => 'yawn',
+          'thinking' => 'thinking',
           _ => 'idle-look',
         }, thenIdle: true);
       case 'action':
@@ -128,21 +158,22 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
           'peek' => 'peek',
           'cheer' => 'cheer',
           'sit' => 'sit',
-          'sneeze' => 'sneeze',
+          'sneeze' || 'shake' => 'surprised',
+          'hug' => 'hug',
+          'tickle' => 'dance',
           'nodSmall' || 'tilt' => 'idle-look',
-          'shake' => 'sneeze',
           _ => 'idle-look',
         }, thenIdle: true);
       case 'activity':
         final name = args['name']?.toString() ?? '';
         _play(switch (name) {
-          'snack' => 'happy',
-          'play' => 'dance',
+          'snack' => 'snack',
+          'play' => 'play',
           'rest' || 'sleep' => 'sleeping',
           _ => 'idle',
         });
       case 'say':
-        _play('conducting');
+        _play('speaking');
       case 'beat':
         _play('happy', thenIdle: true);
       case 'quiet':
@@ -156,11 +187,13 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
           _energy = energy.toDouble().clamp(0, 1);
           if (_energy < 0.2 && _mood == 'idle') {
             setState(() => _anim = pack?.animations['sleeping']);
+          } else if (_energy >= 0.2 && _anim?.name == 'sleeping') {
+            setState(() => _anim = null);
           }
         }
       case 'prop' || 'glance' || 'beckon' || 'place' || 'adapter' || 'mouth' || 'level' || 'activity-level':
-        // The pixel stage owns its presentation; these Live2D-facing commands
-        // have no direct sheet equivalent.
+        // The generated-sheet stage owns its presentation; these Live2D-facing
+        // commands have no direct sheet equivalent.
         break;
     }
   }
@@ -169,15 +202,15 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
     widget.events.onObject(id);
     widget.events.onActivity(id);
     _play(switch (id) {
-      'snack' => 'happy',
-      'play' => 'dance',
+      'snack' => 'snack',
+      'play' => 'play',
       _ => 'sleeping',
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final pack = ref.watch(petPackProvider('windbuddy')).value;
+    final pack = ref.watch(petPackProvider('windbuddy-detail')).value;
     if (pack != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _markReady();
@@ -186,8 +219,8 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
     final anim = _anim ?? pack?.animFor(PetStateName.idle);
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final height = MediaQuery.sizeOf(context).height;
-    final bodyHeight = (height * 0.34).clamp(160.0, 320.0);
-    final scale = pack == null ? 1.0 : (bodyHeight * dpr / pack.contentBox.height).round().clamp(1, 1000) / dpr;
+    final bodyHeight = (height * 0.40).clamp(230.0, 390.0);
+    final scale = pack == null ? 1.0 : petScale(pack, PetSize.custom, dpr, customHeight: bodyHeight);
     final l10n = context.l10n;
     return CompanionWater(
       child: Stack(
@@ -218,16 +251,34 @@ class _CompanionSpriteStageState extends ConsumerState<CompanionSpriteStage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    PetSprite(
-                      pack: pack,
-                      anim: anim,
-                      scale: scale,
-                      paused: _paused,
-                      onEnd: () {
-                        if (mounted && _anim != null && !_anim!.loop) {
-                          setState(() => _anim = null);
-                        }
-                      },
+                    Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        Positioned(
+                          bottom: 8,
+                          child: Container(
+                            width: bodyHeight * 0.62,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(50),
+                              gradient: RadialGradient(
+                                colors: [Colors.black.withValues(alpha: 0.20), Colors.transparent],
+                              ),
+                            ),
+                          ),
+                        ),
+                        PetSprite(
+                          pack: pack,
+                          anim: anim,
+                          scale: scale,
+                          paused: _paused,
+                          onEnd: () {
+                            if (mounted && _anim != null && !_anim!.loop) {
+                              setState(() => _anim = null);
+                            }
+                          },
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 20),
                     Row(

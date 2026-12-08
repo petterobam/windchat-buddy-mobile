@@ -376,13 +376,21 @@ class _HostSessions extends CompanionSessions {
   CompanionBinding? ofCharacter(HostRef host, String? sourceKey) => of(host);
   @override
   Future<CompanionBinding> ensureForCharacter(String? sourceKey, {
-    String? memoryArchiveId, int? memoryControlRevision, String? replaceSessionId, String? requireSessionId,
+    String? memoryArchiveId,
+    int? memoryControlRevision,
+    String? replaceSessionId,
+    String? requireSessionId,
+    ModelSelection? preferredModel,
   }) => ensure(memoryArchiveId: memoryArchiveId, memoryControlRevision: memoryControlRevision);
   @override
   Future<void> forgetCharacter(String? sourceKey) => forget();
 
   @override
-  Future<CompanionBinding> ensure({String? memoryArchiveId, int? memoryControlRevision}) async {
+  Future<CompanionBinding> ensure({
+    String? memoryArchiveId,
+    int? memoryControlRevision,
+    ModelSelection? preferredModel,
+  }) async {
     final existing = of(HostRef.local);
     if (existing != null &&
         existing.full &&

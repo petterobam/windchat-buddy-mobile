@@ -9,6 +9,7 @@ import 'dart:math';
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -62,6 +63,9 @@ import '../../state/voice_model_state.dart';
 import '../../state/voice_settings.dart';
 import '../../state/voice_state.dart';
 import '../../state/workshop_catalog_state.dart' show WorkshopKindFilter, workshopCatalogProvider;
+import '../../runtime/runtime_bridge.dart' show RuntimePhase;
+import '../../runtime/runtime_state.dart';
+import '../../windchat/mobile_product_state.dart';
 import '../../usage/usage_stats.dart';
 import '../../state/artifacts.dart' show sessionArtifactsProvider;
 import '../chat/artifact_preview.dart' show PreviewHost;
@@ -87,6 +91,7 @@ import '../theme/surfaces.dart';
 import '../shell/page_frame.dart';
 import '../workshop/workshop_screen.dart';
 import '../workspace/directory_picker.dart';
+import '../onboarding/local_install.dart';
 import 'companion_ask.dart';
 import 'companion_chrome.dart';
 import 'companion_assistant_settings.dart';
@@ -228,7 +233,10 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
   late final CompanionAgentAttachment _attachment;
   int _bindingEpoch = 0;
   late bool _boundLight;
-  String? get _sessionId => ref.read(companionSessionsProvider.notifier).ofCharacter(ref.read(activeHostProvider), _characterSourceKey)?.sessionId;
+  String? get _sessionId => ref
+      .read(companionSessionsProvider.notifier)
+      .ofCharacter(ref.read(activeHostProvider), _characterSourceKey)
+      ?.sessionId;
   bool _sending = false;
   bool _running = false;
   bool _needsAttention = false;
@@ -2275,11 +2283,17 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     // available, and a phone tool round with a prefix takes the normal path.
     // The Host joins its tool steps into one growing reply; behind it the
     // panel catches up when the turn ends.
-    final subtitleOnly = _tab == _CompanionTab.her &&
-        running && _running && attention == _needsAttention && _bubble != null && _bubbleReplyId == user &&
+    final subtitleOnly =
+        _tab == _CompanionTab.her &&
+        running &&
+        _running &&
+        attention == _needsAttention &&
+        _bubble != null &&
+        _bubbleReplyId == user &&
         (identical(text, _attachment.pendingText) || _agent.hasSessionReply) &&
         text.length > (_lastReply?.text.length ?? 0) &&
-        reply.words.isNotEmpty && reply.words != _bubble;
+        reply.words.isNotEmpty &&
+        reply.words != _bubble;
     _lastReply = (text: text, streaming: running, reply: reply);
     for (final mark in reply.marks.skip(_marksHandled)) {
       _retireGreeting();
@@ -2561,17 +2575,24 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
   String _failureText(Object error) {
     final l10n = context.l10n;
     final local = ref.read(activeHostProvider).isLocal;
-    return switch (error) {
-      CompanionHostError(hostFailure: CompanionHostFailure.deviceConflict, detail: 'companion/device-connection-replaced') =>
+    final text = switch (error) {
+      CompanionHostError(
+        hostFailure: CompanionHostFailure.deviceConflict,
+        detail: 'companion/device-connection-replaced',
+      ) =>
         l10n.companionPhoneConnectionReplaced,
-      CompanionHostError(hostFailure: CompanionHostFailure.deviceConflict, detail: 'companion/device-session-unavailable') =>
+      CompanionHostError(
+        hostFailure: CompanionHostFailure.deviceConflict,
+        detail: 'companion/device-session-unavailable',
+      ) =>
         l10n.companionPhoneSessionUnavailable,
       CompanionHostError(hostFailure: CompanionHostFailure.deviceConflict) => l10n.companionPhoneToolsConflict,
       CompanionHostError(hostFailure: CompanionHostFailure.retryClosed) => l10n.companionAgentRetryClosed,
       CompanionHostError(hostFailure: CompanionHostFailure.selectionChanged) => l10n.companionHostSelectionChanged,
       CompanionHostError(hostFailure: CompanionHostFailure.disconnected) when local => l10n.companionLocalDisconnected,
       CompanionHostError(hostFailure: CompanionHostFailure.unavailable) when local => l10n.companionLocalUnavailable,
-      CompanionHostError(hostFailure: CompanionHostFailure.modelUnavailable) when local => l10n.companionLocalModelUnavailable,
+      CompanionHostError(hostFailure: CompanionHostFailure.modelUnavailable) when local =>
+        l10n.companionLocalModelUnavailable,
       CompanionHostError(hostFailure: CompanionHostFailure.disconnected) => l10n.companionNotConnectedTryLight,
       CompanionHostError(hostFailure: CompanionHostFailure.modelUnavailable) => l10n.companionHostModelUnavailable,
       CompanionHostError(hostFailure: CompanionHostFailure.unavailable) => l10n.companionHostUnavailable,
@@ -2586,6 +2607,8 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
       DshClosedException() => l10n.companionNotConnected,
       _ => l10n.companionSendFailed,
     };
+    if (kDebugMode) debugPrint('Companion send failed: $error');
+    return text;
   }
 
   Future<void> _stop() async {
@@ -2745,7 +2768,10 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     final lines = [
       for (final row in store.messages())
         if (companionScreenLineIn(row['id']! as String, session) && row['character_id'] == role)
-          (at: DateTime.fromMillisecondsSinceEpoch(row['said_at_utc']! as int, isUtc: true), text: row['text']! as String),
+          (
+            at: DateTime.fromMillisecondsSinceEpoch(row['said_at_utc']! as int, isUtc: true),
+            text: row['text']! as String,
+          ),
     ]..sort((a, b) => a.at.compareTo(b.at));
     _savedScreenLines = (key: key, lines: lines);
     return lines;
@@ -3112,9 +3138,26 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
 
   // ── Menu ─────────────────────────────────────────────────────────────────
 
+  Future<void> _chooseLocalMode() async {
+    await ref.read(companionModeProvider.notifier).choose(CompanionMode.full);
+    if (!mounted) return;
+    final runtime = ref.read(localRuntimeProvider);
+    if (runtime.status.phase == RuntimePhase.notInstalled) {
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const LocalInstallPage(useWhenDone: true)));
+      return;
+    }
+    ref.read(activeHostProvider.notifier).select(HostRef.local);
+    if (runtime.status.phase != RuntimePhase.running) {
+      await ref.read(localRuntimeProvider.notifier).start();
+    }
+    if (mounted) await ref.read(mobileModelAccessProvider.notifier).refreshIfNeeded(force: true);
+  }
+
   void _chooseMode() {
     final l10n = context.l10n;
     final light = _light;
+    final local = ref.read(activeHostProvider) == HostRef.local;
     unawaited(
       showAppSheet<void>(
         context,
@@ -3128,6 +3171,19 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
               SheetGroup(
                 margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
                 children: [
+                  SettingsTile(
+                    key: const ValueKey('companion-mode-local'),
+                    icon: AppIcons.engine,
+                    tinted: false,
+                    title: l10n.companionModeLocal,
+                    subtitle: l10n.companionModeLocalHint,
+                    chevron: false,
+                    trailing: !light && local ? const Icon(AppIcons.selected, size: 20) : null,
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      unawaited(_chooseLocalMode());
+                    },
+                  ),
                   for (final (mode, icon, title, hint) in [
                     (
                       CompanionMode.light,
@@ -3143,7 +3199,9 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
                       title: title,
                       subtitle: hint,
                       chevron: false,
-                      trailing: (mode == CompanionMode.light) == light ? const Icon(AppIcons.selected, size: 20) : null,
+                      trailing: (mode == CompanionMode.light) == light && !(local && mode == CompanionMode.full)
+                          ? const Icon(AppIcons.selected, size: 20)
+                          : null,
                       onTap: () {
                         Navigator.of(sheet).pop();
                         unawaited(ref.read(companionModeProvider.notifier).choose(mode));
@@ -3525,7 +3583,11 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
           if (_sessionId != null || hasLightEntries)
             (icon: AppIcons.history, label: l10n.companionLogTitle, onTap: () => run(_openLog, stage: true)),
           if (!_light && _sessionId != null && hasLightEntries)
-            (icon: AppIcons.history, label: l10n.companionLogOnDevice, onTap: () => run(() => _openLog(phone: true), stage: true)),
+            (
+              icon: AppIcons.history,
+              label: l10n.companionLogOnDevice,
+              onTap: () => run(() => _openLog(phone: true), stage: true),
+            ),
           (
             icon: AppIcons.companionVoice,
             label: l10n.companionMenuVoice,
@@ -3996,11 +4058,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
               child:
                   widget.stageBuilder?.call(_stage, events) ??
                   (_spriteActive
-                      ? CompanionSpriteStage(
-                          key: ValueKey(_stageRun),
-                          controller: _stage,
-                          events: events,
-                        )
+                      ? CompanionSpriteStage(key: ValueKey(_stageRun), controller: _stage, events: events)
                       : CompanionStage(
                           key: ValueKey(_stageRun),
                           store: store!,
@@ -4788,12 +4846,14 @@ class _AdaptSheetState extends State<_AdaptSheet> {
                     chevron: false,
                     trailing: Switch(
                       value: _auto ?? true,
-                      onChanged: feelToggle(_auto == null
-                          ? null
-                          : (on) {
-                              setState(() => _auto = on);
-                              unawaited(companionAdaptSetAuto(on));
-                            }),
+                      onChanged: feelToggle(
+                        _auto == null
+                            ? null
+                            : (on) {
+                                setState(() => _auto = on);
+                                unawaited(companionAdaptSetAuto(on));
+                              },
+                      ),
                     ),
                   ),
                 ],

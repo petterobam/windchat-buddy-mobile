@@ -346,8 +346,8 @@ class _CompanionAgentVisit {
   MemoryRow? retrySource;
   // An uncertain Host request may be repeated only on that same session under
   // the same request id. A phone fallback stays on its original phone route.
-  ({String sourceId, HostRef host, String sessionId, String requestId,
-    (String?, String?, String?)? model})? hostAttempt;
+  ({String sourceId, HostRef host, String sessionId, String requestId, (String?, String?, String?)? model})?
+  hostAttempt;
   ({String sourceId, String? page})? phoneAttempt;
   CompanionAgentMemoryTools? retryTools;
   _CompanionFullSession? fullSession;
@@ -853,7 +853,9 @@ class _CompanionAgentVisit {
           key: companionHostKey(hostRef),
           client: client,
           isCurrent: hostCurrent,
-          sessionId: client == null ? null : ref.read(companionSessionsProvider.notifier).ofCharacter(hostRef, characterSourceKey)?.sessionId,
+          sessionId: client == null
+              ? null
+              : ref.read(companionSessionsProvider.notifier).ofCharacter(hostRef, characterSourceKey)?.sessionId,
           ensureSession: () async {
             if (client == null || !hostCurrent()) throw const DshClosedException('Companion Host changed');
             final binding = await ref
@@ -980,7 +982,8 @@ class _CompanionAgentVisit {
         phoneAttempt = null;
       }
       queueExtraction();
-    } on Object catch (error) {
+    } on Object catch (error, stack) {
+      if (kDebugMode) debugPrint('Companion submit failed: $error\n$stack');
       if (current()) failed(error, retry: raw);
     } finally {
       // Fresh foreground work is handed to its original detail route only
@@ -1129,10 +1132,16 @@ class _CompanionAgentVisit {
       );
       owner.changed();
     }
-    final earlier = [for (final event in events) if (event.kind == 'screen') event];
+    final earlier = [
+      for (final event in events)
+        if (event.kind == 'screen') event,
+    ];
     if (earlier.length > 2) {
       final dropped = earlier.sublist(0, earlier.length - 2).toSet();
-      events = [for (final event in events) if (!dropped.contains(event)) event];
+      events = [
+        for (final event in events)
+          if (!dropped.contains(event)) event,
+      ];
     }
     remember('screen', companionScreenNote(said, app: app, scene: scene));
   }

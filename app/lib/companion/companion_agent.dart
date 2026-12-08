@@ -242,9 +242,13 @@ class CompanionAgent extends ChangeNotifier {
           final retry = visit.hostAttempt;
           final phone = CompanionLightMemoryTransport(apiKey: _apiKey, client: _client);
           final failure = _turnFailure(error);
-          final eligible = failure is CompanionHostError && {
-            CompanionHostFailure.disconnected, CompanionHostFailure.unavailable, CompanionHostFailure.modelUnavailable,
-          }.contains(failure.hostFailure);
+          final eligible =
+              failure is CompanionHostError &&
+              {
+                CompanionHostFailure.disconnected,
+                CompanionHostFailure.unavailable,
+                CompanionHostFailure.modelUnavailable,
+              }.contains(failure.hostFailure);
           if (run.phoneRoute || !_current(run) || retry?.sourceId == id || !eligible || !phone.agentConfigured) rethrow;
           run.phoneRoute = true;
           visit.phoneAttempt = (sourceId: id, page: run.assistantPage);
@@ -254,15 +258,16 @@ class CompanionAgent extends ChangeNotifier {
           // The source can still own this room after its Host connection or model retired.
           if (!run.phoneRoute && _turnCurrent(run) && run.modelCurrent?.call() == false) {
             final sameConnection = identical(visit.ref.read(modelSelectionScopeProvider), scope);
-            run.error = CompanionHostError(sameConnection
-                ? CompanionHostFailure.selectionChanged
-                : CompanionHostFailure.disconnected);
+            run.error = CompanionHostError(
+              sameConnection ? CompanionHostFailure.selectionChanged : CompanionHostFailure.disconnected,
+            );
           }
         }
       } else {
         await _loop(run);
       }
-    } on Object catch (error) {
+    } on Object catch (error, stack) {
+      if (kDebugMode) debugPrint('Companion agent round failed: $error\n$stack');
       if (_current(run)) {
         run.error = _turnFailure(error);
       }
@@ -275,12 +280,19 @@ class CompanionAgent extends ChangeNotifier {
 
   CompanionLightError _turnFailure(Object error) => switch (error) {
     CompanionLightError() => error,
-    DshRemoteException(code: 'companion/agent-retry-closed') => const CompanionHostError(CompanionHostFailure.retryClosed),
-    DshRemoteException(code: 'companion/selection-changed') => const CompanionHostError(CompanionHostFailure.selectionChanged),
-    DshRemoteException(code: 'companion/model-unavailable' || 'session/model-unavailable' || 'companion/model-restore-unavailable') =>
-        const CompanionHostError(CompanionHostFailure.modelUnavailable),
-    DshTransportException() || DshClosedException() || DshCarrierLostException() =>
-        const CompanionHostError(CompanionHostFailure.disconnected),
+    DshRemoteException(code: 'companion/agent-retry-closed') => const CompanionHostError(
+      CompanionHostFailure.retryClosed,
+    ),
+    DshRemoteException(code: 'companion/selection-changed') => const CompanionHostError(
+      CompanionHostFailure.selectionChanged,
+    ),
+    DshRemoteException(
+      code: 'companion/model-unavailable' || 'session/model-unavailable' || 'companion/model-restore-unavailable',
+    ) =>
+      const CompanionHostError(CompanionHostFailure.modelUnavailable),
+    DshTransportException() ||
+    DshClosedException() ||
+    DshCarrierLostException() => const CompanionHostError(CompanionHostFailure.disconnected),
     _ => CompanionLightError(CompanionLightFailure.server, '$error'),
   };
 
@@ -420,41 +432,41 @@ class CompanionAgent extends ChangeNotifier {
   List<CompanionAgentToolBinding> _bindings(_CompanionAgentRun run) => [
     for (final binding in run.tools)
       if (!run.phoneRoute || !_sessionOnlyTools.contains(binding.definition.name))
-      (
-        definition: binding.definition,
-        execute: (call) async {
-          // The execution gate is checked for every call, including a
-          // later call in the same already-decoded model response.
-          if (run.externalNoticeContent &&
-              (!CompanionAgentMemoryTools.allowedAfterNotice(call.name) ||
-                  (call.name == 'forget' && !CompanionAgentMemoryTools.pureDeletion(call.input)) ||
-                  (call.name == 'remember' && call.input['card'] != null))) {
-            return const CompanionAgentToolResult(
-              content: '{"applied":false,"code":"memory_change_after_notice","message":"This turn includes a recent event from an external notification. New memories are fine; existing ones cannot be rewritten until the next message."}',
-              isError: true,
-            );
-          }
-          if (!_toolAvailable(run, call)) {
-            return const CompanionAgentToolResult(
-              content: '{"applied":false,"code":"memory_change_after_web","message":"This memory change is unavailable for the rest of this turn after public web content. It was not applied."}',
-              isError: true,
-            );
-          }
-          if (call.name == 'public_lookup') run.externalWebContent = true;
-          if (call.name.startsWith(companionPhoneToolPrefix)) {
-            run.phoneSteps++;
-            // She acts now: what she said before this step is a whole
-            // line, and her presenters read it out as the step happens.
-            if (!_disposed) notifyListeners();
-          } else {
-            run.otherToolUsed = true;
-          }
-          final result = await binding.execute(call);
-          if (result.externalWebContent) run.externalWebContent = true;
-          if (result.externalNoticeContent) _markNoticeContent(run);
-          return result;
-        },
-      ),
+        (
+          definition: binding.definition,
+          execute: (call) async {
+            // The execution gate is checked for every call, including a
+            // later call in the same already-decoded model response.
+            if (run.externalNoticeContent &&
+                (!CompanionAgentMemoryTools.allowedAfterNotice(call.name) ||
+                    (call.name == 'forget' && !CompanionAgentMemoryTools.pureDeletion(call.input)) ||
+                    (call.name == 'remember' && call.input['card'] != null))) {
+              return const CompanionAgentToolResult(
+                content: '{"applied":false,"code":"memory_change_after_notice","message":"This turn includes a recent event from an external notification. New memories are fine; existing ones cannot be rewritten until the next message."}',
+                isError: true,
+              );
+            }
+            if (!_toolAvailable(run, call)) {
+              return const CompanionAgentToolResult(
+                content: '{"applied":false,"code":"memory_change_after_web","message":"This memory change is unavailable for the rest of this turn after public web content. It was not applied."}',
+                isError: true,
+              );
+            }
+            if (call.name == 'public_lookup') run.externalWebContent = true;
+            if (call.name.startsWith(companionPhoneToolPrefix)) {
+              run.phoneSteps++;
+              // She acts now: what she said before this step is a whole
+              // line, and her presenters read it out as the step happens.
+              if (!_disposed) notifyListeners();
+            } else {
+              run.otherToolUsed = true;
+            }
+            final result = await binding.execute(call);
+            if (result.externalWebContent) run.externalWebContent = true;
+            if (result.externalNoticeContent) _markNoticeContent(run);
+            return result;
+          },
+        ),
   ];
 
   Future<void> _loop(_CompanionAgentRun run) async {

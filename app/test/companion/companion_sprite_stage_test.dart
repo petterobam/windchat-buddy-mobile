@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:dsh_app/pets/pet_pack.dart';
+import 'package:dsh_app/pets/pet_signals.dart';
 import 'package:dsh_app/ui/companion/companion_sprite_stage.dart';
 import 'package:dsh_app/ui/companion/companion_stage.dart';
 import 'package:dsh_app/ui/pets/pet_sprite.dart';
@@ -8,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/test_fonts.dart';
 
 void main() {
-  testWidgets('built-in 花小呆 lights up without a Live2D pack and takes stage commands', (tester) async {
+  testWidgets('built-in 花小呆 loads the Utopai pack and takes stage commands', (tester) async {
     final controller = CompanionStageController();
     var ready = false;
     final touched = <String>[];
@@ -33,22 +37,34 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    for (var i = 0; i < 20 && !ready; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
     expect(ready, isTrue);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byType(PetSprite), findsOneWidget);
-    expect(find.byType(CompanionSpriteStage), findsOneWidget);
+    PetSprite sprite() => tester.widget<PetSprite>(find.byType(PetSprite));
+    expect(sprite().pack.id, 'windbuddy-detail');
+    expect(sprite().pack.pixelArt, isTrue);
+    expect(sprite().pack.animations, hasLength(28));
+    expect(sprite().anim.name, 'idle');
+    expect(sprite().anim.frames, hasLength(8));
 
-    controller
-      ..command('mood', {'mood': 'thinking'})
-      ..command('emotion', {'name': 'happy'})
-      ..command('activity', {'name': 'rest'})
-      ..command('pause')
-      ..command('resume')
-      ..command('wake');
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(touched, isEmpty);
+    controller.command('mood', {'mood': 'speaking'});
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(sprite().anim.name, 'speaking');
 
-    for (final (action, animation) in [
+    controller.command('emotion', {'name': 'happy'});
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(sprite().anim.name, 'happy');
+
+    controller.command('activity', {'name': 'snack'});
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(sprite().anim.name, 'snack');
+
+    for (final (action, played) in [
       ('wave', 'wave'),
       ('spin', 'spin'),
       ('dance', 'dance'),
@@ -58,17 +74,48 @@ void main() {
       ('peek', 'peek'),
       ('cheer', 'cheer'),
       ('sit', 'sit'),
-      ('sneeze', 'sneeze'),
+      ('hug', 'hug'),
+      ('sneeze', 'surprised'),
+      ('hop', 'roam-hop'),
     ]) {
       controller.command('action', {'name': action});
       await tester.pump(const Duration(milliseconds: 16));
-      expect(tester.widget<PetSprite>(find.byType(PetSprite)).anim.name, animation, reason: action);
+      expect(sprite().anim.name, played, reason: action);
     }
 
-    final gesture = find.ancestor(of: find.byType(PetSprite), matching: find.byType(GestureDetector)).first;
-    await tester.tap(gesture);
+    await tester.tap(find.byType(PetSprite));
     await tester.pump(const Duration(milliseconds: 500));
     expect(touched, isNotEmpty);
     expect(touched.first, anyOf('face:pat', 'body:pat'));
+  });
+
+  testWidgets('keeps the loading state until the pack resolves', (tester) async {
+    final controller = CompanionStageController();
+    final pending = Completer<PetPack>();
+    final events = CompanionStageEvents(
+      onReady: () {},
+      onFailed: (why) => fail(why),
+      onTouch: (_, _) {},
+      onWake: () {},
+      onMood: (_) {},
+      onObject: (_) {},
+      onActivity: (_) {},
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [petPackProvider.overrideWith((ref, id) => pending.future)],
+        child: MaterialApp(
+          theme: withTestFonts(ThemeData.light()),
+          home: Scaffold(
+            body: CompanionSpriteStage(controller: controller, events: events),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(PetSprite), findsNothing);
   });
 }

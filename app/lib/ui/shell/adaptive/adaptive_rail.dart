@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/connection_state.dart' show hostNameProvider;
 import '../../../state/hosts_state.dart' show activeHostProvider;
-import '../../../state/web_workspace_state.dart';
 import '../../chat/chat_header.dart';
 import '../../common/status_dot.dart';
 import '../../remote/host_status.dart';
@@ -93,27 +92,6 @@ class AdaptiveRail extends ConsumerWidget {
                     icon: AppIcons.search,
                     tooltip: l10n.shellSearchChats,
                     onPressed: onSearch,
-                  ),
-                  gap,
-                  GlassIconButton(
-                    key: const ValueKey('rail-messages'),
-                    icon: AppIcons.chat,
-                    tooltip: l10n.webWorkspaceMessages,
-                    onPressed: () => ref.read(webWorkspaceProvider.notifier).toggle(WebWorkspaceSurface.messages),
-                  ),
-                  gap,
-                  GlassIconButton(
-                    key: const ValueKey('rail-meetings'),
-                    icon: AppIcons.call,
-                    tooltip: l10n.webWorkspaceMeetings,
-                    onPressed: () => ref.read(webWorkspaceProvider.notifier).toggle(WebWorkspaceSurface.meetings),
-                  ),
-                  gap,
-                  GlassIconButton(
-                    key: const ValueKey('rail-documents'),
-                    icon: AppIcons.document,
-                    tooltip: l10n.webWorkspaceDocuments,
-                    onPressed: () => ref.read(webWorkspaceProvider.notifier).toggle(WebWorkspaceSurface.documents),
                   ),
                 ],
               ),

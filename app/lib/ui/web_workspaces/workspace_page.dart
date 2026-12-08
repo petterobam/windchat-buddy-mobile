@@ -38,19 +38,26 @@ class WebWorkspacePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(windChatAuthProvider);
     final user = auth.value?.user;
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surface,
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            _WorkspaceHeader(surface: surface, onMenu: onMenu, onClose: onClose),
-            Expanded(
-              child: user == null
-                  ? const _LoginRequired()
-                  : _WorkspaceWebView(key: ValueKey('${surface.id}:${user.id}'), surface: surface),
-            ),
-          ],
+    // The hosted web surfaces own their scrolling and composer layout, but the
+    // native shell must shrink their viewport when the software keyboard opens.
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              _WorkspaceHeader(surface: surface, onMenu: onMenu, onClose: onClose),
+              Expanded(
+                child: user == null
+                    ? const _LoginRequired()
+                    : _WorkspaceWebView(key: ValueKey('${surface.id}:${user.id}'), surface: surface),
+              ),
+            ],
+          ),
         ),
       ),
     );

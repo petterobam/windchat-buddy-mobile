@@ -145,7 +145,10 @@ void main() {
       await loaded(c);
       final hosts = c.read(hostsProvider.notifier);
       final config = sampleSsh.copyWith(dshMode: SshDshMode.attachOnly, remotePort: 4080);
-      await hosts.saveSsh(config, secrets: const SshSecrets(password: 'pw', attachToken: 'synthetic-token'));
+      await hosts.saveSsh(
+        config,
+        secrets: const SshSecrets(password: 'pw', attachToken: 'synthetic-token'),
+      );
       final raw = (await SharedPreferences.getInstance()).getString(HostsController.prefsKey)!;
       expect(raw, isNot(contains('synthetic-token')));
       expect((await hosts.loadSecrets(config.id)).attachToken, 'synthetic-token');
@@ -449,7 +452,7 @@ void main() {
       expect(c.read(relayBackendProvider), isA<DshRemoteRelayBackend>());
       final state = await c.read(relayAccountProvider.future);
       expect(state.available, isTrue);
-      expect(state.server, 'remote.huacemedia.com');
+      expect(state.server, 'chat.huacemedia.com');
       expect(state.signedIn, isFalse);
     });
 

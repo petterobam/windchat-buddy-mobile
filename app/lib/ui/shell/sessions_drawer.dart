@@ -47,7 +47,6 @@ import '../share/share_entry.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../web/mode_home.dart';
-import '../web_workspaces/workspace_menu.dart';
 import '../workspace/text_prompt.dart';
 import '../workspace/workspace_switcher.dart';
 import '../workspace/workspaces_page.dart';
@@ -124,11 +123,6 @@ class SessionsDrawer extends ConsumerWidget {
       onClose();
     }
 
-    void openWorkspace(WebWorkspaceSurface surface) {
-      ref.read(webWorkspaceProvider.notifier).open(surface);
-      onClose();
-    }
-
     void manageWorkspaces() {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage()));
       // Close once the page covers us, so "back" lands on the chat.
@@ -202,7 +196,6 @@ class SessionsDrawer extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
         onDetails: () => onOpen(DrawerDestination.engine),
       ),
-      WebWorkspaceMenu(onSelected: openWorkspace),
       SessionSearchBar(
         onClose: onClose,
         trailing: switcher

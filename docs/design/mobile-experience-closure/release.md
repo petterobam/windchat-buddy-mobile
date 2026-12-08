@@ -65,3 +65,22 @@
 - 本机运行时载荷：已验证，`runtime.zip` 48,279,443 字节，6 个 framework、5 个 phone 文件完整。
 - 花小呆：逻辑画布从 `46×48` 提升到 `138×144`，动画从 19 组增加到 29 组；新增挥手、转圈、跳舞、伸懒腰、打哈欠、害羞、探头、欢呼、坐下和打喷嚏。
 - 仍存在的上传警告：当前使用 iOS 26.5 SDK；Apple 要求 2027 年 4 月起改用 iOS 27 SDK，不影响本次 TestFlight。
+
+
+## 0.1.4 TestFlight（2026-12-07）
+
+- 版本：`0.1.4`
+- Build：`2030490782`
+- App Store Connect Build ID / Delivery UUID：`1337d51d-7af3-4637-8d65-8b8e2f2ced6d`
+- Archive：`app/build/ios/archive/Runner.xcarchive`
+- IPA：`dist/mobile/0.1.4/ios/windchat-buddy-mobile-0.1.4.ipa`
+- IPA SHA-256：`afdd1a8e4fed92a1835781d802b270ed4fe481185219ad7fef882f5d9e924a36`
+- 上传：`altool` 返回 `UPLOAD SUCCEEDED`，1 条 SDK 未来要求警告
+- 处理状态：`VALID`
+- Build audience：`APP_STORE_ELIGIBLE`
+- 出口合规：`usesNonExemptEncryption=false`
+- 内部 TestFlight 组：`Wind Buddy Internal`
+- 内部构建状态：`IN_BETA_TESTING`
+- 本机运行时载荷：已验证，`runtime.zip` 48,279,443 字节，6 个 framework、5 个 phone 文件完整。
+- 本版内容：酒馆华策默认模型、4 位内置角色、伙伴小屋本机模式、高清花小呆与实时表情/动作。
+- 上传警告：使用 iOS 26.5 SDK；Apple 要求 2027 年 4 月起改用 iOS 27 SDK，不影响本次 TestFlight。

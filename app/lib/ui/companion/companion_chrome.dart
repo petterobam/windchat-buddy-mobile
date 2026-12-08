@@ -924,6 +924,22 @@ class CompanionPixelWhale extends ConsumerWidget {
   }
 }
 
+/// Her approved high-resolution brand illustration for first-run, loading and
+/// failure surfaces. The animated room uses the layered face/body stage.
+class CompanionDetailedMascot extends StatelessWidget {
+  const CompanionDetailedMascot({super.key, this.bodyHeight = 92});
+
+  final double bodyHeight;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/brand/windbuddy-mark.png',
+    height: bodyHeight,
+    fit: BoxFit.contain,
+    filterQuality: FilterQuality.high,
+  );
+}
+
 /// First run, and the way back when she couldn't load: a picture, one sentence,
 /// one button.
 class CompanionWelcome extends StatelessWidget {
@@ -972,7 +988,7 @@ class CompanionWelcome extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CompanionPixelWhale(state: state),
+                  const CompanionDetailedMascot(bodyHeight: 120),
                   const SizedBox(height: 28),
                   Text(
                     title,
@@ -1070,7 +1086,7 @@ class CompanionArriving extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CompanionPixelWhale(bodyHeight: 64),
+          const CompanionDetailedMascot(bodyHeight: 92),
           const SizedBox(height: 14),
           Text(
             context.l10n.companionArriving,

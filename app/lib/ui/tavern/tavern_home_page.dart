@@ -38,6 +38,7 @@ import 'tavern_regex_page.dart';
 import 'tavern_scripts_page.dart';
 import 'tavern_quick_replies_page.dart';
 import 'tavern_settings_page.dart';
+import 'tavern_starter_page.dart';
 import 'tavern_arrive.dart';
 import 'tavern_widgets.dart';
 
@@ -119,6 +120,8 @@ class _TavernHomePageState extends ConsumerState<TavernHomePage> with SingleTick
     unawaited(navigator.push(TavernCharacterPage.route(character.id)));
     unawaited(navigator.push(TavernCharacterEditPage.route(character.id)));
   }
+
+  Future<void> _browseStarters() => Navigator.of(context).push(TavernStarterPage.route());
 
   /// Imports the sample card and opens it, as an imported card would be.
   Future<void> _trySample() async {
@@ -234,24 +237,29 @@ class _TavernHomePageState extends ConsumerState<TavernHomePage> with SingleTick
             action: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // A conversation DeepSeek's own app won't continue, carried
-                // over: what most people arriving at an empty shelf came for.
-                OutlinedButton(
-                  key: const ValueKey('tavern-empty-deepseek'),
-                  onPressed: () => unawaited(takeInDeepSeekExport(context, ref)),
-                  style: OutlinedButton.styleFrom(
+                // The fastest way in: four complete cards, no file or key.
+                FilledButton.tonal(
+                  key: const ValueKey('tavern-browse-starters'),
+                  onPressed: () => unawaited(_browseStarters()),
+                  style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 44),
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                   ),
-                  child: Text(l10n.tavernImportFromDeepSeek),
+                  child: Text(l10n.tavernStarterBrowse),
                 ),
                 const SizedBox(height: 4),
+                TextButton(
+                  key: const ValueKey('tavern-empty-deepseek'),
+                  onPressed: () => unawaited(takeInDeepSeekExport(context, ref)),
+                  child: Text(l10n.tavernImportFromDeepSeek),
+                ),
                 TextButton(
                   key: const ValueKey('tavern-empty-import'),
                   onPressed: () => unawaited(_import()),
                   child: Text(l10n.tavernImport),
                 ),
-                // A card to start from before you have your own.
+                // The original single-card demo remains available for tests and
+                // for anyone who wants the smallest possible example.
                 TextButton(
                   key: const ValueKey('tavern-try-sample'),
                   onPressed: () => unawaited(_trySample()),
@@ -458,6 +466,13 @@ class _TavernHomePageState extends ConsumerState<TavernHomePage> with SingleTick
         children: [
           SettingsSection(
             children: [
+              SettingsTile(
+                key: const ValueKey('tavern-library-starters'),
+                icon: AppIcons.featured,
+                title: l10n.tavernStarterTitle,
+                subtitle: l10n.tavernStarterLibraryHint,
+                onTap: () => unawaited(_browseStarters()),
+              ),
               SettingsTile(
                 key: const ValueKey('tavern-library-presets'),
                 icon: AppIcons.article,

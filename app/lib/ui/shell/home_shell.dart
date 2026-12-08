@@ -47,6 +47,7 @@ import '../theme/theme.dart';
 import '../update/update_launch_check.dart';
 import '../wallpaper/wallpaper_backdrop.dart';
 import '../web/dsh_web_launcher.dart';
+import '../web_workspaces/workspace_bottom_bar.dart';
 import '../web_workspaces/workspace_page.dart';
 import '../meetings/meeting_companion_page.dart';
 import 'adaptive/adaptive_layout.dart';
@@ -400,29 +401,36 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                             layout: layout,
                             // Stored choices arriving at launch snap into place.
                             animate: prefs.loaded,
-                            body: workspace == null
-                                ? RawGestureDetector(
-                                    // translucent: join the hit chain without swallowing taps
-                                    // meant for the chat; wraps the whole chat column so empty
-                                    // areas still drag. Not 对话详情 beside it: its tabs swipe.
-                                    // No drawer to pull while the sidebar shows.
-                                    behavior: HitTestBehavior.translucent,
-                                    gestures: {
-                                      if (!sidebar) ..._drawerGestures,
-                                      if (quickPanelOn) ..._quickPanelGestures,
-                                    },
-                                    child: chat,
-                                  )
-                                : workspace == WebWorkspaceSurface.meetings
-                                ? MeetingCompanionPage(
-                                    onMenu: _onMenu,
-                                    onClose: () => ref.read(webWorkspaceProvider.notifier).close(),
-                                  )
-                                : WebWorkspacePage(
-                                    surface: workspace,
-                                    onMenu: _onMenu,
-                                    onClose: () => ref.read(webWorkspaceProvider.notifier).close(),
-                                  ),
+                            body: Column(
+                              children: [
+                                Expanded(
+                                  child: workspace == null
+                                      ? RawGestureDetector(
+                                          // translucent: join the hit chain without swallowing taps
+                                          // meant for the chat; wraps the whole chat column so empty
+                                          // areas still drag. Not 对话详情 beside it: its tabs swipe.
+                                          // No drawer to pull while the sidebar shows.
+                                          behavior: HitTestBehavior.translucent,
+                                          gestures: {
+                                            if (!sidebar) ..._drawerGestures,
+                                            if (quickPanelOn) ..._quickPanelGestures,
+                                          },
+                                          child: chat,
+                                        )
+                                      : workspace == WebWorkspaceSurface.meetings
+                                      ? MeetingCompanionPage(
+                                          onMenu: _onMenu,
+                                          onClose: () => ref.read(webWorkspaceProvider.notifier).close(),
+                                        )
+                                      : WebWorkspacePage(
+                                          surface: workspace,
+                                          onMenu: _onMenu,
+                                          onClose: () => ref.read(webWorkspaceProvider.notifier).close(),
+                                        ),
+                                ),
+                                if (MediaQuery.viewInsetsOf(context).bottom == 0) const WorkspaceBottomBar(),
+                              ],
+                            ),
                             sidebar: SessionsDrawer(
                               key: const ValueKey('persistent-sidebar'),
                               // It stays: picking a conversation just shows it.
