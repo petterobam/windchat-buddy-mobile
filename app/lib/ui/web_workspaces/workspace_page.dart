@@ -144,9 +144,10 @@ class _WorkspaceWebViewState extends ConsumerState<_WorkspaceWebView> {
   bool _loading = true;
   bool _firstLoadFinished = false;
   bool _injected = false;
+  bool _recoveringAuth = false;
   bool _trustedPage = true;
   String? _error;
-  final int _attempt = 0;
+  int _attempt = 0;
 
   @override
   void initState() {
@@ -154,18 +155,39 @@ class _WorkspaceWebViewState extends ConsumerState<_WorkspaceWebView> {
     _session = _prepare();
   }
 
-  Future<_WorkspaceSession> _prepare() async {
+  Future<_WorkspaceSession> _prepare({bool forceRefresh = false}) async {
+    final accessToken = await ref.read(windChatAuthProvider.notifier).validAccessToken(forceRefresh: forceRefresh);
     final stored = await ref.read(windChatSessionStoreProvider).read();
-    if (stored == null) throw const _WorkspaceSessionMissing();
+    if (stored == null || accessToken == null || accessToken.isEmpty) {
+      throw const _WorkspaceSessionMissing();
+    }
     final identity = await ref.read(mobileIdentityStoreProvider).readOrCreate();
+    final user = ref.read(windChatAuthProvider).value?.user ?? stored.user;
+    final cacheScope = user == null ? 'user-unknown' : 'user-${user.id}';
     return _WorkspaceSession(
       tokens: stored.tokens,
       target: WebWorkspaceIdentity.uriFor(
         widget.surface,
         deviceId: identity.deviceId,
         installationId: identity.installationId,
+        cacheScope: cacheScope,
+        accessToken: accessToken,
+        refreshToken: stored.tokens.refreshToken,
       ),
     );
+  }
+
+  void _rebuild({required bool forceRefresh}) {
+    if (!mounted) return;
+    setState(() {
+      _error = null;
+      _loading = true;
+      _controller = null;
+      _firstLoadFinished = false;
+      _injected = false;
+      _attempt += 1;
+      _session = _prepare(forceRefresh: forceRefresh);
+    });
   }
 
   @override
@@ -190,14 +212,7 @@ class _WorkspaceWebViewState extends ConsumerState<_WorkspaceWebView> {
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => setState(() {
-                      _error = null;
-                      _loading = true;
-                      _session = _prepare();
-                    }),
-                    child: Text(l10n.webWorkspaceRetry),
-                  ),
+                  FilledButton(onPressed: () => _rebuild(forceRefresh: true), child: Text(l10n.webWorkspaceRetry)),
                 ],
               ),
             ),
@@ -228,13 +243,7 @@ class _WorkspaceWebViewState extends ConsumerState<_WorkspaceWebView> {
                           Text(error, textAlign: TextAlign.center),
                           const SizedBox(height: 16),
                           FilledButton(
-                            onPressed: () {
-                              setState(() {
-                                _error = null;
-                                _loading = true;
-                              });
-                              unawaited(_controller?.reload());
-                            },
+                            onPressed: () => _rebuild(forceRefresh: true),
                             child: Text(l10n.webWorkspaceRetry),
                           ),
                         ],
@@ -273,6 +282,21 @@ class _WorkspaceWebViewState extends ConsumerState<_WorkspaceWebView> {
               unawaited(_adoptTokens(message.message));
             },
           )
+          ..addJavaScriptChannel(
+            'WindBuddyWorkspaceAuth',
+            onMessageReceived: (message) {
+              if (!_trustedPage || _recoveringAuth) return;
+              try {
+                final value = jsonDecode(message.message);
+                if (value is Map && value['type'] == 'auth_required') {
+                  _recoveringAuth = true;
+                  _rebuild(forceRefresh: true);
+                }
+              } catch (_) {
+                // Ignore malformed bridge messages from the embedded page.
+              }
+            },
+          )
           ..setNavigationDelegate(
             NavigationDelegate(
               onNavigationRequest: (request) {
@@ -300,7 +324,7 @@ class _WorkspaceWebViewState extends ConsumerState<_WorkspaceWebView> {
                 final uri = Uri.tryParse(url);
                 if (!_firstLoadFinished && uri?.host == 'chat.huacemedia.com') {
                   _firstLoadFinished = true;
-                  unawaited(_injectAndReload(session));
+                  unawaited(_installTokenBridge(session));
                   return;
                 }
                 if (_injected) setState(() => _loading = false);
@@ -318,7 +342,7 @@ class _WorkspaceWebViewState extends ConsumerState<_WorkspaceWebView> {
     return controller;
   }
 
-  Future<void> _injectAndReload(_WorkspaceSession session) async {
+  Future<void> _installTokenBridge(_WorkspaceSession session) async {
     final controller = _controller;
     if (controller == null || _injected) return;
     _injected = true;
@@ -344,15 +368,33 @@ class _WorkspaceWebViewState extends ConsumerState<_WorkspaceWebView> {
     final tokenScript =
         '''
 (() => {
-  localStorage.setItem('access_token', ${jsonEncode(session.tokens.accessToken)});
-  localStorage.setItem('refresh_token', ${jsonEncode(session.tokens.refreshToken)});
+  const access = ${jsonEncode(session.tokens.accessToken)};
+  const refresh = ${jsonEncode(session.tokens.refreshToken)};
+  const existingAccess = localStorage.getItem('access_token') || '';
+  const existingRefresh = localStorage.getItem('refresh_token') || '';
+  if (existingAccess && existingRefresh) {
+    if (existingAccess !== access || existingRefresh !== refresh) {
+      window.WindBuddyTokenSync?.postMessage(JSON.stringify({
+        access_token: existingAccess,
+        refresh_token: existingRefresh,
+      }));
+    }
+    return false;
+  }
+  localStorage.setItem('access_token', access);
+  localStorage.setItem('refresh_token', refresh);
+  window.location.reload();
   return true;
 })()
 ''';
     try {
       await controller.runJavaScript(syncScript);
       await controller.runJavaScript(tokenScript);
-      await controller.loadRequest(session.target);
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _recoveringAuth = false;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() {

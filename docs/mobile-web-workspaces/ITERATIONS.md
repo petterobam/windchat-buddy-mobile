@@ -73,3 +73,12 @@
 - 原生 WebView 在软键盘弹出时按 `viewInsets.bottom` 收缩，避免输入框和发送按钮被键盘覆盖。
 - 前端 TypeScript 检查通过，190 项前端测试通过；Flutter 全量分析无问题，底部导航与工作区状态定向测试通过。
 - 生产前端已部署；Android 真机断连前验证文档列表、设置 Sheet、文档正文详情，以及消息表情包和长按操作 Sheet。iOS 26.5 Simulator 验证消息工作区加载、底部导航和表情包长按操作 Sheet。会议工作区与 iOS 文档工作区仍需后续设备回归。
+
+### 嵌入认证与缓存兜底（2026-12-08）
+
+- Web 认证启动器支持从一次性 URL fragment 读取 access/refresh token，写入 localStorage 后立即从地址栏和历史记录中移除；移动端不再把 token 放进会发送到服务器的 query。
+- WebView 通过 `WindBuddyWorkspaceAuth` 桥接 401：原生端强制刷新旋转 token、重建 WebView 并重新加载，而不是先清空登录态后留下重试页。
+- token 回写桥会在页面加载后比较 WebView 与原生 token；Web 端先完成刷新时，新 token 会回写原生安全存储，避免下次打开使用旧 refresh token。
+- 消息和文档增加账号隔离的 localStorage 缓存，`cache_scope` 使用当前有风用户 ID。接口网络失败但页面资源已加载时，优先展示最近缓存并明确提示处于离线缓存状态。
+- Web 端 194 项测试、TypeScript 检查和生产 Vite 构建通过；移动端 Flutter 全量分析及工作区定向测试通过。
+- Android 真机安装 `0.1.4 (2030492289)` 后验证消息、文档工作区均能通过一次 token bootstrap 正常加载，URL 日志中不再出现 token。
