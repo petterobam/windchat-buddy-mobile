@@ -8,16 +8,17 @@
 - 首次进入没有可用的默认角色素材。
 - 用户会被带到导入 Live2D 包或创意工坊。
 
-工作区已经生成花小呆像素宠物包：
+工作区已有两套花小呆素材：
 
 - `app/assets/pets/windbuddy/`
-- 约 344 KB
-- 29 组高密度动画
-- 包含 `idle`、`thinking`、`typing`、`sleeping`、`happy`、拖拽和点击反应等
+- 约 344 KB，29 组动画，继续服务聊天页桌宠、Android 悬浮窗和 iOS 画中画。
+- `app/assets/pets/windbuddy-detail/`
+- 约 5.1 MB，28 组动画、224 帧，作为伙伴小屋的全屏默认形象。
+- `idle`、聆听、思考、说话、输入、开心、欢呼、挥手、跳舞、转圈、伸懒腰、打哈欠、害羞、探头、惊讶、难过、睡觉、起床、坐下、零食、玩球、提醒、错误、搬运、拖拽、拥抱和漫游跳跃均有独立连续动作。
 
 ## 方案
 
-新增 `CompanionSpriteStage`，直接复用现有 `PetSprite` 和 `windbuddy` 包作为伙伴小屋默认形象。
+新增 `CompanionSpriteStage`，直接复用现有 `PetSprite` 和 `windbuddy-detail` 包作为伙伴小屋默认形象。
 
 关键边界：
 
@@ -57,11 +58,21 @@ sprite 舞台同时提供三个可点击小道具：零食、泡泡球、休息�
 - Android 悬浮窗与 iOS 画中画继续使用同一像素包。
 
 
-## 2026-12-07 清晰化与动态表情
+## 2026-12-08 Utopai 生成动画包
 
-像素包继续服务于聊天页桌宠、Android 悬浮窗和 iOS 画中画；伙伴小屋改用独立的清晰舞台：
+上一版伙伴小屋用 Flutter 实时绘制表情和位移，虽然清晰，但动作连续性和角色细节不足；测试生成的 3D 毛绒版本又与原始像素身份不一致。因此伙伴小屋改用有风 Buddy 内置的 **Utopai Pai Image** 生成动画：
 
-- 使用 `assets/brand/source/windbuddy-mascot-master.png` 派生的透明毛绒身体，不再把低分辨率像素帧放大到整屏。
-- 面部由 Flutter 实时绘制：眼睛、眉毛、嘴型、腮红和高光都按矢量坐标绘制，支持眨眼、说话口型和多种情绪。
-- 表情图标使用系统 Emoji 作为清晰的语义提示；动作由连续弹簧式位移、旋转、挤压和漂浮粒子完成，包括挥手、跳舞、转圈、欢呼、害羞、探头、打哈欠和睡觉。
-- 高分辨率身体图由 `app/tool/make_windbuddy_companion_art.py` 确定性生成，平台不需要网络或额外下载。
+- 在对话的「生成」页选择 `pai-image`，以原始像素花小呆的单帧为参考，逐动作生成 4×2 八帧 sprite sheet。
+- 生成后去除纯绿背景和模型附带的英文阶段说明，并按统一 344×384 单元格、脚底线和留白重建图集。
+- `app/tool/pet_src/windbuddy-utopai/raw/` 保存 28 张 Utopai 原始输出，`app/tool/build_windbuddy_utopai_pack.py` 负责确定性后处理。
+- 最终包是 `pixelArt: true`，保留原始像素块、花瓣配色、红身体和深色描边；不再使用 Flutter 手绘脸、Emoji 或弹簧位移。
+- 图集随 App 打包，iOS 与 Android 共用同一套 `PetSprite`；离线、无首启下载，也不依赖 Utopai 网络。
+
+重新构建：
+
+```bash
+cd app
+/Users/oyjie/ComfyUI/.venv/bin/python tool/build_windbuddy_utopai_pack.py \
+  --source-dir tool/pet_src/windbuddy-utopai/raw \
+  --out assets/pets/windbuddy-detail
+```

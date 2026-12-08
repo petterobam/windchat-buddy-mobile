@@ -96,6 +96,7 @@
 | [assets/windbuddy-plugin.png](assets/windbuddy-plugin.png) | 电脑端连接插件图标 |
 | [assets/windbuddy-icon-night.png](assets/windbuddy-icon-night.png) | 深蓝备用图标 |
 | `app/assets/pets/windbuddy/` | 花小呆像素宠物动画包（聊天页、Android 悬浮窗、iOS 画中画共用） |
+| `app/assets/pets/windbuddy-detail/` | 伙伴小屋 28 组、224 帧 Utopai 生成像素动画包（iOS/Android 共用） |
 
 移动端源文件位于 `app/assets/brand/`。栅格主稿由 MaaS 生图模型 `openai/gpt-image-2` 依据项目方提供的花小呆与华策印章参考图生成，保存在 `app/assets/brand/source/`；`app/tool/make_windbuddy_brand.py` 只做裁切、留白、插件徽章和平台尺寸派生，不调用网络。
 
@@ -107,12 +108,16 @@ python3 app/tool/make_windbuddy_brand.py
 
 ## 7. 后续替换原则
 
-伙伴小屋使用同一品牌母版派生清晰毛绒身体，面部和动作在 Flutter 中实时绘制；对应的内置角色封面与四张 CHARX 卡也由同一脚本生成：
+伙伴小屋动画由有风 Buddy 的「生成」页调用内置 **Utopai Pai Image**（`pai-image`）制作：以原始像素花小呆单帧为参考，每个动作生成一张 4×2 八帧图集，再去除模型附带的英文说明并统一脚底线、留白和透明背景。原始输出保存在 `app/tool/pet_src/windbuddy-utopai/raw/`，最终 28 组动作写入 `app/assets/pets/windbuddy-detail/`。重新构建：
 
 ```bash
 cd app
-python3 tool/make_windbuddy_companion_art.py
+/Users/oyjie/ComfyUI/.venv/bin/python tool/build_windbuddy_utopai_pack.py \
+  --source-dir tool/pet_src/windbuddy-utopai/raw \
+  --out assets/pets/windbuddy-detail
 ```
+
+对应的内置角色封面与四张 CHARX 卡仍由 `python3 tool/make_windbuddy_companion_art.py` 生成；该脚本不再负责伙伴小屋运行时形象。
 
 聊天输入框上方默认显示的花小呆宠物包由 `app/tool/make_windbuddy_pet.py` 从 `windbuddy-mark.png` 确定性生成，包含 idle、思考、输入、完成、提醒、睡眠、拖拽、挥手、转圈、跳舞、伸懒腰、打哈欠、害羞、探头、欢呼、坐下和打喷嚏等 29 组高密度像素动画。重新生成：
 

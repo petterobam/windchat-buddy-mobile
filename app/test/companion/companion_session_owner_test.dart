@@ -71,6 +71,19 @@ class _Lists extends SessionsController {
   Future<void> refresh() async {}
 }
 
+/// The dependency the production controller has: its build listens to the
+/// companion filter, which watches CompanionSessions.
+class _FilterListeningLists extends SessionsController {
+  @override
+  Future<List<SessionSummary>> build() async {
+    ref.listen(companionSessionFilterProvider, (_, _) {});
+    return const [];
+  }
+
+  @override
+  Future<void> refresh() async {}
+}
+
 class _Workspaces extends WorkspacesController {
   @override
   WorkspacesState build() => const WorkspacesState();
@@ -101,14 +114,14 @@ class _Phone extends PhoneChannel {
 }
 
 class _Room {
-  _Room() {
+  _Room({bool filterListeningSessions = false}) {
     add(HostRef.local, a);
     add(bHost, b);
     container = ProviderContainer(
       overrides: [
         activeHostProvider.overrideWith(() => host),
         activeConnectionProvider.overrideWith((ref) => AsyncData(connections[ref.watch(activeHostProvider)])),
-        sessionsProvider.overrideWith(_Lists.new),
+        sessionsProvider.overrideWith(filterListeningSessions ? _FilterListeningLists.new : _Lists.new),
         workspacesProvider.overrideWith(_Workspaces.new),
         workspacePrefsProvider.overrideWith(() => selection),
         localRuntimeProvider.overrideWith(_Runtime.new),
@@ -202,6 +215,15 @@ void main() {
     expect(room.sessions.of(HostRef.local), same(whale));
   });
 
+  test('creating a companion session never reads the filter-listening sessions provider', () async {
+    final room = _Room(filterListeningSessions: true);
+    await room.loaded();
+    const role = 'import:first-send-before-list';
+    final binding = await room.sessions.ensureForCharacter(role);
+    expect(binding.sessionId, 'a-created');
+    expect(room.sessions.ofCharacter(HostRef.local, role)?.sessionId, 'a-created');
+  });
+
   test('a new conversation archives only the current role after its in-flight creation', () async {
     _savedA();
     final room = _Room();
@@ -226,7 +248,8 @@ void main() {
     expect((await first).sessionId, 'previous-role');
     expect((await fresh).sessionId, 'fresh-role');
     expect(room.a.argsOf('workspace/archiveSession').single['request'], {
-      'sessionId': 'previous-role', 'stopActivity': false,
+      'sessionId': 'previous-role',
+      'stopActivity': false,
     });
     expect(room.sessions.of(HostRef.local)?.sessionId, 'a-existing');
     expect(room.sessions.ofCharacter(HostRef.local, other)?.sessionId, 'other-still-live');
@@ -251,13 +274,21 @@ void main() {
       entered.complete();
       return archive.future;
     };
-    final result = _outcome(room.sessions.startNewForCharacter(
-      companionBundledCharacterKey, memoryArchiveId: 'phone', memoryControlRevision: 0,
-    ));
+    final result = _outcome(
+      room.sessions.startNewForCharacter(
+        companionBundledCharacterKey,
+        memoryArchiveId: 'phone',
+        memoryControlRevision: 0,
+      ),
+    );
     await entered.future.timeout(const Duration(seconds: 5));
     room.host.change(_Room.bHost);
     room.container.read(activeConnectionProvider);
-    archive.complete(const RpcOk({'archivedSessionIds': ['a-existing']}));
+    archive.complete(
+      const RpcOk({
+        'archivedSessionIds': ['a-existing'],
+      }),
+    );
     expect(await result, isA<DshClosedException>());
     expect(room.b.calls, isEmpty);
     expect(room.a.argsOf('session/create'), isEmpty);
@@ -273,14 +304,16 @@ void main() {
       entered.complete();
       return created.future;
     };
-    final retiring = _outcome(room.sessions.startNewForCharacter(
-      'pack:first', memoryArchiveId: 'phone', memoryControlRevision: 0,
-    ));
+    final retiring = _outcome(
+      room.sessions.startNewForCharacter('pack:first', memoryArchiveId: 'phone', memoryControlRevision: 0),
+    );
     await entered.future.timeout(const Duration(seconds: 5));
     // The actual visit calls retirePending synchronously in updateCharacter.
     room.sessions.retirePending();
     final next = await room.sessions.startNewForCharacter(
-      'pack:next', memoryArchiveId: 'phone', memoryControlRevision: 0,
+      'pack:next',
+      memoryArchiveId: 'phone',
+      memoryControlRevision: 0,
     );
     created.complete(const RpcOk({'sessionId': 'late-first'}));
     expect(await retiring, isA<DshClosedException>());
@@ -300,7 +333,8 @@ void main() {
     final selected = await room.sessions.ensure();
     expect(selected.sessionId, pending.sessionId);
     expect(selected.inlinePersona, isFalse);
-    room.a.held['session/projections'] = (_) async => const RpcError(DshRemoteException('session/forbidden', 'private'));
+    room.a.held['session/projections'] = (_) async =>
+        const RpcError(DshRemoteException('session/forbidden', 'private'));
     expect(await _outcome(room.sessions.ensure()), isA<DshRemoteException>());
     expect(room.a.argsOf('session/create'), hasLength(1));
     expect(room.a.argsOf('workspace/archiveSession'), isEmpty);
@@ -372,8 +406,7 @@ void main() {
     expect(room.sessions.of(HostRef.local)?.sessionId, 'a-created');
     expect(room.sessions.of(HostRef.local)?.memoryControlRevision, 3);
 
-    room.a.held['workspace/archiveSession'] = (_) async =>
-        RpcError(DshRemoteException('session/not-found', 'gone'));
+    room.a.held['workspace/archiveSession'] = (_) async => RpcError(DshRemoteException('session/not-found', 'gone'));
     final replacement = await room.sessions.ensure(memoryArchiveId: 'phone-archive', memoryControlRevision: 4);
     expect(replacement.sessionId, 'a-created');
     expect(replacement.memoryArchiveId, 'phone-archive');
@@ -387,7 +420,11 @@ void main() {
     expect(room.a.argsOf('workspace/archiveSession'), hasLength(4));
     expect(room.a.argsOf('session/create'), hasLength(2));
     room.sessions.retirePending();
-    archive.complete(const RpcOk({'archivedSessionIds': ['a-created']}));
+    archive.complete(
+      const RpcOk({
+        'archivedSessionIds': ['a-created'],
+      }),
+    );
     expect(await pending, isA<DshClosedException>());
     expect(room.a.argsOf('session/create'), hasLength(2));
     expect(room.sessions.of(HostRef.local), same(replacement));
@@ -580,11 +617,7 @@ void main() {
     expect(reused, same(binding));
     expect(reused.memoryArchiveId, 'phone-archive');
     expect(reused.memoryControlRevision, 2);
-    expect(room.a.calls.map((call) => call.$1), [
-      'session/projections',
-      'session/projections',
-      'session/projections',
-    ]);
+    expect(room.a.calls.map((call) => call.$1), ['session/projections', 'session/projections', 'session/projections']);
     expect(room.a.argsOf('session/create'), isEmpty);
     expect(room.a.argsOf('workspace/archiveSession'), isEmpty);
     expect(room.a.argsOf('agentPresets/list'), isEmpty);
@@ -659,8 +692,12 @@ void main() {
     final pushed = room.phone.pushed;
     expect(pushed.last, {'a-whale', 'a-pack'});
     final settled = pushed.length;
-    await room.sessions.rememberModel(HostRef.local, companionBundledCharacterKey, 'a-whale',
-        const ModelSelection(provider: 'p', model: 'm'));
+    await room.sessions.rememberModel(
+      HostRef.local,
+      companionBundledCharacterKey,
+      'a-whale',
+      const ModelSelection(provider: 'p', model: 'm'),
+    );
     await _flush();
     expect(pushed, hasLength(settled), reason: 'the same ids are not pushed again');
 

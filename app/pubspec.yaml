@@ -184,6 +184,8 @@ flutter:
     # The vector styles' SVG masters in assets/tiles/ are not bundled.
     - assets/tiles/glassy/
     - assets/pets/windbuddy/
+    # Utopai-generated detailed pixel animation for 伙伴小屋.
+    - assets/pets/windbuddy-detail/
     - assets/pets/deepy-whale/
     - assets/pets/whale-girl/
     - assets/pets/pink-fish/
