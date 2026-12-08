@@ -81,4 +81,4 @@
 - token 回写桥会在页面加载后比较 WebView 与原生 token；Web 端先完成刷新时，新 token 会回写原生安全存储，避免下次打开使用旧 refresh token。
 - 消息和文档增加账号隔离的 localStorage 缓存，`cache_scope` 使用当前有风用户 ID。接口网络失败但页面资源已加载时，优先展示最近缓存并明确提示处于离线缓存状态。
 - Web 端 194 项测试、TypeScript 检查和生产 Vite 构建通过；移动端 Flutter 全量分析及工作区定向测试通过。
-- Android 真机安装 `0.1.4 (2030492289)` 后验证消息、文档工作区均能通过一次 token bootstrap 正常加载，URL 日志中不再出现 token。
+- Android 真机安装 `0.1.4 (2030492300)` 后验证消息、文档工作区均能通过一次 token bootstrap 正常加载，URL 日志中不再出现 token。
