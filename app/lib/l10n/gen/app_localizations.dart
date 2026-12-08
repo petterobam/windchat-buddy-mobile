@@ -33453,7 +33453,7 @@ abstract class L10n {
   /// No description provided for @remoteRestoreServer.
   ///
   /// In zh, this message translates to:
-  /// **'改回默认服务器 dsh.r2049.cn'**
+  /// **'改回默认服务器 chat.huacemedia.com/remote'**
   String get remoteRestoreServer;
 
   /// No description provided for @remoteConsole.
@@ -33501,7 +33501,7 @@ abstract class L10n {
   /// No description provided for @remoteWebConsoleProvider.
   ///
   /// In zh, this message translates to:
-  /// **'dsh.r2049.cn · 第三方页面'**
+  /// **'chat.huacemedia.com/remote · 有风私有服务'**
   String get remoteWebConsoleProvider;
 
   /// No description provided for @remoteActiveHost.

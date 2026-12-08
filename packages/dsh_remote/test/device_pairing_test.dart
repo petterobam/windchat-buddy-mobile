@@ -94,6 +94,11 @@ void main() {
       expect(scan.origin, origin);
     });
 
+    test('the short code preserves a reverse-proxy base path', () {
+      final scan = parsePairingScan('https://chat.huacemedia.com/remote/pair#v1.$ticket');
+      expect(scan.origin, Uri.parse('https://chat.huacemedia.com/remote'));
+    });
+
     for (final (label, text) in [
       ('a query', 'https://dsh.r2049.cn/pair?x=1#v1.$ticket'),
       ('user info', 'https://a@dsh.r2049.cn/pair#v1.$ticket'),

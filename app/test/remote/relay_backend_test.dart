@@ -94,7 +94,7 @@ void main() {
       expect(DshRemoteRelayBackend.normalizeServer('remote.example.com/'), 'https://remote.example.com');
       expect(DshRemoteRelayBackend.normalizeServer('http://192.168.1.5:8080'), 'http://192.168.1.5:8080');
       expect(() => DshRemoteRelayBackend.normalizeServer('http://example.com'), throwsA(isA<HostLinkError>()));
-      expect(() => DshRemoteRelayBackend.normalizeServer('https://x.com/path'), throwsA(isA<HostLinkError>()));
+      expect(DshRemoteRelayBackend.normalizeServer('https://chat.huacemedia.com/remote/'), 'https://chat.huacemedia.com/remote');
     });
 
     test('first-use trust pins only the fingerprint the person confirmed', () {

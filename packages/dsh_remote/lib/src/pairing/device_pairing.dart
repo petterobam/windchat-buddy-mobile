@@ -93,13 +93,14 @@ PairingScan parsePairingScan(String text, {DateTime? now}) {
       !uri.hasAuthority ||
       uri.host.isEmpty ||
       uri.userInfo.isNotEmpty ||
-      uri.path != '/pair' ||
+      !uri.path.endsWith('/pair') ||
       uri.hasQuery ||
       match == null ||
       !_isKey32(match.group(1)!)) {
     throw const PairingException('PAIRING_SCAN_INVALID', 'This is not a DSH Go pairing code.');
   }
-  return PairingTicketScan(_origin(uri.origin), match.group(1)!);
+  final basePath = uri.path.substring(0, uri.path.length - '/pair'.length);
+  return PairingTicketScan(_origin('${uri.origin}$basePath'), match.group(1)!);
 }
 
 PairingLegacyScan _parseLegacyScan(String text, DateTime now) {

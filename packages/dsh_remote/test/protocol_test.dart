@@ -280,10 +280,19 @@ void main() {
       expect(normalizeServerUrl('dsh.r2049.cn/').toString(), 'https://dsh.r2049.cn');
       expect(normalizeServerUrl('http://127.0.0.1:8080').toString(), 'http://127.0.0.1:8080');
       expect(() => normalizeServerUrl('http://example.com'), throwsArgumentError);
-      expect(() => normalizeServerUrl('https://example.com/app'), throwsArgumentError);
+      expect(normalizeServerUrl('https://example.com/app/').toString(), 'https://example.com/app');
+      expect(() => normalizeServerUrl('https://example.com/%2e%2e/app'), throwsArgumentError);
       expect(
         controlSocketUrl(normalizeServerUrl('https://dsh.r2049.cn')).toString(),
         'wss://dsh.r2049.cn/ws/v1/connect',
+      );
+      expect(
+        controlSocketUrl(normalizeServerUrl('https://chat.huacemedia.com/remote/')).toString(),
+        'wss://chat.huacemedia.com/remote/ws/v1/connect',
+      );
+      expect(
+        serverApiUrl(normalizeServerUrl('https://chat.huacemedia.com/remote'), '/api/v1/devices').toString(),
+        'https://chat.huacemedia.com/remote/api/v1/devices',
       );
     });
   });

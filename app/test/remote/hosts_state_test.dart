@@ -449,7 +449,7 @@ void main() {
       expect(c.read(relayBackendProvider), isA<DshRemoteRelayBackend>());
       final state = await c.read(relayAccountProvider.future);
       expect(state.available, isTrue);
-      expect(state.server, 'remote.huacemedia.com');
+      expect(state.server, 'chat.huacemedia.com');
       expect(state.signedIn, isFalse);
     });
 

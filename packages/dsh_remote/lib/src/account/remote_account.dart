@@ -386,7 +386,7 @@ class RemoteAccount {
        _secrets = secrets,
        _socketConnector = socketConnector {
     api = RemoteServerApi(this.serverUrl, httpClient: httpClient);
-    _scope = hashes.sha256.convert(utf8.encode(this.serverUrl.origin)).toString().substring(0, 24);
+    _scope = hashes.sha256.convert(utf8.encode(this.serverUrl.toString())).toString().substring(0, 24);
     final scopes = _accountStorageStates[secrets] ??= {};
     _storageState = scopes.putIfAbsent(_scope, _AccountStorageState.new);
   }
