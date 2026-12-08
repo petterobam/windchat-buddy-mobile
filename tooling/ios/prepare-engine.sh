@@ -6,7 +6,8 @@
 #
 #   tooling/ios/prepare-engine.sh            # needs python3 >= 3.11, curl, and network
 #
-# Without this the app still builds and only connects to remote hosts.
+# Xcode builds without this input fail closed: local DSH is a product invariant,
+# not an optional feature that may disappear behind a remote-only build.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

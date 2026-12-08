@@ -50,6 +50,9 @@ jobs:
           python3 tooling/ios/tests/phone-self-runner.test.py -v
           python3 -B tooling/ios/test-channel-contract.py -v
           python3 -B tooling/ios/test-engine-payload.py -v
+          python3 -B tooling/ios/test-local-mode-contract.py -v
+          python3 -B tooling/test_release_testflight.py -v
+          python3 -B tooling/test_release_android.py -v
 
   compile:
     if: ${{ !inputs.regression_only }}
@@ -106,6 +109,7 @@ jobs:
         run: |
           python3 -B tooling/ios/test-native-loader.py -v
           python3 -B tooling/ios/test-guest-embedding.py -v
+          python3 -B tooling/ios/test-local-mode-contract.py -v
           python3 -B runtime/tests/ohos/host-core.py --ios --out "$RUNNER_TEMP/host-core-ios"
           python3 -B runtime/tests/ohos/host-core.py --out "$RUNNER_TEMP/host-core-hap"
 
@@ -160,6 +164,7 @@ jobs:
         run: |
           python3 -B tooling/ios/test-channel-contract.py -v
           python3 -B tooling/ios/test-engine-payload.py -v
+          python3 -B tooling/ios/test-local-mode-contract.py -v
           xcrun swiftc -swift-version 5 -typecheck \
             -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
             -target arm64-apple-ios17.0-simulator \
@@ -439,6 +444,11 @@ jobs:
           )
           node="$(ls -d "$DSH_IOS_ENGINE_WORK"/node-v*-darwin-arm64/bin/node)"
           "$node" tooling/ios/engine-smoke/app-check.mjs --simulator "$DSH_SIMULATOR"             --app app/build/ios/iphonesimulator/Runner.app --mode engine
+
+      - name: Run local mode through the real first-run UI
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        working-directory: app
+        run: flutter test integration_test/ios_local_ui_check.dart -d "$DSH_SIMULATOR"
 
       # build.sh just built it, and the app it is linked into ran.
       - name: Save the phone runner library

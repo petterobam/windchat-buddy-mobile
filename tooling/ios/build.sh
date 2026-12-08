@@ -5,6 +5,12 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+# 本机 DSH is part of every app build, including Simulator and Debug. Preparing
+# here prevents a clean checkout or a forgotten manual step from silently
+# producing the remote-only app that used to lose local mode.
+if [[ ! -f "$ROOT/app/ios/Engine/.ready" ]]; then
+  bash "$ROOT/tooling/ios/prepare-engine.sh"
+fi
 # The library ships with the iOS app; sensitive capabilities are disabled until
 # the user enables them in the app. This does not install an XCTest runner.
 if ! bash "$ROOT/tooling/ios/build-phone-self-runner.sh"; then
@@ -13,6 +19,7 @@ if ! bash "$ROOT/tooling/ios/build-phone-self-runner.sh"; then
 fi
 
 log="$(mktemp)"
+cd "$ROOT/app"
 flutter build ios "$@" 2>&1 | tee "$log"
 status=${PIPESTATUS[0]}
 if [ "$status" -ne 0 ]; then

@@ -84,7 +84,7 @@ windchat-buddy-mobile/
 | 观看电脑投屏 | WebRTC receiver | WebRTC receiver | 是 |
 | 手机摄像头 | WebRTC | WebRTC | P1 |
 | 手机屏幕共享 | ReplayKit/广播扩展 | MediaProjection + 前台服务 | P2 |
-| 本地 DSH 引擎 | 不支持（系统限制） | 可选，P2；不进入 P0 | 否 |
+| 本地 DSH 引擎 | 用户可选；arm64 Simulator/真机必须保留，阻塞发布 | 用户可选；必须保留，阻塞发布 | 是 |
 | 深度链接 | Universal Links | App Links | 是 |
 | 离线缓存 | SQLite/文件缓存 | SQLite/文件缓存 | 是 |
 | 后台长连接 | 只在受支持场景保持；依赖 APNs 唤醒/通知 | 前台服务仅用于明确的活跃场景；后台依赖 FCM/OEM | 按场景 |
@@ -238,7 +238,7 @@ yarn build:shared
 ## 10. 明确不做的事
 
 - 不修改 `deepseek-harness/`；
-- 不在 iOS 上运行本地 DSH 引擎；
+- 不把 iOS 本机模式静默降级为仅远程构建；
 - 不把 PWA 作为长期唯一 iOS 方案；
 - 不把 WebView 当作核心会话/审批实现；
 - 不把 `dsh-Go`/`DSHBox` 主体复制进闭源仓库；

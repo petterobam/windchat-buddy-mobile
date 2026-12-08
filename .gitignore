@@ -1,5 +1,9 @@
 # references cloned for study (not part of the project)
 .refs/
+# Local release credentials; never commit. The checked-in template is safe.
+.env
+.env.*
+!.env.example
 # toolchain logs and screenshots
 tooling/*.log
 tooling/env.sh

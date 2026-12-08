@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Reject an iOS app or IPA that cannot provide the on-device DSH runtime.
 
-The Xcode build is allowed to produce a remote-only debug/simulator app. A
-Release/device package is different: its first-run "本机" entry is disabled when
-dsh-runtime/runtime.zip or any of the dlopened frameworks is missing. Keep this
-check beside the archive gate so a successful package cannot silently regress to
-remote-only.
+Local DSH is a blocking invariant for Debug, Simulator, device and release
+builds. Its first-run "本机" entry is disabled when dsh-runtime/runtime.zip or
+any of the dlopened frameworks is missing. Keep this check beside every build
+and archive gate so an app cannot silently regress to remote-only.
 """
 from __future__ import annotations
 

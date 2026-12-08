@@ -126,15 +126,16 @@ class IOSProjectSourceContract(unittest.TestCase):
 
 
 class IOSLocalEnginePackagingContract(unittest.TestCase):
-    def test_release_and_device_builds_cannot_omit_the_local_runtime(self):
+    def test_every_ios_build_cannot_omit_the_local_runtime(self):
         project = (ROOT / 'app/ios/Runner.xcodeproj/project.pbxproj').read_text()
         script = (ROOT / 'tooling/ios/embed-engine.sh').read_text()
         self.assertIn('Embed DSH Engine', project)
         self.assertIn('tooling/ios/embed-engine.sh', project)
-        self.assertIn('${CONFIGURATION:-}" = "Release', script)
-        self.assertIn('${PLATFORM_NAME:-}" = "iphoneos', script)
+        self.assertIn("if [ ! -f \"$ENGINE/.ready\" ]; then", script)
         self.assertIn('app/ios/Engine isn\'t prepared', script)
+        self.assertIn('this build would have no local DSH runtime', script)
         self.assertIn('tooling/ios/prepare-engine.sh', script)
+        self.assertNotIn('remote hosts only', script)
 
     def test_package_and_archive_gates_verify_the_runtime_payload(self):
         for relative in ('tooling/ios/check-archive.sh', 'tooling/package-mobile.sh'):

@@ -103,13 +103,16 @@ printf '%s' "$1" >"$2/DshGuestBridge.framework/DshGuestBridge"
         self.assertEqual(result.returncode, 24, result.stdout + result.stderr)
         self.assertFalse((app / 'Frameworks').exists())
 
-    def test_remote_only_build_does_not_build_or_embed_a_guest(self):
+    def test_unprepared_build_fails_closed_instead_of_producing_remote_only(self):
         (self.engine / '.ready').unlink()
         (self.root / 'fail-guest').touch()
-        result, app = self.run_embed()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('remote hosts only', result.stdout)
-        self.assertFalse(app.exists())
+        for sdk in ('iphonesimulator', 'iphoneos'):
+            with self.subTest(sdk=sdk):
+                result, app = self.run_embed(sdk)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("isn't prepared", result.stderr)
+                self.assertIn('no local DSH runtime', result.stderr)
+                self.assertFalse(app.exists())
 
     def test_incompatible_runtime_is_rejected_before_guest_build(self):
         with zipfile.ZipFile(self.engine / 'runtime.zip', 'w') as archive:

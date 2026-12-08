@@ -15,6 +15,22 @@ This repository owns the 有风 Buddy iOS/Android mobile application.
 - New features must state their iOS and Android support and test status.
 - Keep shared Dart protocol/state packages platform-neutral; put native behavior behind typed adapters.
 
+## Local DSH mode is a blocking product invariant
+
+- 「本机」 is a first-class, release-blocking mode on iOS and Android. It must stay visible and usable in every debug, Simulator, device, TestFlight and release build. A remote-only package is never an acceptable fallback.
+- Never silently build an iOS app without the local runtime. Use `tooling/ios/build.sh`; it prepares `app/ios/Engine/` before invoking Flutter. A direct Flutter/Xcode build must first run `tooling/ios/prepare-engine.sh`, and `tooling/ios/embed-engine.sh` must fail closed when that input is missing.
+- Do not introduce an opt-out, catch, environment flag or configuration that converts a missing local runtime into a successful remote-only build. Debugging convenience never outranks the local-mode invariant.
+- Changes touching the runtime, onboarding, host selection, routing, shell, profile composition, native bootstrap, dependencies, iOS project settings, runtime payloads, packaging or release scripts must run all of these gates before being reported complete:
+  1. `python3 -B tooling/ios/test-channel-contract.py -v`
+  2. `python3 -B tooling/ios/test-guest-embedding.py -v`
+  3. `python3 -B tooling/ios/test-local-mode-contract.py -v`
+  4. `tooling/ios/build.sh --simulator --debug`
+  5. `(cd app && flutter test integration_test/ios_local_ui_check.dart -d <booted-ios-simulator>)`
+  6. `python3 -B tooling/ios/verify-engine-payload.py app/build/ios/iphonesimulator/Runner.app`
+- The UI gate must prove that the first-run 「本机」 option is present and the embedded DSH reaches `running`; a compile-only build, a remote-host test or a mocked runtime is not local-mode evidence.
+- For Android local-mode changes, verify a release APK with the bundled runtime. A debug APK without runtime assets is not evidence and must not be used to declare local mode working.
+- If any local-mode gate fails or cannot run, do not claim completion. Record the exact failed/skipped gate as the blocker for the owning task.
+
 ## Required baseline
 
 - Flutter 3.50.1 for the mobile application
@@ -43,3 +59,5 @@ Before merging:
 - `git diff --check`
 
 Do not run release signing, notarization, TestFlight upload or store publishing without a new explicit user instruction for that release.
+
+- The supported one-command TestFlight build/upload path is `tooling/release-testflight.sh`. It must verify the local DSH payload, upload with `altool`, and exit after App Store acceptance. Do not add TestFlight processing polling unless the user explicitly asks for it.

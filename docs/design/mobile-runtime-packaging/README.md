@@ -48,11 +48,11 @@ Android 的 release 构建本来有 `runtime/out` 预检，但 debug 构建允�
 
 ## 4. 固化措施
 
-### 4.1 iOS Release/真机构建硬失败
+### 4.1 iOS 所有构建硬失败，不再允许 remote-only
 
-`tooling/ios/embed-engine.sh` 保留 Debug/Simulator 的 remote-only 开发模式；但 `CONFIGURATION=Release` 或 `PLATFORM_NAME=iphoneos` 且未准备运行时，现在直接失败，并提示运行 `tooling/ios/prepare-engine.sh`。
+`tooling/ios/build.sh` 会在调用 Flutter 前检查 `app/ios/Engine/.ready`，缺失时自动运行 `tooling/ios/prepare-engine.sh`。直接调用 Flutter/Xcode 时，`tooling/ios/embed-engine.sh` 对 Debug、Simulator、真机和 Release 一律失败并提示准备运行时。
 
-不能再出现“Archive 成功、TestFlight 上传成功、安装后本机模式消失”。
+不能再出现“构建成功、安装后本机模式消失”。本机模式是阻塞产品不变量，不是发布包才需要的可选能力。
 
 ### 4.2 iOS 发布命令自动准备运行时
 
@@ -73,7 +73,9 @@ Android 的 release 构建本来有 `runtime/out` 预检，但 debug 构建允�
 ### 4.4 iOS 回归测试
 
 - `tooling/ios/test-engine-payload.py`：覆盖完整 App/IPA、缺少 framework、缺少 runtime 成员。
-- `tooling/ios/test-channel-contract.py`：锁定 Release/device 硬失败、发布前准备和两处载荷校验。
+- `tooling/ios/test-channel-contract.py`：锁定所有 iOS 构建硬失败、发布前准备和两处载荷校验。
+- `tooling/ios/test-local-mode-contract.py`：锁定 Agent 规则、构建前自动准备、禁止 remote-only 旁路，以及 CI 必须运行真实首启本机模式测试。
+- `app/integration_test/ios_local_ui_check.dart`：在 iOS Simulator 上走真实首启 UI，确认「本机」可选、嵌入式 DSH 到达 `running` 且首屏可用。
 
 ### 4.5 Android 完成包载荷校验
 
@@ -137,11 +139,12 @@ python3 -I -B tooling/ios/verify-engine-payload.py <path-to.ipa>
 - 首次启动仍显示“本机”可选。
 - 选择本机后能完成运行时安装并启动 DSH。
 - 断网时仍能进入已安装的本机运行时；首次安装依赖包内归档，不依赖外网下载。
-- iOS Debug/Simulator 未准备 Engine 时仍可远程开发，但不能作为 TestFlight 候选。
+- iOS Debug/Simulator、真机和 Release 构建都必须携带本机运行时；任何构建缺少 `runtime.zip` 或本机 framework 都直接失败。
 - Android debug 包不能作为本机模式真机验收包。
 
 ## 7. 当前状态
 
+- 2026-12-08：iOS 构建规则收紧为全配置携带本机运行时；干净 checkout、Simulator 和 Debug 构建不再静默降级为 remote-only，CI 增加真实首启本机模式 UI 回归。
 - iOS `0.1.2 (2030487006)` 缺本机载荷，不能作为本机模式验收证据；必须重新打包。
 - Android `0.1.2 (2030487004)` 是无 runtime 的 debug 包，已确认异常。
 - Android release `0.1.2 (2030490282)` 已包含完整 runtime，安装到 OnePlus 7 Pro 后完成运行环境安装并启动 DSH 工作区。

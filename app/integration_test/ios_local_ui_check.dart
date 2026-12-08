@@ -47,7 +47,10 @@ void main() {
 
   testWidgets('real iOS first-run accepts local mode and starts embedded DSH', (tester) async {
     appErrorCapture.install();
-    await (await SharedPreferences.getInstance()).clear();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+    // CI must exercise the same labels on every machine, independent of its system language.
+    await prefs.setString(AppLanguageController.prefsKey, AppLanguage.zh.name);
     await Future.wait([AppLanguageController.load(), LaunchController.begin(), LocalPaths.load()]);
     runApp(const ProviderScope(child: DshApp()));
     await _pumpUntil(tester, find.text('开始'));
