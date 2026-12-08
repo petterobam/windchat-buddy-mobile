@@ -55,3 +55,12 @@
 - 加入“快速投屏会”成功，会场显示手机与电脑两个设备。
 - 首次会议麦克风失败，定位为 Android 清单移除了 `MODIFY_AUDIO_SETTINGS`；恢复该权限后重新构建，会场不再出现麦克风启动错误。
 - `flutter analyze --no-fatal-infos`、iOS Simulator、Android debug 构建和 `git diff --check` 均通过。
+
+### 底部工作区导航（2026-12-07）
+
+- 将消息、会议、文档入口从抽屉顶部移到固定底部菜单。
+- 底部顺序固定为“对话 / 消息 / 会议 / 文档”，对话在最左侧并作为默认选中项。
+- 对话页、消息页、会议页、文档页共享同一底部导航；键盘弹出时底部菜单自动隐藏。
+- 宽屏 rail 不再重复放置三个 Web 工作区入口；抽屉只保留会话与工作区内容。
+- Android 真机验证：对话默认高亮，消息/会议/文档可切换且持续保持底部导航；返回对话正常。
+- 新增底部导航 Widget 测试，并更新相关 shell、drawer、workspace、quick-panel goldens。

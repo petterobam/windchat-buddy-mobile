@@ -32,6 +32,9 @@ class FakeRelayBackend implements RelayBackend {
   String get serverLabel => 'dsh.r2049.cn';
 
   @override
+  Future<bool> hasLegacyHostedAuthorization() async => false;
+
+  @override
   Future<RelayUser?> currentUser() async => user;
 
   @override

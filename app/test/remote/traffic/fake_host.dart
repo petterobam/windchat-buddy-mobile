@@ -705,6 +705,9 @@ class TrafficRelayBackend implements RelayBackend {
   String get serverLabel => 'dsh.r2049.cn';
 
   @override
+  Future<bool> hasLegacyHostedAuthorization() async => false;
+
+  @override
   Future<RelayUser?> currentUser() async => const RelayUser(id: 'u1', displayName: 'chimney', provider: 'github');
 
   @override

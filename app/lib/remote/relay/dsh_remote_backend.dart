@@ -31,7 +31,9 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     bool direct = true,
     Future<RemoteNetworkRoute> Function()? resolveNetworkRoute,
     this._loadCompactHistory,
-  }) : account =
+    this.pairingGrantProvider,
+  }) : _secretStore = secrets,
+       account =
            account ??
            remote.RemoteAccount(
              secrets: _Secrets(secrets),
@@ -53,7 +55,9 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
   }
 
   final remote.RemoteAccount account;
+  final SecretStore _secretStore;
   final Future<bool> Function()? _loadCompactHistory;
+  final PairingGrantProvider? pairingGrantProvider;
   final _loggedSessions = Expando<bool>('logged remote network');
 
   /// The WebRTC stack [direct] connections use.
@@ -87,12 +91,12 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
   /// pins only a key whose fingerprint is exactly the one they saw.
   final Map<String, String> _approved = {};
 
-  /// The server's origin (`https://dsh.r2049.cn`), or a [HostLinkError] for
-  /// something that isn't one (self-hosted servers: HTTPS, or HTTP on a
+  /// The normalized server URL, including an optional reverse-proxy base path,
+  /// or a [HostLinkError] for something invalid (self-hosted servers: HTTPS, or HTTP on a
   /// private address).
   static String normalizeServer(String input) {
     try {
-      return remote.normalizeServerUrl(input).origin;
+      return remote.normalizeServerUrl(input).toString();
     } on ArgumentError {
       throw HostLinkError(HostLinkErrorKind.other, appL10n.remoteErrInvalidServer);
     }
@@ -109,6 +113,25 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     final user = await account.currentUser();
     return user == null ? null : _user(user);
   });
+
+  @override
+  Future<bool> hasLegacyHostedAuthorization() async {
+    if (account.serverUrl.toString() == 'https://dsh.r2049.cn') return false;
+    final legacy = remote.RemoteAccount(
+      secrets: _Secrets(_secretStore),
+      serverUrl: 'https://dsh.r2049.cn',
+      deviceName: account.deviceName,
+      platform: account.platform,
+      clientVersion: account.clientVersion,
+    );
+    try {
+      return await legacy.currentUser() != null;
+    } catch (_) {
+      return false;
+    } finally {
+      await legacy.close();
+    }
+  }
 
   @override
   Future<List<RelayAuthProvider>> loginProviders() => _map(() async {
@@ -310,10 +333,25 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
   });
 
   @override
-  Future<RelayPairingSession> claimPairing(RelayPairingOffer offer, {String? deepseekUserId}) => _pairing(() async {
+  Future<RelayPairingSession> claimPairing(
+    RelayPairingOffer offer, {
+    String? deepseekUserId,
+    PairingGrantProvider? grantProvider,
+  }) => _pairing(() async {
     final token = offer.token;
     if (token is! remote.PairingOffer) throw ArgumentError.value(offer, 'offer');
-    final pairing = await account.claimPairing(token, deepseekUserId: deepseekUserId);
+    final provider = grantProvider ?? pairingGrantProvider;
+    final pairing = await account.claimPairing(
+      token,
+      deepseekUserId: deepseekUserId,
+      buddyGrantProvider: provider == null
+          ? null
+          : (mobile) => provider(
+              deviceId: mobile.deviceId,
+              identityKey: mobile.identityKey,
+              remoteUrl: account.serverUrl.toString(),
+            ),
+    );
     return RelayPairingSession(
       code: pairing.verificationCode,
       codeExpiresAt: pairing.codeExpiresAt,

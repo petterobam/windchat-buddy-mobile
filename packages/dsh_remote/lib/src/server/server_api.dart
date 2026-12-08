@@ -11,11 +11,12 @@ import 'dart:io';
 import '../transport/peer_connection.dart' show RemoteIceServer;
 import '../util/bytes.dart';
 
-/// Default hosted Server (李国宝's deployment).
-final Uri defaultRemoteServer = Uri.parse('https://dsh.r2049.cn');
+/// Default private Server shared with 有风 Buddy.
+final Uri defaultRemoteServer = Uri.parse('https://chat.huacemedia.com/remote');
 
-/// Normalizes a user-entered Server address to an origin without a trailing
-/// slash. HTTPS is required except for loopback / private-network hosts
+/// Normalizes a user-entered Server address to an origin and optional simple
+/// base path without a trailing slash. HTTPS is required except for loopback /
+/// private-network hosts
 /// (development and self-hosting on a LAN).
 Uri normalizeServerUrl(Object input) {
   var text = (input is Uri ? input.toString() : input.toString()).trim();
@@ -25,14 +26,18 @@ Uri normalizeServerUrl(Object input) {
   if (text.isEmpty) throw ArgumentError.value(input, 'serverUrl', 'is empty');
   if (!RegExp(r'^[a-z][a-z\d+.-]*://', caseSensitive: false).hasMatch(text)) text = 'https://$text';
   final uri = Uri.parse(text);
-  if (uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment || (uri.path.isNotEmpty && uri.path != '/')) {
-    throw ArgumentError.value(input, 'serverUrl', 'must be a bare origin');
+  final path = uri.path.replaceFirst(RegExp(r'/+$'), '');
+  if (uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      (path.isNotEmpty && !RegExp(r'^/[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*$').hasMatch(path))) {
+    throw ArgumentError.value(input, 'serverUrl', 'must use only simple path segments');
   }
   final scheme = uri.scheme.toLowerCase();
   if (scheme != 'https' && !(scheme == 'http' && _isPrivateHost(uri.host))) {
     throw ArgumentError.value(input, 'serverUrl', 'must use HTTPS (HTTP only for local/private hosts)');
   }
-  return Uri(scheme: scheme, host: uri.host, port: uri.hasPort ? uri.port : null);
+  return Uri(scheme: scheme, host: uri.host, port: uri.hasPort ? uri.port : null, path: path);
 }
 
 bool _isPrivateHost(String host) {
@@ -59,9 +64,20 @@ bool _isPrivateHost(String host) {
       (a == 100 && b >= 64 && b <= 127);
 }
 
-/// `wss://<host>/ws/v1/connect` for [server].
+/// `wss://<host><basePath>/ws/v1/connect` for [server].
 Uri controlSocketUrl(Uri server) =>
-    server.replace(scheme: server.scheme == 'https' ? 'wss' : 'ws', path: '/ws/v1/connect');
+    server.replace(scheme: server.scheme == 'https' ? 'wss' : 'ws', path: '${server.path}/ws/v1/connect');
+
+/// Joins an absolute API path to the Server's optional reverse-proxy base path.
+Uri serverApiUrl(Uri server, String path) {
+  if (!path.startsWith('/')) throw ArgumentError.value(path, 'path', 'must be absolute');
+  final relative = Uri.parse(path);
+  if (relative.hasFragment) throw ArgumentError.value(path, 'path', 'must not contain a fragment');
+  return server.replace(
+    path: '${server.path}${relative.path}',
+    query: relative.hasQuery ? relative.query : null,
+  );
+}
 
 /// A Server REST failure, from the `{error: {code, message, retryable}}`
 /// envelope or the HTTP status. Codes: `AUTH_INVALID`, `TOKEN_EXPIRED`,
@@ -617,7 +633,7 @@ class RemoteServerApi {
     Map<String, String> headers = const {},
     String? bearer,
   }) async {
-    final uri = serverUrl.resolve(path);
+    final uri = serverApiUrl(serverUrl, path);
     if (uri.origin != serverUrl.origin) {
       throw const RemoteApiException('INVALID_MESSAGE', 'Refusing a cross-origin Server request.');
     }

@@ -386,7 +386,7 @@ class RemoteAccount {
        _secrets = secrets,
        _socketConnector = socketConnector {
     api = RemoteServerApi(this.serverUrl, httpClient: httpClient);
-    _scope = hashes.sha256.convert(utf8.encode(this.serverUrl.origin)).toString().substring(0, 24);
+    _scope = hashes.sha256.convert(utf8.encode(this.serverUrl.toString())).toString().substring(0, 24);
     final scopes = _accountStorageStates[secrets] ??= {};
     _storageState = scopes.putIfAbsent(_scope, _AccountStorageState.new);
   }
@@ -842,7 +842,11 @@ class RemoteAccount {
   ///
   /// [deepseekUserId] is optional unverified metadata (a DeepSeek account
   /// id from a non-sensitive profile read); never credentials.
-  Future<RemotePairing> claimPairing(PairingOffer offer, {String? deepseekUserId}) async {
+  Future<RemotePairing> claimPairing(
+    PairingOffer offer, {
+    String? deepseekUserId,
+    Future<String?> Function(PairingDevice mobile)? buddyGrantProvider,
+  }) async {
     if (offer.origin != serverUrl) {
       throw PairingException('PAIRING_SERVER_MISMATCH', 'The session belongs to another Server.', origin: offer.origin);
     }
@@ -869,7 +873,13 @@ class RemoteAccount {
     );
     // One serialization; a lost response is recovered by resending exactly
     // these bytes, never by claiming again with other content.
-    final raw = pairingClaimBody(scanSecret: offer.scanSecret, device: mobile, deepseekUserId: deepseekUserId);
+    final buddyGrant = await buddyGrantProvider?.call(mobile);
+    final raw = pairingClaimBody(
+      scanSecret: offer.scanSecret,
+      device: mobile,
+      deepseekUserId: deepseekUserId,
+      buddyGrant: buddyGrant,
+    );
     final path = offer.path('claim');
     final claimProof = proof(path, raw);
     final claim = PairingClaim.parse(

@@ -121,6 +121,10 @@ abstract class RelayBackend {
 
   Future<RelayUser?> currentUser();
 
+  /// True when the old hosted DSH authorization is still present but the
+  /// private Remote origin is now selected.
+  Future<bool> hasLegacyHostedAuthorization() async => false;
+
   /// Providers this Server offers for browser sign-in. Empty when it offers
   /// none (self-hosted Servers sign in with email + password).
   Future<List<RelayAuthProvider>> loginProviders();
@@ -183,6 +187,9 @@ class UnavailableRelayBackend implements RelayBackend {
 
   @override
   Future<RelayUser?> currentUser() async => null;
+
+  @override
+  Future<bool> hasLegacyHostedAuthorization() async => false;
 
   @override
   Future<List<RelayAuthProvider>> loginProviders() async => const [];
@@ -487,7 +494,7 @@ class RelayPairingOffer {
     required this.token,
   });
 
-  /// Origin of the Server the code belongs to (`https://dsh.r2049.cn`).
+  /// Server URL the code belongs to (`https://chat.huacemedia.com/remote`).
   final String server;
 
   /// Untrusted display name from the code / Server.
@@ -586,6 +593,13 @@ class RelayPairingError implements Exception {
   String toString() => 'RelayPairingError($kind${detail == null ? '' : ', $detail'})';
 }
 
+/// Requests a short-lived Buddy Remote grant for the phone identity being paired.
+typedef PairingGrantProvider = Future<String?> Function({
+  required String deviceId,
+  required String identityKey,
+  required String remoteUrl,
+});
+
 /// Scan-to-pair, implemented by `DshRemoteRelayBackend`; a backend without it
 /// shows no pairing entry.
 abstract interface class RelayPairingBackend {
@@ -597,5 +611,9 @@ abstract interface class RelayPairingBackend {
 
   /// Claims [offer] once the person confirmed the computer. [deepseekUserId]
   /// is optional, unverified metadata.
-  Future<RelayPairingSession> claimPairing(RelayPairingOffer offer, {String? deepseekUserId});
+  Future<RelayPairingSession> claimPairing(
+    RelayPairingOffer offer, {
+    String? deepseekUserId,
+    PairingGrantProvider? grantProvider,
+  });
 }

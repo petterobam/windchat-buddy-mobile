@@ -18213,7 +18213,7 @@ class L10nZh extends L10n {
   String get remotePassword => '密码';
 
   @override
-  String get remoteRestoreServer => '改回默认服务器 dsh.r2049.cn';
+  String get remoteRestoreServer => '改回默认服务器 chat.huacemedia.com/remote';
 
   @override
   String get remoteConsole => '远程控制台';
@@ -18237,7 +18237,7 @@ class L10nZh extends L10n {
   String get remoteWebConsole => '网页版远程控制台';
 
   @override
-  String get remoteWebConsoleProvider => 'dsh.r2049.cn · 第三方页面';
+  String get remoteWebConsoleProvider => 'chat.huacemedia.com/remote · 有风私有服务';
 
   @override
   String remoteActiveHost(String name) {

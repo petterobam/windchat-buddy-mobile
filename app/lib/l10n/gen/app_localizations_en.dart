@@ -19184,7 +19184,7 @@ class L10nEn extends L10n {
   String get remotePassword => 'Password';
 
   @override
-  String get remoteRestoreServer => 'Restore default server dsh.r2049.cn';
+  String get remoteRestoreServer => 'Restore default server chat.huacemedia.com/remote';
 
   @override
   String get remoteConsole => 'Remote console';
@@ -19208,7 +19208,7 @@ class L10nEn extends L10n {
   String get remoteWebConsole => 'Web remote console';
 
   @override
-  String get remoteWebConsoleProvider => 'dsh.r2049.cn · Third-party page';
+  String get remoteWebConsoleProvider => 'chat.huacemedia.com/remote · Private Wind service';
 
   @override
   String remoteActiveHost(String name) {

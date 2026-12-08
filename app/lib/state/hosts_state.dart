@@ -13,6 +13,7 @@ import 'android_features.dart';
 import 'app_info.dart';
 import '../remote/relay/relay_backend.dart';
 import '../remote/relay/webrtc_peer.dart';
+import '../remote/buddy_remote_grant.dart';
 import '../remote/secret_store.dart';
 import '../remote/ssh/ssh_host_config.dart';
 import '../remote/ssh/ssh_transport.dart';
@@ -388,8 +389,8 @@ final activeHostProvider = NotifierProvider<ActiveHostController, HostRef>(Activ
 
 // ── DSH Remote (relay) account ───────────────────────────────────────────────
 
-/// The DSH Remote server: null for the hosted dsh.r2049.cn, else a
-/// self-hosted origin with its own sign-in methods.
+/// The DSH Remote server: null for the private default, else a self-hosted
+/// origin or reverse-proxy base path with its own sign-in methods.
 class RelayServerController extends Notifier<String?> {
   static const prefsKey = 'remote_relay_server';
   bool _touched = false;
@@ -419,7 +420,7 @@ class RelayServerController extends Notifier<String?> {
     } catch (_) {}
   }
 
-  /// Back to dsh.r2049.cn (each server keeps its own sign-in).
+  /// Back to the private default Server (each Server keeps its own sign-in).
   Future<void> useDefault() => ref.read(_relayServerActionsProvider).useDefault();
 
   /// Switches to [server] after the person selects it or agrees to a pairing code;
@@ -481,9 +482,18 @@ class _RelayServerActions {
   }
 }
 
-const defaultRelayServer = 'https://dsh.r2049.cn';
+const defaultRelayServer = String.fromEnvironment(
+  'BUDDY_REMOTE_URL',
+  defaultValue: 'https://chat.huacemedia.com/remote',
+);
 
 final relayServerProvider = NotifierProvider<RelayServerController, String?>(RelayServerController.new);
+
+/// The old hosted DSH authorization is intentionally not migrated. This only
+/// detects it so the private build can ask the person to pair once more.
+final legacyHostedRemoteAuthorizationProvider = FutureProvider<bool>((ref) {
+  return ref.watch(relayBackendProvider).hasLegacyHostedAuthorization();
+});
 
 /// The relay client (`packages/dsh_remote`) for the chosen server. Tests
 /// override with a fake; [UnavailableRelayBackend] turns the native relay off.
@@ -491,7 +501,7 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
   final history = ref.read(remoteCompactHistoryProvider.notifier);
   final backend = DshRemoteRelayBackend(
     secrets: ref.watch(secretStoreProvider),
-    serverUrl: ref.watch(relayServerProvider),
+    serverUrl: ref.watch(relayServerProvider) ?? defaultRelayServer,
     clientVersion: AppInfo.version.split('+').first,
     // flutter_webrtc has no HarmonyOS implementation: straight to the relay,
     // not two handshakes that fail on the way there.
@@ -499,6 +509,26 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
     loadCompactHistory: () async {
       await history.ready;
       return ref.read(remoteCompactHistoryProvider);
+    },
+    pairingGrantProvider: ({required deviceId, required identityKey, required remoteUrl}) async {
+      final token = await ref.read(windChatAuthProvider.notifier).validAccessToken();
+      if ((token == null || token.isEmpty) && BuddyRemoteGrantConfig.devToken.isEmpty) {
+        throw StateError('请先登录有风 Buddy 账号');
+      }
+      final grant = await ref.read(buddyRemoteGrantApiProvider).issue(
+        accessToken: token ?? '',
+        intent: 'pair_claim',
+        deviceId: deviceId,
+        role: 'client',
+        identityKey: identityKey,
+        platform: Platform.operatingSystem,
+        clientVersion: AppInfo.version.split('+').first,
+        remoteUrl: remoteUrl,
+      );
+      if (Uri.parse(grant.remoteUrl).origin != Uri.parse(remoteUrl).origin) {
+        throw StateError('Remote 授权服务返回了不同的服务器');
+      }
+      return grant.grant;
     },
   );
   ref.listen<bool>(

@@ -93,13 +93,14 @@ PairingScan parsePairingScan(String text, {DateTime? now}) {
       !uri.hasAuthority ||
       uri.host.isEmpty ||
       uri.userInfo.isNotEmpty ||
-      uri.path != '/pair' ||
+      !uri.path.endsWith('/pair') ||
       uri.hasQuery ||
       match == null ||
       !_isKey32(match.group(1)!)) {
     throw const PairingException('PAIRING_SCAN_INVALID', 'This is not a DSH Go pairing code.');
   }
-  return PairingTicketScan(_origin(uri.origin), match.group(1)!);
+  final basePath = uri.path.substring(0, uri.path.length - '/pair'.length);
+  return PairingTicketScan(_origin('${uri.origin}$basePath'), match.group(1)!);
 }
 
 PairingLegacyScan _parseLegacyScan(String text, DateTime now) {
@@ -499,9 +500,9 @@ class PairingStatus {
 }
 
 /// The exact claim body, serialized once (its bytes are what the proof signs).
-String pairingClaimBody({required String scanSecret, required PairingDevice device, String? deepseekUserId}) {
+String pairingClaimBody({required String scanSecret, required PairingDevice device, String? deepseekUserId, String? buddyGrant}) {
   if (deepseekUserId != null && (deepseekUserId.isEmpty || deepseekUserId.length > 256)) {
     throw ArgumentError.value(deepseekUserId, 'deepseekUserId', 'must be 1–256 characters');
   }
-  return jsonEncode({'scanSecret': scanSecret, 'device': device.toJson(), 'deepseekUserId': ?deepseekUserId});
+  return jsonEncode({'scanSecret': scanSecret, 'device': device.toJson(), 'deepseekUserId': ?deepseekUserId, 'buddyGrant': ?buddyGrant});
 }
