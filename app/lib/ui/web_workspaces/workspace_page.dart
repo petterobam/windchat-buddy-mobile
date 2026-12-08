@@ -163,7 +163,7 @@ class _WorkspaceWebViewState extends ConsumerState<_WorkspaceWebView> {
     }
     final identity = await ref.read(mobileIdentityStoreProvider).readOrCreate();
     final user = ref.read(windChatAuthProvider).value?.user ?? stored.user;
-    final cacheScope = user == null ? 'user-unknown' : 'user-${user.id}';
+    final cacheScope = user == null ? null : 'user-${user.id}';
     return _WorkspaceSession(
       tokens: stored.tokens,
       target: WebWorkspaceIdentity.uriFor(

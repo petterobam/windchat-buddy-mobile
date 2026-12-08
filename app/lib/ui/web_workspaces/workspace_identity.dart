@@ -15,7 +15,7 @@ abstract final class WebWorkspaceIdentity {
     WebWorkspaceSurface workspace, {
     required String deviceId,
     required String installationId,
-    required String cacheScope,
+    String? cacheScope,
     required String accessToken,
     required String refreshToken,
   }) {
@@ -24,11 +24,11 @@ abstract final class WebWorkspaceIdentity {
       'auth_app_id': '$authAppId',
       'app_id': productAppId,
       'channel': channel,
-      'cache_scope': cacheScope,
       'device_id': deviceId,
       'installation_id': installationId,
       'surface': surface,
     };
+    if (cacheScope != null && cacheScope.isNotEmpty) query['cache_scope'] = cacheScope;
     // Keep credentials out of the request line/server logs. auth.ts consumes
     // this one-time fragment before the page renders and removes it from history.
     final fragment = Uri(queryParameters: {'access_token': accessToken, 'refresh_token': refreshToken}).query;
