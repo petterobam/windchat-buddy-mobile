@@ -53,3 +53,28 @@ Each run writes to `dist/android/<version>-<build>/`:
 
 The script validates the release key, APK signature, versionCode/versionName,
 local DSH runtime payload, and both public URLs before reporting success.
+
+## Build and deploy directly to a phone over Wi-Fi
+
+Use `tooling/android-wireless-deploy.sh` for day-to-day device builds. It
+builds an arm64 debug APK by default, reconnects adb over Wi-Fi, installs with
+`adb install -r -g` so app data is kept, and launches the app.
+
+```sh
+# Already authorized wireless device
+./tooling/android-wireless-deploy.sh --serial 192.168.3.129:41601
+
+# USB device: enable tcpip, build, then reconnect to its Wi-Fi IP
+./tooling/android-wireless-deploy.sh
+
+# Android 11+ Wireless debugging (pair once, then use the connect endpoint)
+./tooling/android-wireless-deploy.sh \
+  --pair 192.168.3.129:37123 --pair-code 123456 \
+  --host 192.168.3.129:41601
+
+# Build a release APK for direct install without the companion pack
+./tooling/android-wireless-deploy.sh --release --no-companion --serial 192.168.3.129:41601
+```
+
+The script uses the checked-in pub mirror when `PUB_HOSTED_URL` is unset so the
+lockfile stays reproducible. Pairing codes are never printed.
