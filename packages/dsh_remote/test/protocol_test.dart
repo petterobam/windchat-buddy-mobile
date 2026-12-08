@@ -281,7 +281,8 @@ void main() {
       expect(normalizeServerUrl('http://127.0.0.1:8080').toString(), 'http://127.0.0.1:8080');
       expect(() => normalizeServerUrl('http://example.com'), throwsArgumentError);
       expect(normalizeServerUrl('https://example.com/app/').toString(), 'https://example.com/app');
-      expect(() => normalizeServerUrl('https://example.com/%2e%2e/app'), throwsArgumentError);
+      expect(normalizeServerUrl('https://example.com/%2e%2e/app').toString(), 'https://example.com/app');
+      expect(() => normalizeServerUrl('https://example.com/app//nested'), throwsArgumentError);
       expect(
         controlSocketUrl(normalizeServerUrl('https://dsh.r2049.cn')).toString(),
         'wss://dsh.r2049.cn/ws/v1/connect',
