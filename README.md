@@ -2,7 +2,7 @@
 
 <img src="docs/brand/assets/windbuddy-icon.png" width="128" alt="有风 Buddy Mobile 图标">
 
-> 状态：Android 0.1.1 已发布到官网 OSS；飞书企业登录、模型代理、真实扫码配对、设备撤销/重连拒绝、离线备份导出与重新配对均已真机验收
+> 状态：Android 0.1.4 已发布到官网 OSS；飞书企业登录、模型代理、`/remote` 反向代理扫码配对、设备撤销/重连拒绝、离线备份导出与重新配对均已真机验收
 > 仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy-mobile.git`
 > Desktop 对接仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/windchat-buddy.git`
 > 配套电脑端插件仓库：`git@codeup.aliyun.com:62a01348a61bf880d4ca986c/aigc/dsh-windchat-buddy-mobile.git`
