@@ -95,27 +95,32 @@ def find_build(client: AppStoreConnect, app_id: str, build_number: str) -> dict:
 
 
 def attach_group(client: AppStoreConnect, build_id: str, group_id: str) -> None:
+    # App Store Connect exposes this relationship from the beta group side. The
+    # reverse POST on /v1/builds/{id}/relationships/betaGroups returns 404 in
+    # current API versions even though the build itself is readable.
     client.request(
         'POST',
-        f'/v1/builds/{build_id}/relationships/betaGroups',
-        {'data': [{'type': 'betaGroups', 'id': group_id}]},
+        f'/v1/betaGroups/{group_id}/relationships/builds',
+        {'data': [{'type': 'builds', 'id': build_id}]},
     )
 
 
 def verify_group(client: AppStoreConnect, build_id: str, group_id: str, group_name: str) -> dict:
-    payload = client.request('GET', f'/v1/builds/{build_id}?include=betaGroups')
-    groups = [
-        item for item in (payload or {}).get('included', [])
-        if item.get('type') == 'betaGroups' and item.get('id') == group_id
-    ]
-    if not groups:
+    payload = client.request('GET', f'/v1/betaGroups/{group_id}/relationships/builds')
+    build_ids = {
+        item.get('id') for item in (payload or {}).get('data', [])
+        if item.get('type') == 'builds'
+    }
+    if build_id not in build_ids:
         raise GroupAssignmentError(f'build {build_id} is not attached to beta group {group_id}')
-    actual = groups[0].get('attributes', {}).get('name', '')
+    group = client.request('GET', f'/v1/betaGroups/{group_id}')
+    data = (group or {}).get('data') or {}
+    actual = data.get('attributes', {}).get('name', '')
     if group_name and actual != group_name:
         raise GroupAssignmentError(
             f'beta group {group_id} is {actual!r}, expected {group_name!r}'
         )
-    return groups[0]
+    return data
 
 
 def main() -> int:

@@ -46,6 +46,8 @@ if [[ -f "$ENV_FILE" ]]; then
   set +a
 fi
 
+PYTHON="${PYTHON:-python3}"
+
 ROOT="$SCRIPT_ROOT"
 APP="$ROOT/app"
 BUNDLE_ID="com.huace.windchatbuddy.mobile"
@@ -460,7 +462,7 @@ write_ledger "uploaded"
 
 note "Waiting for build $BUILD_NUMBER and adding TestFlight group '$BETA_GROUP_NAME'"
 GROUP_RESULT="$RELEASE_DIR/testflight-group.json"
-if ! python3 -B "$ROOT/tooling/appstore_testflight_group.py" \
+if ! "$PYTHON" -B "$ROOT/tooling/appstore_testflight_group.py" \
   --app-id "$APPSTORE_APP_ID" \
   --build-number "$BUILD_NUMBER" \
   --group-id "$BETA_GROUP_ID" \

@@ -22,33 +22,35 @@ class TestFlightGroupTests(unittest.TestCase):
         self.assertEqual(build['id'], 'wanted')
         self.assertIn('filter%5Bversion%5D=2030492000', client.request.call_args.args[1])
 
-    def test_attach_group_uses_the_relationship_endpoint(self):
+    def test_attach_group_uses_the_beta_group_relationship_endpoint(self):
         client = mock.Mock()
         MODULE.attach_group(client, 'build-id', 'group-id')
         method, path = client.request.call_args.args[:2]
         self.assertEqual(method, 'POST')
-        self.assertEqual(path, '/v1/builds/build-id/relationships/betaGroups')
+        self.assertEqual(path, '/v1/betaGroups/group-id/relationships/builds')
         self.assertEqual(
             client.request.call_args.args[2],
-            {'data': [{'type': 'betaGroups', 'id': 'group-id'}]},
+            {'data': [{'type': 'builds', 'id': 'build-id'}]},
         )
 
     def test_verify_group_requires_the_expected_name(self):
         client = mock.Mock()
-        client.request.return_value = {'included': [
-            {'type': 'betaGroups', 'id': 'group-id', 'attributes': {'name': 'Wind Buddy Internal'}},
-        ]}
+        client.request.side_effect = [
+            {'data': [{'type': 'builds', 'id': 'build-id'}]},
+            {'data': {'type': 'betaGroups', 'id': 'group-id', 'attributes': {'name': 'Wind Buddy Internal'}}},
+        ]
         group = MODULE.verify_group(client, 'build-id', 'group-id', 'Wind Buddy Internal')
         self.assertEqual(group['id'], 'group-id')
-        client.request.return_value = {'included': [
-            {'type': 'betaGroups', 'id': 'group-id', 'attributes': {'name': 'Other Group'}},
-        ]}
+        client.request.side_effect = [
+            {'data': [{'type': 'builds', 'id': 'build-id'}]},
+            {'data': {'type': 'betaGroups', 'id': 'group-id', 'attributes': {'name': 'Other Group'}}},
+        ]
         with self.assertRaisesRegex(MODULE.GroupAssignmentError, 'expected'):
             MODULE.verify_group(client, 'build-id', 'group-id', 'Wind Buddy Internal')
 
     def test_verify_group_rejects_a_missing_association(self):
         client = mock.Mock()
-        client.request.return_value = {'included': []}
+        client.request.return_value = {'data': []}
         with self.assertRaisesRegex(MODULE.GroupAssignmentError, 'not attached'):
             MODULE.verify_group(client, 'build-id', 'group-id', 'Wind Buddy Internal')
 

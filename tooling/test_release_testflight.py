@@ -31,7 +31,7 @@ class ReleaseTestFlightContract(unittest.TestCase):
             'verify-engine-payload.py',
             'altool --validate-app',
             'altool --upload-package',
-            'appstore_testflight_group.py',
+            '"$PYTHON" -B "$ROOT/tooling/appstore_testflight_group.py"',
             'bump_mobile_version.py',
         ):
             self.assertIn(required, self.source)
