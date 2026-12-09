@@ -9,6 +9,7 @@ import pathlib
 import struct
 import tempfile
 import unittest
+import urllib.error
 
 spec = importlib.util.spec_from_file_location('ish_build', pathlib.Path(__file__).with_name('build.py'))
 build = importlib.util.module_from_spec(spec)
@@ -39,6 +40,29 @@ class IntegrityTests(unittest.TestCase):
                     build.download()
             finally:
                 build.CACHE = old
+
+    def test_curl_is_a_verified_transport_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_cache = build.CACHE
+            old_digest = build.digest
+            build.CACHE = pathlib.Path(tmp)
+            calls = []
+
+            def fake_run(args, **kwargs):
+                calls.append(args)
+                pathlib.Path(args[args.index('--output') + 1]).write_bytes(b'fixture archive')
+
+            build.digest = lambda path: build.LOCK['sha256']
+            try:
+                with mock.patch.object(build.urllib.request, 'urlopen', side_effect=urllib.error.URLError('ssl eof')), \
+                     mock.patch.object(build.shutil, 'which', return_value='/usr/bin/curl'), \
+                     mock.patch.object(build, 'run', side_effect=fake_run):
+                    archive = build.download()
+                self.assertTrue(archive.is_file())
+                self.assertEqual(calls[0][0], '/usr/bin/curl')
+            finally:
+                build.CACHE = old_cache
+                build.digest = old_digest
 
 
 class ReceiptTests(unittest.TestCase):

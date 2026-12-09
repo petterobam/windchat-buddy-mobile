@@ -1,7 +1,8 @@
 # One-command TestFlight release
 
-`tooling/release-testflight.sh` builds and uploads one iOS TestFlight build. It
-stops after Apple accepts the upload and does not poll processing.
+`tooling/release-testflight.sh` builds and uploads one iOS TestFlight build,
+waits for Apple to mark the exact build `VALID`, adds it to the configured beta
+group, and verifies the association before exiting.
 
 ## Authentication
 
@@ -9,26 +10,25 @@ Put release credentials in the repository-local `.env` file. It is ignored by
 Git; `.env.example` is the checked-in template. The script loads it
 automatically and requires mode `600`.
 
-Prefer an App Store Connect API key:
+Automatic group assignment requires an App Store Connect API key:
 
 ```sh
 ASC_API_KEY_ID='ABC123DEFG'
 ASC_API_ISSUER_ID='00000000-0000-0000-0000-000000000000'
 ASC_API_PRIVATE_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_ABC123DEFG.p8"
+ASC_APP_ID='6842290186'
+ASC_BETA_GROUP_ID='ad0329ee-e5b1-4222-8591-c33e3aaa68c8'
+ASC_BETA_GROUP_NAME='Wind Buddy Internal'
+ASC_BETA_GROUP_TIMEOUT_SECONDS=2700
 ```
 
 ```sh
 chmod 600 .env "$ASC_API_PRIVATE_KEY_PATH"
 ```
 
-Apple-ID fallback:
-
-```sh
-ASC_USERNAME='developer@example.com'
-ASC_PASSWORD='app-specific-password'
-```
-
-Or use an existing keychain item with `ASC_KEYCHAIN_ITEM`.
+The current app uses the `Wind Buddy Internal` group. The timeout controls how
+long the script waits for processing before failing; it does not wait for tester
+invitations after the group is attached.
 
 ## Run
 
@@ -47,12 +47,35 @@ value. To select both explicitly:
 
 Use `--build-only` to stop after producing and verifying the IPA.
 
+## Automatic patch version + commit + push
+
+Use `--bump` instead of passing `--version`:
+
+```sh
+./tooling/release-testflight.sh --bump
+```
+
+It increments the patch version in `app/pubspec.yaml` (`0.1.4` → `0.1.5`),
+uses a new timestamp build number, and after the build/upload/group assignment
+succeeds, commits only `app/pubspec.yaml` and runs `git push`.
+
+Preview without changing files:
+
+```sh
+./tooling/release-testflight.sh --bump --check
+```
+
+If a build or upload fails before commit, the original `pubspec.yaml` is
+restored. If the commit succeeds but push is rejected, the commit stays local
+and the script exits with an explicit error; history is never rewritten.
+
 ## Output
 
 Each run writes to `dist/testflight/<version>-<build>/`:
 
 - `WindBuddyMobile-<version>-<build>.ipa`
 - `release.json` with version, build, SHA-256, Git state and upload result
+- `testflight-group.json` and `testflight-group.log` with group-assignment evidence
 - `git-status.txt`
 - Flutter, engine-preparation and altool logs
 

@@ -41,6 +41,28 @@ Explicit version and build number:
 
 Use `--build-only` to stop after local APK verification.
 
+## Automatic patch version + commit + push
+
+Use `--bump` instead of passing `--version`:
+
+```sh
+./tooling/release-android.sh --bump
+```
+
+It increments the patch version in `app/pubspec.yaml` (`0.1.4` → `0.1.5`),
+uses a new timestamp build number, and after the build/upload/public-URL checks
+succeed, commits only `app/pubspec.yaml` and runs `git push`.
+
+Preview without changing files:
+
+```sh
+./tooling/release-android.sh --bump --check
+```
+
+If a build or upload fails before commit, the original `pubspec.yaml` is
+restored. If the commit succeeds but push is rejected, the commit stays local
+and the script exits with an explicit error; history is never rewritten.
+
 ## Output
 
 Each run writes to `dist/android/<version>-<build>/`:

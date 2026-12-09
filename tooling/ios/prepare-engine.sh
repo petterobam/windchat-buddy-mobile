@@ -138,6 +138,13 @@ cp "$API"/*.h "$STAGE/addons/node-addon-api/"
 "$PYTHON" -I -B "$ROOT/runtime/ohos/host/generate-node-version.py" --output "$STAGE/include/dsh_node_version.h"
 touch "$STAGE/.ready"
 
+# The pinned iSH source archive is an immutable build input. Preserve it across
+# a re-prepare so Xcode does not need the network during the archive build.
+if [[ -d "$OUT/ish-cache" ]]; then
+  mkdir -p "$STAGE/ish-cache"
+  cp -R "$OUT/ish-cache/." "$STAGE/ish-cache/"
+fi
+
 rm -rf "$OUT"
 mkdir -p "$(dirname "$OUT")"
 mv "$STAGE" "$OUT"

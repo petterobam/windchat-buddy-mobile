@@ -119,13 +119,23 @@ def download():
         with tempfile.NamedTemporaryFile(dir=CACHE, delete=False) as dest:
             tmp = pathlib.Path(dest.name)
             try:
-                with urllib.request.urlopen(LOCK['url'], timeout=120) as src:
-                    size = 0
-                    while chunk := src.read(1024 * 1024):
-                        size += len(chunk)
-                        if size > 100 * 1024 * 1024:
-                            raise RuntimeError('iSH source exceeds 100 MiB')
-                        dest.write(chunk)
+                try:
+                    with urllib.request.urlopen(LOCK['url'], timeout=120) as src:
+                        size = 0
+                        while chunk := src.read(1024 * 1024):
+                            size += len(chunk)
+                            if size > 100 * 1024 * 1024:
+                                raise RuntimeError('iSH source exceeds 100 MiB')
+                            dest.write(chunk)
+                except Exception as urllib_error:
+                    # Some macOS Python/OpenSSL builds get an SSL EOF from
+                    # codeload.github.com. curl uses the system TLS stack and is
+                    # only a transport fallback; the pinned digest still gates it.
+                    curl = shutil.which('curl')
+                    if not curl:
+                        raise urllib_error
+                    run([curl, '--fail', '--location', '--retry', '3',
+                         '--output', str(tmp), LOCK['url']])
                 dest.flush()
                 if digest(tmp) != LOCK['sha256']:
                     raise RuntimeError('iSH source SHA256 mismatch')

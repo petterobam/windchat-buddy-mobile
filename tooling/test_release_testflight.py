@@ -18,7 +18,7 @@ class ReleaseTestFlightContract(unittest.TestCase):
         self.assertTrue(os.access(SCRIPT, os.X_OK))
         result = subprocess.run([str(SCRIPT), '--help'], text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('Build one iOS release IPA and upload it to TestFlight', result.stdout)
+        self.assertIn('Build one iOS release IPA, upload it, and add it', result.stdout)
         self.assertIn('--build-only', result.stdout)
 
     def test_default_flow_builds_verifies_and_uploads(self):
@@ -30,6 +30,8 @@ class ReleaseTestFlightContract(unittest.TestCase):
             'verify-engine-payload.py',
             'altool --validate-app',
             'altool --upload-package',
+            'appstore_testflight_group.py',
+            'bump_mobile_version.py',
         ):
             self.assertIn(required, self.source)
 
@@ -37,7 +39,7 @@ class ReleaseTestFlightContract(unittest.TestCase):
         auth = self.source.index('if (( ! BUILD_ONLY )); then\n  select_auth')
         build = self.source.index('build ipa --release --no-pub')
         self.assertLess(auth, build)
-        self.assertIn('@env:$password_env', self.source)
+        self.assertIn('automatic TestFlight group assignment requires', self.source)
         self.assertNotIn('set -x', self.source)
 
     def test_local_env_file_is_loaded_and_cannot_be_committed(self):
@@ -56,10 +58,32 @@ class ReleaseTestFlightContract(unittest.TestCase):
         )
         self.assertEqual(ignored.returncode, 0)
 
-    def test_upload_never_polls_testflight_processing(self):
+    def test_upload_assigns_the_configured_group_without_altool_wait(self):
         self.assertNotRegex(self.source, r'xcrun altool[^\n]*--wait')
-        self.assertIn('Processing was not polled', self.source)
-        self.assertIn("'processing': 'not polled by request'", self.source)
+        for required in (
+            'ASC_APP_ID',
+            'ASC_BETA_GROUP_ID',
+            'ASC_BETA_GROUP_NAME',
+            'uploaded-and-grouped',
+            'Build state: VALID',
+            'testflight_group',
+        ):
+            self.assertIn(required, self.source)
+
+    def test_release_never_opens_a_git_or_terminal_pager(self):
+        for required in ('export PAGER=cat', 'export GIT_PAGER=cat', 'git --no-pager -C "$ROOT" diff --check'):
+            self.assertIn(required, self.source)
+
+    def test_bump_is_dry_run_for_check_and_commits_only_the_pubspec(self):
+        for required in (
+            '--bump) BUMP=1',
+            '--build-number "$BUILD_NUMBER" --dry-run',
+            'commit --only',
+            'git -C "$ROOT" push',
+            'chore(release): mobile',
+            'PUSH_STATUS="pushed"',
+        ):
+            self.assertIn(required, self.source)
 
     def test_release_output_has_a_verifiable_ledger(self):
         for required in (
@@ -70,6 +94,8 @@ class ReleaseTestFlightContract(unittest.TestCase):
             "'git_commit': commit",
             "'git_dirty': dirty == 'true'",
             "'upload_status': upload",
+            "'testflight_group':",
+            "'version_bump':",
         ):
             self.assertIn(required, self.source)
 

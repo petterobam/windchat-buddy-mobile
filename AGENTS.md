@@ -60,4 +60,4 @@ Before merging:
 
 Do not run release signing, notarization, TestFlight upload or store publishing without a new explicit user instruction for that release.
 
-- The supported one-command TestFlight build/upload path is `tooling/release-testflight.sh`. It must verify the local DSH payload, upload with `altool`, and exit after App Store acceptance. Do not add TestFlight processing polling unless the user explicitly asks for it.
+- The supported one-command TestFlight build/upload path is `tooling/release-testflight.sh`. It must verify the local DSH payload, upload with `altool`, wait only until the exact build is `VALID`, attach the configured internal beta group, verify the association, then exit.

@@ -14,6 +14,14 @@
 # to that pack when it should be bundled.
 set -Eeuo pipefail
 umask 077
+# Release commands must be non-interactive. A user-level GIT_PAGER=less must not
+# turn `git diff --check` or any nested Git command into a full-screen pager.
+export PAGER=cat
+export GIT_PAGER=cat
+export MANPAGER=cat
+export GIT_EDITOR=true
+export GIT_SEQUENCE_EDITOR=true
+export GIT_TERMINAL_PROMPT=0
 
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 ENV_FILE="${RELEASE_ANDROID_ENV_FILE:-$SCRIPT_ROOT/.env}"
@@ -39,6 +47,21 @@ CHECK_MODE=0
 BUILD_ONLY=0
 REQUIRE_CLEAN=0
 WITH_COMPANION=0
+BUMP=0
+BUMP_ACTIVE=0
+BUMP_COMMITTED=0
+BUMP_BACKUP=""
+OLD_VERSION=""
+RELEASE_COMMIT=""
+PUSH_STATUS="not-requested"
+
+cleanup() {
+  if (( BUMP_ACTIVE && ! BUMP_COMMITTED )) && [[ -n "$BUMP_BACKUP" && -f "$BUMP_BACKUP" ]]; then
+    cp "$BUMP_BACKUP" "$APP/pubspec.yaml"
+  fi
+  [[ -z "$BUMP_BACKUP" ]] || rm -f "$BUMP_BACKUP"
+}
+trap cleanup EXIT
 
 usage() {
   cat <<'EOF'
@@ -46,6 +69,7 @@ Build and publish a signed Android arm64 release APK.
 
 Usage:
   ./tooling/release-android.sh
+  ./tooling/release-android.sh --bump
   ./tooling/release-android.sh --version 0.1.4 --build-number 2030493000
   ./tooling/release-android.sh --build-only
   ./tooling/release-android.sh --check
@@ -57,6 +81,7 @@ Options:
   --flutter PATH          Flutter executable; default: PATH or ~/tools/flutter
   --abi arm64|all         APK ABI set; default: arm64
   --with-companion        Bundle the separately licensed companion pack
+  --bump                  Increment patch version, commit pubspec.yaml, and push after success
   --check                 Validate toolchain, signing, runtime and upload config
   --build-only            Build and verify locally without uploading
   --require-clean         Fail when git status is not clean
@@ -68,8 +93,11 @@ Required .env values for upload:
   MOBILE_ANDROID_URL
   MOBILE_LATEST_URL
 
-The script does not poll any remote processing; a successful exit means every
-upload call completed and the public URL returned HTTP 200.
+--bump cannot be combined with --version. It changes only app/pubspec.yaml,
+commits that file after a successful build/upload, and fails without rewriting
+history if the push is rejected. The script does not poll any remote processing;
+a successful exit means every upload call completed and the public URL returned
+HTTP 200.
 EOF
 }
 
@@ -95,6 +123,7 @@ while (($#)); do
     --abi) ABI=${2:?--abi needs arm64 or all}; shift 2 ;;
     --abi=*) ABI=${1#*=}; shift ;;
     --with-companion) WITH_COMPANION=1; shift ;;
+    --bump) BUMP=1; shift ;;
     --check) CHECK_MODE=1; shift ;;
     --build-only) BUILD_ONLY=1; shift ;;
     --require-clean) REQUIRE_CLEAN=1; shift ;;
@@ -121,15 +150,31 @@ for command in python3 git java unzip shasum curl; do
   command -v "$command" >/dev/null 2>&1 || die "required command not found: $command"
 done
 
-if [[ -z "$VERSION" ]]; then
-  VERSION="$(sed -n 's/^version:[[:space:]]*\([0-9][^+[:space:]]*\).*/\1/p' "$APP/pubspec.yaml")"
-fi
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "invalid marketing version: $VERSION"
-
 if [[ -z "$BUILD_NUMBER" ]]; then
   BUILD_NUMBER="$(python3 "$ROOT/tooling/build_number.py")"
 fi
 python3 "$ROOT/tooling/build_number.py" --check "$BUILD_NUMBER" >/dev/null || die "invalid Android build number: $BUILD_NUMBER"
+
+if (( BUMP )); then
+  [[ -z "$VERSION" ]] || die "--bump cannot be combined with --version"
+  if (( CHECK_MODE )); then
+    BUMP_JSON="$(python3 -B "$ROOT/tooling/bump_mobile_version.py" --pubspec "$APP/pubspec.yaml" --build-number "$BUILD_NUMBER" --dry-run)"
+    OLD_VERSION="$(printf '%s' "$BUMP_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["old_version"])')"
+    VERSION="$(printf '%s' "$BUMP_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["new_version"])')"
+  else
+    BUMP_BACKUP="$(mktemp "${TMPDIR:-/tmp}/windbuddy-android-pubspec.XXXXXX")"
+    cp "$APP/pubspec.yaml" "$BUMP_BACKUP"
+    BUMP_ACTIVE=1
+    BUMP_JSON="$(python3 -B "$ROOT/tooling/bump_mobile_version.py" --pubspec "$APP/pubspec.yaml" --build-number "$BUILD_NUMBER")"
+    OLD_VERSION="$(printf '%s' "$BUMP_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["old_version"])')"
+    VERSION="$(printf '%s' "$BUMP_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["new_version"])')"
+  fi
+else
+  if [[ -z "$VERSION" ]]; then
+    VERSION="$(sed -n 's/^version:[[:space:]]*\([0-9][^+[:space:]]*\).*/\1/p' "$APP/pubspec.yaml")"
+  fi
+fi
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "invalid marketing version: $VERSION"
 
 KEY_PROPERTIES="$APP/android/key.properties"
 [[ -f "$KEY_PROPERTIES" ]] || die "missing app/android/key.properties; release APKs must not use debug signing."
@@ -213,6 +258,20 @@ else
   DIRTY_STATUS=""
 fi
 
+if (( BUMP )); then
+  upstream="$(git -C "$ROOT" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+  [[ -n "$upstream" ]] || die "--bump needs an upstream branch so it can push the release commit."
+  git -C "$ROOT" fetch --quiet || die "--bump could not fetch $upstream."
+  read -r ahead behind <<<"$(git -C "$ROOT" rev-list --left-right --count 'HEAD...@{u}')"
+  if (( behind > 0 )); then
+    if (( CHECK_MODE )); then
+      printf 'warning: --bump would fail to push: branch is behind %s by %s commit(s).\n' "$upstream" "$behind" >&2
+    else
+      die "branch is behind $upstream by $behind commit(s); sync it before --bump so the release commit can be pushed."
+    fi
+  fi
+fi
+
 note "Checking locked Flutter dependencies"
 if ! (cd "$APP" && "$FLUTTER_BIN" pub get --enforce-lockfile) 2>&1; then
   die "Flutter dependencies do not match app/pubspec.lock. Run 'cd app && flutter pub get', review app/pubspec.lock, then rerun."
@@ -220,11 +279,12 @@ fi
 
 note "Checking the Android local runtime bundle"
 python3 -I "$ROOT/tooling/check_runtime_bundle.py" arm64
-git -C "$ROOT" diff --check
+git --no-pager -C "$ROOT" diff --check
 
 if (( CHECK_MODE )); then
   printf '\nAndroid release preflight passed.\n'
   printf 'Version: %s\nBuild: %s\nABI: %s\n' "$VERSION" "$BUILD_NUMBER" "$ABI"
+  if (( BUMP )); then printf 'Version bump (dry run): %s -> %s\n' "$OLD_VERSION" "$VERSION"; fi
   printf 'Signing: app/android/key.properties (release key present)\n'
   if (( ! BUILD_ONLY )); then
     printf 'Upload: %s\n' "$PUBLIC_ANDROID_URL"
@@ -273,9 +333,10 @@ printf '%s\n' "$DIRTY_STATUS" >"$RELEASE_DIR/git-status.txt"
 write_ledger() {
   local upload_state="$1"
   python3 - "$RELEASE_DIR/release.json" "$VERSION" "$BUILD_NUMBER" "$APK" "$SHA256" "$SIZE" \
-    "$COMMIT" "$BRANCH" "$DIRTY" "$BUILT_AT" "$upload_state" "$PUBLIC_ANDROID_URL" "$PUBLIC_LATEST_URL" <<'PY'
+    "$COMMIT" "$BRANCH" "$DIRTY" "$BUILT_AT" "$upload_state" "$PUBLIC_ANDROID_URL" "$PUBLIC_LATEST_URL" \
+    "$BUMP" "$OLD_VERSION" "$BUMP_COMMITTED" "$RELEASE_COMMIT" "$PUSH_STATUS" <<'PY'
 import json, pathlib, sys
-out, version, build, apk, sha, size, commit, branch, dirty, built_at, upload, public_url, latest_url = sys.argv[1:]
+out, version, build, apk, sha, size, commit, branch, dirty, built_at, upload, public_url, latest_url, bump, old_version, bump_committed, release_commit, push_status = sys.argv[1:]
 data = {
     'schema': 1,
     'platform': 'Android',
@@ -292,16 +353,47 @@ data = {
     'public_apk_url': public_url,
     'public_latest_url': latest_url,
     'upload_status': upload,
+    'version_bump': {
+        'enabled': bump == '1',
+        'old_version': old_version or None,
+        'new_version': version,
+        'committed': bump_committed == '1',
+        'commit': release_commit or None,
+        'push': push_status,
+    },
 }
 pathlib.Path(out).write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 PY
 }
 
+commit_release_version() {
+  local success_state="$1"
+  (( BUMP )) || return 0
+  note "Committing version bump $OLD_VERSION -> $VERSION+$BUILD_NUMBER"
+  git --no-pager -C "$ROOT" diff --check -- app/pubspec.yaml
+  if ! git -C "$ROOT" commit --only -m "chore(release): mobile $VERSION+$BUILD_NUMBER" -- app/pubspec.yaml; then
+    write_ledger "${success_state}-commit-failed"
+    die "build succeeded, but committing the version bump failed"
+  fi
+  BUMP_COMMITTED=1
+  COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
+  RELEASE_COMMIT="$COMMIT"
+  note "Pushing release commit"
+  if ! git -C "$ROOT" push; then
+    PUSH_STATUS="failed"
+    write_ledger "${success_state}-push-failed"
+    die "build succeeded and the version commit is local, but git push failed"
+  fi
+  PUSH_STATUS="pushed"
+}
+
 write_ledger "built-not-uploaded"
 
 if (( BUILD_ONLY )); then
+  commit_release_version "built"
   note "Android build complete (upload intentionally skipped)"
   printf 'APK: %s\nSHA-256: %s\nLedger: %s\n' "$APK" "$SHA256" "$RELEASE_DIR/release.json"
+  if (( BUMP )); then printf 'Release commit: %s (pushed)\n' "$RELEASE_COMMIT"; fi
   exit 0
 fi
 
@@ -327,8 +419,10 @@ LATEST_HTTP="$(curl -fsSL -o /dev/null -w '%{http_code}' "$PUBLIC_LATEST_URL")"
 [[ "$APK_HTTP" == 200 ]] || die "public APK URL returned HTTP $APK_HTTP: $PUBLIC_ANDROID_URL"
 [[ "$LATEST_HTTP" == 200 ]] || die "public latest.json URL returned HTTP $LATEST_HTTP: $PUBLIC_LATEST_URL"
 
+commit_release_version "uploaded"
 write_ledger "uploaded"
 
 printf '\nAndroid APK published.\n'
 printf 'Version: %s\nBuild: %s\nAPK: %s\n' "$VERSION" "$BUILD_NUMBER" "$PUBLIC_ANDROID_URL"
+if (( BUMP )); then printf 'Version bump: %s -> %s (%s, pushed)\n' "$OLD_VERSION" "$VERSION" "$RELEASE_COMMIT"; fi
 printf 'Manifest: %s\nSHA-256: %s\nLedger: %s\n' "$PUBLIC_LATEST_URL" "$SHA256" "$RELEASE_DIR/release.json"

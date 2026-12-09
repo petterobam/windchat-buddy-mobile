@@ -52,7 +52,9 @@ jobs:
           python3 -B tooling/ios/test-engine-payload.py -v
           python3 -B tooling/ios/test-local-mode-contract.py -v
           python3 -B tooling/test_release_testflight.py -v
+          python3 -B tooling/test_appstore_testflight_group.py -v
           python3 -B tooling/test_release_android.py -v
+          python3 -B tooling/test_bump_mobile_version.py -v
 
   compile:
     if: ${{ !inputs.regression_only }}

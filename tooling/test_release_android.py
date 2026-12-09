@@ -56,6 +56,22 @@ class ReleaseAndroidContract(unittest.TestCase):
         self.assertIn('[[ "$LATEST_HTTP" == 200 ]]', self.source)
         self.assertNotIn('set -x', self.source)
 
+    def test_bump_is_dry_run_for_check_and_commits_only_the_pubspec(self):
+        for required in (
+            '--bump) BUMP=1',
+            '--build-number "$BUILD_NUMBER" --dry-run',
+            'bump_mobile_version.py',
+            'commit --only',
+            'git -C "$ROOT" push',
+            'chore(release): mobile',
+            "'version_bump':",
+        ):
+            self.assertIn(required, self.source)
+
+    def test_release_never_opens_a_git_or_terminal_pager(self):
+        for required in ('export PAGER=cat', 'export GIT_PAGER=cat', 'git --no-pager -C "$ROOT" diff --check'):
+            self.assertIn(required, self.source)
+
     def test_local_env_template_has_android_publish_settings(self):
         example = (ROOT / '.env.example').read_text()
         for name in (

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build one iOS release IPA and upload it to TestFlight, then exit without polling.
+# Build one iOS release IPA, upload it, wait for Apple to mark it VALID, and add
+# it to the configured internal TestFlight group.
 #
 # Default: read the marketing version from app/pubspec.yaml, choose a unique
 # timestamp build number, run the local-mode guards, prepare the DSH engine,
@@ -7,10 +8,9 @@
 # validate it with altool, and upload it to App Store Connect.
 #
 # Authentication is loaded from the repository-local .env file, then checked
-# before the long build:
-#   API key: ASC_API_KEY_ID + ASC_API_ISSUER_ID (+ optional ASC_API_PRIVATE_KEY_PATH)
-#   Apple ID: ASC_USERNAME + ASC_PASSWORD
-#   Keychain: ASC_USERNAME + ASC_KEYCHAIN_ITEM
+# before the long build. Automatic beta-group assignment requires an App Store
+# Connect API key:
+#   ASC_API_KEY_ID + ASC_API_ISSUER_ID (+ optional ASC_API_PRIVATE_KEY_PATH)
 # Secrets are read from the invoking environment and are never printed.
 #
 # Usage:
@@ -19,11 +19,19 @@
 #   ./tooling/release-testflight.sh --build-only
 #   ./tooling/release-testflight.sh --check
 #
-# This script intentionally does not pass altool --wait and does not poll
-# App Store Connect. A successful exit means Apple accepted the upload; testers
-# may still need to wait for processing in TestFlight.
+# The script polls only for the exact uploaded build to become VALID so it can
+# attach the configured beta group. It does not wait for tester invitations or
+# any later TestFlight activity.
 set -Eeuo pipefail
 umask 077
+# Release commands must be non-interactive. A user-level GIT_PAGER=less must not
+# turn `git diff --check` or any nested Git command into a full-screen pager.
+export PAGER=cat
+export GIT_PAGER=cat
+export MANPAGER=cat
+export GIT_EDITOR=true
+export GIT_SEQUENCE_EDITOR=true
+export GIT_TERMINAL_PROMPT=0
 
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 ENV_FILE="${RELEASE_TESTFLIGHT_ENV_FILE:-$SCRIPT_ROOT/.env}"
@@ -42,6 +50,10 @@ ROOT="$SCRIPT_ROOT"
 APP="$ROOT/app"
 BUNDLE_ID="com.huace.windchatbuddy.mobile"
 EXPORT_OPTIONS="$ROOT/tooling/ios/ExportOptions.plist"
+APPSTORE_APP_ID="${ASC_APP_ID:-}"
+BETA_GROUP_ID="${ASC_BETA_GROUP_ID:-}"
+BETA_GROUP_NAME="${ASC_BETA_GROUP_NAME:-}"
+BETA_GROUP_TIMEOUT="${ASC_BETA_GROUP_TIMEOUT_SECONDS:-2700}"
 
 VERSION=""
 BUILD_NUMBER=""
@@ -50,13 +62,32 @@ FLUTTER_BIN="${FLUTTER_BIN:-}"
 CHECK_ONLY=0
 BUILD_ONLY=0
 REQUIRE_CLEAN=0
+BUMP=0
+BUMP_ACTIVE=0
+BUMP_COMMITTED=0
+BUMP_BACKUP=""
+BUMP_JSON=""
+OLD_VERSION=""
+RELEASE_COMMIT=""
+PUSH_STATUS="not-requested"
+IPA_TMP=""
+
+cleanup() {
+  if [[ -n "$IPA_TMP" ]]; then rm -rf "$IPA_TMP"; fi
+  if (( BUMP_ACTIVE && ! BUMP_COMMITTED )) && [[ -n "$BUMP_BACKUP" && -f "$BUMP_BACKUP" ]]; then
+    cp "$BUMP_BACKUP" "$APP/pubspec.yaml"
+  fi
+  [[ -z "$BUMP_BACKUP" ]] || rm -f "$BUMP_BACKUP"
+}
+trap cleanup EXIT
 
 usage() {
   cat <<'EOF'
-Build one iOS release IPA and upload it to TestFlight, then exit without polling.
+Build one iOS release IPA, upload it, and add it to the configured TestFlight group.
 
 Usage:
   ./tooling/release-testflight.sh
+  ./tooling/release-testflight.sh --bump
   ./tooling/release-testflight.sh --version 0.1.4 --build-number 2030491000
   ./tooling/release-testflight.sh --build-only
   ./tooling/release-testflight.sh --check
@@ -66,19 +97,30 @@ Options:
   --build-number N        Unique CFBundleVersion; default: time-based build number
   --output-root DIR       Artifact root; default: dist/testflight
   --flutter PATH          Flutter executable; default: PATH or ~/tools/flutter
+  --bump                  Increment patch version, commit pubspec.yaml, and push after success
   --check                 Run preflight and local-mode guards only
   --build-only            Build and verify the IPA, but do not upload
   --require-clean         Fail when git status is not clean
 
 Authentication (required for uploads; also checked by --check):
-  API key: ASC_API_KEY_ID + ASC_API_ISSUER_ID
-           optional ASC_API_PRIVATE_KEY_PATH
-  Apple ID: ASC_USERNAME + ASC_PASSWORD or ASC_KEYCHAIN_ITEM
+  ASC_API_KEY_ID + ASC_API_ISSUER_ID
+  optional ASC_API_PRIVATE_KEY_PATH
+
+Automatic TestFlight group assignment requires API-key authentication and:
+  ASC_APP_ID
+  ASC_BETA_GROUP_ID
+  ASC_BETA_GROUP_NAME
+  ASC_BETA_GROUP_TIMEOUT_SECONDS (optional; default 2700)
 
 The script loads .env from the repository root before reading these variables.
 Set RELEASE_TESTFLIGHT_ENV_FILE to use a different local env file.
 
-The script never prints credentials and never waits for TestFlight processing.
+--bump cannot be combined with --version. It changes only app/pubspec.yaml,
+commits that file after a successful build/upload, and fails without rewriting
+history if the push is rejected.
+
+The script never prints credentials. It waits only until the new build is VALID,
+adds the group, verifies the association, and exits.
 EOF
 }
 
@@ -101,6 +143,7 @@ while (($#)); do
     --output-root=*) OUTPUT_ROOT=${1#*=}; shift ;;
     --flutter) FLUTTER_BIN=${2:?--flutter needs a path}; shift 2 ;;
     --flutter=*) FLUTTER_BIN=${1#*=}; shift ;;
+    --bump) BUMP=1; shift ;;
     --check) CHECK_ONLY=1; shift ;;
     --build-only) BUILD_ONLY=1; shift ;;
     --require-clean) REQUIRE_CLEAN=1; shift ;;
@@ -128,15 +171,31 @@ for command in xcodebuild xcrun security python3 plutil unzip codesign shasum; d
   command -v "$command" >/dev/null 2>&1 || die "required command not found: $command"
 done
 
-if [[ -z "$VERSION" ]]; then
-  VERSION="$(sed -n 's/^version:[[:space:]]*\([0-9][^+[:space:]]*\).*/\1/p' "$APP/pubspec.yaml")"
-fi
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "invalid marketing version: $VERSION"
-
 if [[ -z "$BUILD_NUMBER" ]]; then
   BUILD_NUMBER="$(python3 "$ROOT/tooling/build_number.py")"
 fi
 [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]] || die "build number must be numeric: $BUILD_NUMBER"
+
+if (( BUMP )); then
+  [[ -z "$VERSION" ]] || die "--bump cannot be combined with --version"
+  if (( CHECK_ONLY )); then
+    BUMP_JSON="$(python3 -B "$ROOT/tooling/bump_mobile_version.py" --pubspec "$APP/pubspec.yaml" --build-number "$BUILD_NUMBER" --dry-run)"
+    OLD_VERSION="$(printf '%s' "$BUMP_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["old_version"])')"
+    VERSION="$(printf '%s' "$BUMP_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["new_version"])')"
+  else
+    BUMP_BACKUP="$(mktemp "${TMPDIR:-/tmp}/windbuddy-pubspec.XXXXXX")"
+    cp "$APP/pubspec.yaml" "$BUMP_BACKUP"
+    BUMP_ACTIVE=1
+    BUMP_JSON="$(python3 -B "$ROOT/tooling/bump_mobile_version.py" --pubspec "$APP/pubspec.yaml" --build-number "$BUILD_NUMBER")"
+    OLD_VERSION="$(printf '%s' "$BUMP_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["old_version"])')"
+    VERSION="$(printf '%s' "$BUMP_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["new_version"])')"
+  fi
+else
+  if [[ -z "$VERSION" ]]; then
+    VERSION="$(sed -n 's/^version:[[:space:]]*\([0-9][^+[:space:]]*\).*/\1/p' "$APP/pubspec.yaml")"
+  fi
+fi
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "invalid marketing version: $VERSION"
 
 xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1 || die "Xcode first-launch tasks are incomplete; run xcodebuild -runFirstLaunch."
 xcrun --sdk iphoneos --show-sdk-version >/dev/null || die "iOS device SDK is not installed."
@@ -146,19 +205,14 @@ security find-identity -v -p codesigning 2>/dev/null | grep -q '"Apple Distribut
 
 ALT_AUTH=()
 AUTH_LABEL=""
+SELECTED_API_KEY_ID=""
+SELECTED_API_ISSUER_ID=""
+SELECTED_API_KEY_PATH=""
 
 select_auth() {
   local api_key_id="${ASC_API_KEY_ID:-${APP_STORE_CONNECT_API_KEY_ID:-}}"
   local issuer="${ASC_API_ISSUER_ID:-${APP_STORE_CONNECT_API_ISSUER_ID:-}}"
   local key_path="${ASC_API_PRIVATE_KEY_PATH:-${APP_STORE_CONNECT_API_KEY_PATH:-}}"
-  local username="${ASC_USERNAME:-${APPLE_ID:-}}"
-  local password_env=""
-  if [[ -n "${ASC_PASSWORD:-}" ]]; then
-    password_env=ASC_PASSWORD
-  elif [[ -n "${APP_SPECIFIC_PASSWORD:-}" ]]; then
-    password_env=APP_SPECIFIC_PASSWORD
-  fi
-  local keychain_item="${ASC_KEYCHAIN_ITEM:-}"
 
   if [[ -n "$api_key_id" || -n "$issuer" || -n "$key_path" ]]; then
     [[ -n "$api_key_id" ]] || die "ASC_API_KEY_ID is required for API-key authentication."
@@ -179,23 +233,21 @@ select_auth() {
     (( (8#$mode & 077) == 0 )) || die "API private key is readable by group/others; run: chmod 600 '$key_path'"
     ALT_AUTH=(--api-key "$api_key_id" --api-issuer "$issuer" --p8-file-path "$key_path")
     AUTH_LABEL="App Store Connect API key"
+    SELECTED_API_KEY_ID="$api_key_id"
+    SELECTED_API_ISSUER_ID="$issuer"
+    SELECTED_API_KEY_PATH="$key_path"
     return
   fi
-
-  [[ -n "$username" ]] || die "set ASC_API_KEY_ID + ASC_API_ISSUER_ID, or ASC_USERNAME with ASC_PASSWORD/ASC_KEYCHAIN_ITEM."
-  if [[ -n "$keychain_item" ]]; then
-    ALT_AUTH=(-u "$username" -p "@keychain:$keychain_item")
-    AUTH_LABEL="Apple ID + keychain item"
-  elif [[ -n "$password_env" ]]; then
-    ALT_AUTH=(-u "$username" -p "@env:$password_env")
-    AUTH_LABEL="Apple ID + app-specific password"
-  else
-    die "ASC_PASSWORD or ASC_KEYCHAIN_ITEM is required for Apple-ID authentication."
-  fi
+  die "ASC_API_KEY_ID and ASC_API_ISSUER_ID are required for automatic TestFlight group assignment."
 }
 
 if (( ! BUILD_ONLY )); then
   select_auth
+  [[ -n "$SELECTED_API_KEY_ID" ]] || die "automatic TestFlight group assignment requires App Store Connect API-key authentication."
+  [[ -n "$APPSTORE_APP_ID" ]] || die "ASC_APP_ID is required for automatic TestFlight group assignment."
+  [[ -n "$BETA_GROUP_ID" ]] || die "ASC_BETA_GROUP_ID is required for automatic TestFlight group assignment."
+  [[ -n "$BETA_GROUP_NAME" ]] || die "ASC_BETA_GROUP_NAME is required for automatic TestFlight group assignment."
+  [[ "$BETA_GROUP_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || die "ASC_BETA_GROUP_TIMEOUT_SECONDS must be a positive integer."
 fi
 
 if [[ -d "$ROOT/.git" ]]; then
@@ -208,12 +260,26 @@ else
   DIRTY_STATUS=""
 fi
 
+if (( BUMP )); then
+  upstream="$(git -C "$ROOT" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+  [[ -n "$upstream" ]] || die "--bump needs an upstream branch so it can push the release commit."
+  git -C "$ROOT" fetch --quiet || die "--bump could not fetch $upstream."
+  read -r ahead behind <<<"$(git -C "$ROOT" rev-list --left-right --count 'HEAD...@{u}')"
+  if (( behind > 0 )); then
+    if (( CHECK_ONLY )); then
+      printf 'warning: --bump would fail to push: branch is behind %s by %s commit(s).\n' "$upstream" "$behind" >&2
+    else
+      die "branch is behind $upstream by $behind commit(s); sync it before --bump so the release commit can be pushed."
+    fi
+  fi
+fi
+
 note "Running local-mode release guards"
 python3 -B "$ROOT/tooling/ios/test-channel-contract.py" -v
 python3 -B "$ROOT/tooling/ios/test-guest-embedding.py" -v
 python3 -B "$ROOT/tooling/ios/test-local-mode-contract.py" -v
 python3 -B "$ROOT/tooling/ios/test-engine-payload.py" -v
-git -C "$ROOT" diff --check
+git --no-pager -C "$ROOT" diff --check
 
 if (( CHECK_ONLY )); then
   note "Checking locked Flutter dependencies"
@@ -222,6 +288,7 @@ if (( CHECK_ONLY )); then
   fi
   printf '\nTestFlight release preflight passed.\n'
   printf 'Version: %s\nBuild: %s\nBundle: %s\n' "$VERSION" "$BUILD_NUMBER" "$BUNDLE_ID"
+  if (( BUMP )); then printf 'Version bump (dry run): %s -> %s\n' "$OLD_VERSION" "$VERSION"; fi
   if (( ! BUILD_ONLY )); then printf 'Authentication: %s\n' "$AUTH_LABEL"; fi
   printf 'Xcode: %s\nSDK: iOS %s\nFlutter: %s\n' \
     "$(xcodebuild -version | tr '\n' ' ')" \
@@ -296,9 +363,11 @@ write_ledger() {
   local upload_state="$1"
   python3 - "$RELEASE_DIR/release.json" "$VERSION" "$BUILD_NUMBER" "$BUNDLE_ID" "$IPA" \
     "$SHA256" "$SIZE" "$COMMIT" "$BRANCH" "$DIRTY" "$BUILT_AT" "$upload_state" \
-    "$(xcodebuild -version | tr '\n' ' ')" "$(xcrun --sdk iphoneos --show-sdk-version)" <<'PY'
+    "$(xcodebuild -version | tr '\n' ' ')" "$(xcrun --sdk iphoneos --show-sdk-version)" \
+    "$PROCESSING_STATE" "$BETA_GROUP_ID" "$BETA_GROUP_NAME" "$GROUP_ASSIGNED" \
+    "$BUMP" "$OLD_VERSION" "$BUMP_COMMITTED" "$RELEASE_COMMIT" "$PUSH_STATUS" <<'PY'
 import json, pathlib, sys
-out, version, build, bundle, ipa, sha, size, commit, branch, dirty, built_at, upload, xcode, sdk = sys.argv[1:]
+out, version, build, bundle, ipa, sha, size, commit, branch, dirty, built_at, upload, xcode, sdk, processing, group_id, group_name, group_assigned, bump, old_version, bump_committed, release_commit, push_status = sys.argv[1:]
 data = {
     'schema': 1,
     'platform': 'iOS',
@@ -316,19 +385,58 @@ data = {
     'xcode': xcode,
     'ios_sdk': sdk,
     'upload_status': upload,
-    'processing': 'not polled by request',
+    'processing': processing,
+    'testflight_group': {
+        'id': group_id,
+        'name': group_name,
+        'assigned': group_assigned == 'true',
+    },
+    'version_bump': {
+        'enabled': bump == '1',
+        'old_version': old_version or None,
+        'new_version': version,
+        'committed': bump_committed == '1',
+        'commit': release_commit or None,
+        'push': push_status,
+    },
     'validation_log': str(pathlib.Path(out).parent / 'altool-validate.log'),
     'upload_log': str(pathlib.Path(out).parent / 'altool-upload.log'),
+    'group_log': str(pathlib.Path(out).parent / 'testflight-group.log'),
 }
 pathlib.Path(out).write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 PY
 }
 
+commit_release_version() {
+  local success_state="$1"
+  (( BUMP )) || return 0
+  note "Committing version bump $OLD_VERSION -> $VERSION+$BUILD_NUMBER"
+  git --no-pager -C "$ROOT" diff --check -- app/pubspec.yaml
+  if ! git -C "$ROOT" commit --only -m "chore(release): mobile $VERSION+$BUILD_NUMBER" -- app/pubspec.yaml; then
+    write_ledger "${success_state}-commit-failed"
+    die "build succeeded, but committing the version bump failed"
+  fi
+  BUMP_COMMITTED=1
+  COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
+  RELEASE_COMMIT="$COMMIT"
+  note "Pushing release commit"
+  if ! git -C "$ROOT" push; then
+    PUSH_STATUS="failed"
+    write_ledger "${success_state}-push-failed"
+    die "build succeeded and the version commit is local, but git push failed"
+  fi
+  PUSH_STATUS="pushed"
+}
+
+PROCESSING_STATE="not-uploaded"
+GROUP_ASSIGNED=false
 write_ledger "built-not-uploaded"
 
 if (( BUILD_ONLY )); then
+  commit_release_version "built"
   note "Build complete (upload intentionally skipped)"
   printf 'IPA: %s\nSHA-256: %s\nLedger: %s\n' "$IPA" "$SHA256" "$RELEASE_DIR/release.json"
+  if (( BUMP )); then printf 'Release commit: %s (pushed)\n' "$RELEASE_COMMIT"; fi
   exit 0
 fi
 
@@ -338,15 +446,38 @@ if ! xcrun altool --validate-app -f "$IPA" "${ALT_AUTH[@]}" --output-format json
   die "App Store Connect validation failed; see $RELEASE_DIR/altool-validate.log"
 fi
 
-note "Uploading to TestFlight (no processing poll)"
+note "Uploading to TestFlight"
 if ! xcrun altool --upload-package "$IPA" "${ALT_AUTH[@]}" --output-format json 2>&1 | tee "$RELEASE_DIR/altool-upload.log"; then
   write_ledger "upload-failed"
   die "TestFlight upload failed; see $RELEASE_DIR/altool-upload.log"
 fi
 
+PROCESSING_STATE="processing"
 write_ledger "uploaded"
 
-printf '\nTestFlight upload accepted by altool.\n'
+note "Waiting for build $BUILD_NUMBER and adding TestFlight group '$BETA_GROUP_NAME'"
+GROUP_RESULT="$RELEASE_DIR/testflight-group.json"
+if ! python3 -B "$ROOT/tooling/appstore_testflight_group.py" \
+  --app-id "$APPSTORE_APP_ID" \
+  --build-number "$BUILD_NUMBER" \
+  --group-id "$BETA_GROUP_ID" \
+  --group-name "$BETA_GROUP_NAME" \
+  --key-id "$SELECTED_API_KEY_ID" \
+  --issuer-id "$SELECTED_API_ISSUER_ID" \
+  --key-path "$SELECTED_API_KEY_PATH" \
+  --timeout-seconds "$BETA_GROUP_TIMEOUT" \
+  --output "$GROUP_RESULT" 2>&1 | tee "$RELEASE_DIR/testflight-group.log"; then
+  write_ledger "uploaded-group-failed"
+  die "build uploaded, but TestFlight group assignment failed; see $RELEASE_DIR/testflight-group.log"
+fi
+PROCESSING_STATE="VALID"
+GROUP_ASSIGNED=true
+commit_release_version "uploaded-and-grouped"
+write_ledger "uploaded-and-grouped"
+
+printf '\nTestFlight upload accepted and added to the test group.\n'
 printf 'Version: %s\nBuild: %s\nBundle: %s\n' "$VERSION" "$BUILD_NUMBER" "$BUNDLE_ID"
+printf 'TestFlight group: %s (%s)\n' "$BETA_GROUP_NAME" "$BETA_GROUP_ID"
+if (( BUMP )); then printf 'Version bump: %s -> %s (%s, pushed)\n' "$OLD_VERSION" "$VERSION" "$RELEASE_COMMIT"; fi
 printf 'IPA: %s\nSHA-256: %s\nLedger: %s\n' "$IPA" "$SHA256" "$RELEASE_DIR/release.json"
-printf 'Processing was not polled; check TestFlight when convenient.\n'
+printf 'Build state: VALID. Group assignment verified; tester invitations may process asynchronously.\n'
