@@ -84,6 +84,10 @@ if ((IOS)); then
     if [[ $MODE == release ]]; then
       bash "$ROOT/tooling/ios/prepare-engine.sh"
     fi
+    if [[ ! -f "$APP/.dart_tool/package_config.json" ]]; then
+      (cd "$APP" && flutter pub get --enforce-lockfile)
+    fi
+    python3 -B "$ROOT/tooling/ios/patch-pub-dependencies.py"
     ipa_args=(--"$MODE" --build-name "$VERSION" --build-number "$BUILD_NUMBER")
     if [[ $MODE == release ]]; then
       ipa_args+=(--export-options-plist "$ROOT/tooling/ios/ExportOptions.plist")

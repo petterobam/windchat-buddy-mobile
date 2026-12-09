@@ -20,6 +20,10 @@ fi
 
 log="$(mktemp)"
 cd "$ROOT/app"
+if [[ ! -f .dart_tool/package_config.json ]]; then
+  flutter pub get --enforce-lockfile
+fi
+python3 -B "$ROOT/tooling/ios/patch-pub-dependencies.py"
 flutter build ios "$@" 2>&1 | tee "$log"
 status=${PIPESTATUS[0]}
 if [ "$status" -ne 0 ]; then

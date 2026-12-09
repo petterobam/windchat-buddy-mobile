@@ -28,8 +28,10 @@ class LocalModeContract(unittest.TestCase):
     def test_build_helper_prepares_local_engine_before_flutter(self):
         build = read('tooling/ios/build.sh')
         prepare = build.index('tooling/ios/prepare-engine.sh')
+        patch = build.index('patch-pub-dependencies.py')
         flutter = build.index('flutter build ios "$@"')
         self.assertLess(prepare, flutter)
+        self.assertLess(patch, flutter)
         self.assertIn('app/ios/Engine/.ready', build)
 
     def test_xcode_embed_phase_has_no_remote_only_bypass(self):

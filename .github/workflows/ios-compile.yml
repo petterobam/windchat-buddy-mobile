@@ -51,6 +51,7 @@ jobs:
           python3 -B tooling/ios/test-channel-contract.py -v
           python3 -B tooling/ios/test-engine-payload.py -v
           python3 -B tooling/ios/test-local-mode-contract.py -v
+          python3 -B tooling/ios/test-patch-pub-dependencies.py -v
           python3 -B tooling/test_release_testflight.py -v
           python3 -B tooling/test_appstore_testflight_group.py -v
           python3 -B tooling/test_release_android.py -v

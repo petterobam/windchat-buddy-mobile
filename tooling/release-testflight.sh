@@ -309,6 +309,9 @@ if ! (cd "$APP" && "$FLUTTER_BIN" pub get --enforce-lockfile) 2>&1 | tee "$RELEA
   die "Flutter dependencies do not match app/pubspec.lock. Update the lock with 'cd app && flutter pub get', review the diff, then rerun."
 fi
 
+note "Patching pinned Darwin dependencies"
+python3 -B "$ROOT/tooling/ios/patch-pub-dependencies.py" | tee "$RELEASE_DIR/patch-pub-dependencies.log"
+
 note "Preparing the bundled local DSH runtime"
 bash "$ROOT/tooling/ios/prepare-engine.sh" 2>&1 | tee "$RELEASE_DIR/prepare-engine.log"
 

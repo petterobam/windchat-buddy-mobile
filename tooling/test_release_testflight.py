@@ -25,6 +25,7 @@ class ReleaseTestFlightContract(unittest.TestCase):
         for required in (
             'tooling/build_number.py',
             'test-local-mode-contract.py',
+            'patch-pub-dependencies.py',
             'prepare-engine.sh',
             'build ipa --release --no-pub',
             'verify-engine-payload.py',
@@ -41,6 +42,13 @@ class ReleaseTestFlightContract(unittest.TestCase):
         self.assertLess(auth, build)
         self.assertIn('automatic TestFlight group assignment requires', self.source)
         self.assertNotIn('set -x', self.source)
+
+    def test_pinned_darwin_patch_runs_after_resolution_and_before_the_build(self):
+        resolve = self.source.index('pub get --enforce-lockfile')
+        patch = self.source.index('patch-pub-dependencies.py')
+        build = self.source.index('build ipa --release --no-pub')
+        self.assertLess(resolve, patch)
+        self.assertLess(patch, build)
 
     def test_local_env_file_is_loaded_and_cannot_be_committed(self):
         self.assertIn('ENV_FILE="${RELEASE_TESTFLIGHT_ENV_FILE:-$SCRIPT_ROOT/.env}"', self.source)
