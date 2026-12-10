@@ -114,6 +114,18 @@
   - 移动模型代理支持 `queue/*` 路径，转发到 MaaS origin 的 `/queue/*`，
     同时保留 `/v1/*` 的既有代理语义。
 
+### 根因修正
+
+- 首次真机仍显示“在此主机上安装”。通过 VM service 检查运行态 provider，
+  确认 Host 已返回 `desktop-image-generation` / `desktop-video-generation`，
+  且 settings 可写。
+- 根因是移动设置页只识别 PC settings carrier 的命名空间
+  `desktop-image-generation-settings` / `desktop-video-generation-settings`，
+  而内置工具 bundle 暴露的是无 `-settings` 后缀的工具模块命名空间。
+- 现已同时识别两套命名空间；PC 远程宿主和移动内置 bundle 共用同一页面。
+- Android debug APK 升至 `0.1.7+2030493514` 后重新安装，真机确认两个开关、
+  默认模型选择、启停持久化均生效。
+
 ### 验证
 
 - `flutter analyze --no-fatal-infos`：通过，无问题。

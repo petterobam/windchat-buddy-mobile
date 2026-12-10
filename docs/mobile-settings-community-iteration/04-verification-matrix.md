@@ -23,7 +23,7 @@
 | Mobile | 帮助/关于入口 | `flutter test test/common/ask_ai_test.dart test/settings/index/index_sync_test.dart` | 通过 |
 | Mobile | 本次改动定向回归 | settings/plugins/media/search/model/workspace 定向测试 | 通过，149 项 |
 | Mobile | 插件/市场回归 | 插件定向测试 | 通过 |
-| Mobile | 媒体设置回归 | 媒体定向测试，含账号能力卡、Desktop 内置插件开关和默认模型选择 | 通过 |
+| Mobile | 媒体设置回归 | 媒体定向测试，含账号能力卡、内置工具 namespace、开关和默认模型选择 | 通过，50 项 |
 | Mobile | WebView 入口 query | `workspace_identity_test.dart` | 通过，2 项 |
 | Mobile | 静态检查 | `flutter analyze --no-fatal-infos` | 通过，无问题 |
 | Mobile | 全量测试 | `flutter test` | 未完成：无关 bots golden 在当前字体环境下有既有像素差异；已中止 |
@@ -31,7 +31,7 @@
 | Android | arm64 debug 构建 | `flutter build apk --debug --flavor arm64` | 通过 |
 | Android | 安装与启动 | ADB OnePlus 7 Pro | 通过 |
 | Android | 设置帮助分组/关于页 | ADB 截图 | 通过 |
-| Android | 内置图像/视频设置可写开关 | ADB `settings/mutate` + 页面截图 | 通过 |
+| Android | 内置图像/视频设置可写开关 | `0.1.7+2030493514` ADB 页面截图、启停与默认模型重启持久化 | 通过 |
 | Android | 插件名称和 Chat 官方目录 | ADB 截图 | 通过 |
 | Android | 生产社区页最终跳转 | 待本次 Chat 前端部署 | 阻塞 |
 | Android | 生产点赞 | 待 Chat 前端/后端部署 | 阻塞 |

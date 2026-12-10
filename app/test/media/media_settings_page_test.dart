@@ -246,7 +246,7 @@ class _FixedMobileMediaModels extends MobileModelAccessController {
   );
 }
 
-Map<String, Object?> _desktopMediaDescribe() {
+Map<String, Object?> _desktopMediaDescribe({bool toolNamespaces = false}) {
   Map<String, Object?> schema() => {
     'type': 'object',
     'meta': {},
@@ -271,14 +271,14 @@ Map<String, Object?> _desktopMediaDescribe() {
     'hasDocument': true,
     'namespaces': [
       {
-        'ns': 'desktop-image-generation-settings',
+        'ns': toolNamespaces ? 'desktop-image-generation' : 'desktop-image-generation-settings',
         'schema': schema(),
         'value': {'enabled': false, 'defaultModel': '', 'requestTimeoutMs': 300000, 'pollTimeoutMs': 900000},
         'base': {'enabled': false, 'defaultModel': '', 'requestTimeoutMs': 300000, 'pollTimeoutMs': 900000},
         'revision': 2,
       },
       {
-        'ns': 'desktop-video-generation-settings',
+        'ns': toolNamespaces ? 'desktop-video-generation' : 'desktop-video-generation-settings',
         'schema': schema(),
         'value': {'enabled': false, 'defaultModel': '', 'requestTimeoutMs': 300000, 'pollTimeoutMs': 900000},
         'base': {'enabled': false, 'defaultModel': '', 'requestTimeoutMs': 300000, 'pollTimeoutMs': 900000},
@@ -856,6 +856,26 @@ void main() {
     expect(find.text(_zh.mediaInstallTitle), findsWidgets);
     expect(find.text(_zh.mediaInstallBody), findsOneWidget);
   });
+  testWidgets('built-in tool modules expose the same writable media settings', (tester) async {
+    host = FakeSettingsHost(describe: _desktopMediaDescribe(toolNamespaces: true));
+    await pumpPage(
+      tester,
+      const MediaSettingsPage(),
+      overrides: [
+        ...engineOverrides(await fakeClient(host)),
+        mobileModelAccessProvider.overrideWith(_FixedMobileMediaModels.new),
+      ],
+      height: 1600,
+    );
+
+    expect(find.text(_zh.mediaDesktopEnable), findsNWidgets(2));
+    expect(find.text(_zh.mediaSettingsDefaultModel), findsNWidgets(2));
+    expect(find.text(_zh.mediaInstallBody), findsNothing);
+    final switches = tester.widgetList<Switch>(find.byType(Switch)).toList();
+    expect(switches, hasLength(2));
+    expect(switches.every((value) => value.value == false), isTrue);
+  });
+
   testWidgets('desktop built-in generators use account models and stay off by default', (tester) async {
     host = FakeSettingsHost(describe: _desktopMediaDescribe());
     await pumpPage(

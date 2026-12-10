@@ -15,12 +15,33 @@ import '../../theme/app_icons.dart';
 import '../settings_widgets.dart';
 import 'media_shared.dart';
 
-const desktopImageGenerationNamespace = 'desktop-image-generation-settings';
-const desktopVideoGenerationNamespace = 'desktop-video-generation-settings';
-const desktopMediaGenerationNamespaces = [desktopImageGenerationNamespace, desktopVideoGenerationNamespace];
+const desktopImageGenerationSettingsNamespace = 'desktop-image-generation-settings';
+const desktopVideoGenerationSettingsNamespace = 'desktop-video-generation-settings';
+const desktopImageGenerationToolNamespace = 'desktop-image-generation';
+const desktopVideoGenerationToolNamespace = 'desktop-video-generation';
+const desktopMediaGenerationNamespaces = [
+  desktopImageGenerationSettingsNamespace,
+  desktopVideoGenerationSettingsNamespace,
+  desktopImageGenerationToolNamespace,
+  desktopVideoGenerationToolNamespace,
+];
 
 bool hasDesktopMediaGeneration(Map<String, SettingsNamespaceView> namespaces) =>
     desktopMediaGenerationNamespaces.any(namespaces.containsKey);
+
+String? desktopImageGenerationNamespaceIn(Map<String, SettingsNamespaceView> namespaces) =>
+    namespaces.containsKey(desktopImageGenerationSettingsNamespace)
+        ? desktopImageGenerationSettingsNamespace
+        : namespaces.containsKey(desktopImageGenerationToolNamespace)
+        ? desktopImageGenerationToolNamespace
+        : null;
+
+String? desktopVideoGenerationNamespaceIn(Map<String, SettingsNamespaceView> namespaces) =>
+    namespaces.containsKey(desktopVideoGenerationSettingsNamespace)
+        ? desktopVideoGenerationSettingsNamespace
+        : namespaces.containsKey(desktopVideoGenerationToolNamespace)
+        ? desktopVideoGenerationToolNamespace
+        : null;
 
 /// 图像与视频 for the Desktop Host's built-in generators. The Desktop already
 /// owns the MaaS model discovery, queue protocol and shared credential. Mobile
