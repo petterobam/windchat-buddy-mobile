@@ -27,6 +27,7 @@ abstract final class MobileProductConfig {
   static const usageEndpoint = '$apiBase/buddy/usage/v1/events';
   static const deviceEndpoint = '$apiBase/buddy/mobile/v1/devices/register';
   static const modelAccessEndpoint = '$apiBase/mobile/model-access/v1/prepare';
+  static const buddyPluginsEndpoint = '$apiBase/buddy/plugins';
 }
 
 /// The local DSH route populated from WindChat's managed model access. It uses
@@ -114,6 +115,10 @@ class MobilePreparedModels {
     required this.proxyBaseUrl,
     required this.models,
     required this.defaultModel,
+    this.imageModels = const [],
+    this.videoModels = const [],
+    this.searchEndpoint = '',
+    this.maasSearchEndpoint = '',
   });
 
   final String credential;
@@ -121,13 +126,100 @@ class MobilePreparedModels {
   final String proxyBaseUrl;
   final List<MobileModelInfo> models;
   final String defaultModel;
+  final List<MobileModelInfo> imageModels;
+  final List<MobileModelInfo> videoModels;
+  final String searchEndpoint;
+  final String maasSearchEndpoint;
 }
 
 class MobileModelInfo {
-  const MobileModelInfo({required this.id, required this.name});
+  const MobileModelInfo({
+    required this.id,
+    required this.name,
+    this.modelType = '',
+    this.endpointTypes = const [],
+    this.capabilities = const [],
+  });
   final String id;
   final String name;
+  final String modelType;
+  final List<String> endpointTypes;
+  final List<String> capabilities;
+
+  bool get isImage => modelType == 'image';
+  bool get isVideo => modelType == 'video';
 }
+
+class MobileBuddyPlugin {
+  const MobileBuddyPlugin({
+    required this.id,
+    required this.name,
+    required this.summary,
+    required this.packageName,
+    required this.category,
+    required this.kind,
+    required this.latestVersion,
+    required this.publisherType,
+    this.iconUrl,
+    this.description = '',
+    this.archiveUrl,
+    this.checksumSha256,
+    this.platforms = const [],
+    this.tags = const [],
+    this.changelog,
+  });
+
+  final String id;
+  final String name;
+  final String summary;
+  final String description;
+  final String packageName;
+  final String category;
+  final String kind;
+  final String latestVersion;
+  final String publisherType;
+  final String? iconUrl;
+  final String? archiveUrl;
+  final String? checksumSha256;
+  final List<String> platforms;
+  final List<String> tags;
+  final String? changelog;
+
+  bool get official => publisherType == 'official';
+
+  static MobileBuddyPlugin? tryFrom(Object? value) {
+    if (value is! Map) return null;
+    final id = value['id']?.toString() ?? '';
+    final name = value['name']?.toString() ?? '';
+    final packageName = value['package_name']?.toString() ?? '';
+    final latestVersion = value['latest_version']?.toString() ?? '';
+    if (id.isEmpty || name.isEmpty || packageName.isEmpty || latestVersion.isEmpty) return null;
+    return MobileBuddyPlugin(
+      id: id,
+      name: name,
+      summary: value['summary']?.toString() ?? '',
+      description: value['description']?.toString() ?? '',
+      packageName: packageName,
+      category: value['category']?.toString() ?? '',
+      kind: value['plugin_kind']?.toString() ?? '',
+      latestVersion: latestVersion,
+      publisherType: value['publisher_type']?.toString() ?? 'community',
+      iconUrl: value['icon_url']?.toString(),
+      archiveUrl: value['archive_url']?.toString(),
+      checksumSha256: value['checksum_sha256']?.toString(),
+      platforms: _mobileStringList(value['platforms']),
+      tags: _mobileStringList(value['tags']),
+      changelog: value['changelog']?.toString(),
+    );
+  }
+}
+
+List<String> _mobileStringList(Object? value) => value is List
+    ? [
+        for (final item in value)
+          if (item is String && item.trim().isNotEmpty) item.trim(),
+      ]
+    : const [];
 
 class MobileProductApi {
   MobileProductApi({http.Client? client}) : _client = client ?? http.Client();
@@ -175,6 +267,10 @@ class MobileProductApi {
       proxyBaseUrl: body['proxy_base_url']?.toString() ?? '',
       models: models,
       defaultModel: body['default_model']?.toString() ?? models.first.id,
+      imageModels: _modelList(body['image_models']),
+      videoModels: _modelList(body['video_models']),
+      searchEndpoint: (body['search'] as Map?)?['proxy_endpoint']?.toString() ?? '',
+      maasSearchEndpoint: (body['search'] as Map?)?['maas_endpoint']?.toString() ?? '',
     );
   }
 
@@ -200,18 +296,37 @@ class MobileProductApi {
     );
   }
 
-  List<MobileModelInfo> _models(Map<String, Object?> body) {
-    final rawModels = body['models'];
-    return rawModels is List
-        ? [
-            for (final item in rawModels)
-              if (item is Map)
-                MobileModelInfo(
-                  id: item['id']?.toString() ?? '',
-                  name: item['name']?.toString() ?? item['id']?.toString() ?? '',
-                ),
-          ].where((item) => item.id.isNotEmpty).toList(growable: false)
-        : const <MobileModelInfo>[];
+  List<MobileModelInfo> _models(Map<String, Object?> body) => _modelList(body['models']);
+
+  List<MobileModelInfo> _modelList(Object? rawModels) => rawModels is List
+      ? [
+          for (final item in rawModels)
+            if (item is Map)
+              MobileModelInfo(
+                id: item['id']?.toString() ?? '',
+                name: item['name']?.toString() ?? item['id']?.toString() ?? '',
+                modelType: item['model_type']?.toString().toLowerCase() ?? '',
+                endpointTypes: _stringList(item['supported_endpoint_types']),
+                capabilities: _stringList(item['capabilities']),
+              ),
+        ].where((item) => item.id.isNotEmpty).toList(growable: false)
+      : const <MobileModelInfo>[];
+
+  List<String> _stringList(Object? value) => value is List
+      ? [
+          for (final item in value)
+            if (item is String && item.trim().isNotEmpty) item.trim(),
+        ]
+      : const [];
+
+  Future<List<MobileBuddyPlugin>> loadBuddyPlugins(String token) async {
+    final uri = Uri.parse(MobileProductConfig.buddyPluginsEndpoint)
+        .replace(queryParameters: const {'channel': 'stable'});
+    final response = await _client.get(uri, headers: _headers(token));
+    final body = _check(response, '插件目录同步失败');
+    final raw = body['plugins'];
+    if (raw is! List) return const [];
+    return [for (final item in raw) ?MobileBuddyPlugin.tryFrom(item)];
   }
 
   Future<void> sendEvents(String token, MobileDeviceIdentity identity, List<Map<String, Object?>> events) async {
@@ -283,11 +398,17 @@ class MobileModelAccessState {
     this.credential = '',
     this.credentialExpiresAt,
     this.proxyBaseUrl = '',
+    this.imageModels = const [],
+    this.videoModels = const [],
+    this.searchEndpoint = '',
+    this.maasSearchEndpoint = '',
     this.error,
   });
 
   final MobileModelPhase phase;
   final List<MobileModelInfo> models;
+  final List<MobileModelInfo> imageModels;
+  final List<MobileModelInfo> videoModels;
   final String? selectedModel;
 
   /// Short-lived token for the mobile model proxy. Kept in memory only; the
@@ -295,9 +416,19 @@ class MobileModelAccessState {
   final String credential;
   final DateTime? credentialExpiresAt;
   final String proxyBaseUrl;
+
+  /// Provider endpoint the local runtime calls for `web_search`.
+  final String searchEndpoint;
+
+  /// Public source endpoint shown in settings; requests still go through
+  /// [searchEndpoint] because the phone holds only a short-lived proxy token.
+  final String maasSearchEndpoint;
   final String? error;
 
   bool get ready => phase == MobileModelPhase.ready;
+  bool get hasImageModels => imageModels.isNotEmpty;
+  bool get hasVideoModels => videoModels.isNotEmpty;
+  bool get hasSearch => ready && searchEndpoint.isNotEmpty;
   bool get syncing => phase == MobileModelPhase.syncing;
   bool get canConfigureLocal => ready && credential.isNotEmpty && proxyBaseUrl.isNotEmpty && models.isNotEmpty;
 }
@@ -459,6 +590,10 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
         credential: prepared.credential,
         credentialExpiresAt: prepared.expiresAt,
         proxyBaseUrl: prepared.proxyBaseUrl,
+        imageModels: prepared.imageModels,
+        videoModels: prepared.videoModels,
+        searchEndpoint: prepared.searchEndpoint,
+        maasSearchEndpoint: prepared.maasSearchEndpoint,
       );
       state = AsyncData(ready);
       _scheduleRefresh(prepared.expiresAt);
@@ -511,6 +646,10 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
         credential: current.credential,
         credentialExpiresAt: current.credentialExpiresAt,
         proxyBaseUrl: current.proxyBaseUrl,
+        imageModels: current.imageModels,
+        videoModels: current.videoModels,
+        searchEndpoint: current.searchEndpoint,
+        maasSearchEndpoint: current.maasSearchEndpoint,
       ),
     );
     unawaited(_applyToLocal());
@@ -547,6 +686,10 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
             credential: current.credential,
             credentialExpiresAt: current.credentialExpiresAt,
             proxyBaseUrl: current.proxyBaseUrl,
+            imageModels: current.imageModels,
+            videoModels: current.videoModels,
+            searchEndpoint: current.searchEndpoint,
+            maasSearchEndpoint: current.maasSearchEndpoint,
             error: '华策模型已同步，但本机模型配置失败，请重试',
           ),
         );

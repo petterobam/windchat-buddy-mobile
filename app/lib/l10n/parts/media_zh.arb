@@ -254,5 +254,35 @@
   "mediaSettingsNoImageService": "还没有可用的图像服务（先添加并填好 Key）",
   "mediaSettingsNoVideoService": "还没有可用的视频服务（先添加并填好 Key）",
   "mediaSettingsKeyExternal": "由其它设置管理，这里只引用",
-  "mediaSettingsEnabledHint": "关闭后不再用这个服务生成"
+  "mediaSettingsEnabledHint": "关闭后不再用这个服务生成",
+  "mediaAccountModels": "有风账号模型",
+  "mediaAccountModelsFooter": "这些模型来自当前登录账号。图像与视频默认关闭；请在下方服务列表中手动启用，再选择默认模型。",
+  "mediaAccountImageModels": "发现 {count} 个图片模型",
+  "mediaAccountVideoModels": "发现 {count} 个视频模型",
+  "@mediaAccountImageModels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@mediaAccountVideoModels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaDesktopMissing": "这台主机没有可用的桌面内置图像/视频设置。",
+  "mediaDesktopWaitingForModels": "正在等待有风账号的图片和视频模型清单。",
+  "mediaDesktopImageHint": "使用电脑端内置图片生成；默认关闭，打开后才会注册生成工具。",
+  "mediaDesktopVideoHint": "使用电脑端内置视频生成；默认关闭，打开后才会注册生成工具。",
+  "mediaDesktopEnable": "启用生成",
+  "mediaDesktopNoModels": "当前账号没有发现这类模型，先同步模型后再选择。",
+  "mediaDesktopAdvanced": "高级设置",
+  "mediaDesktopRequestTimeout": "单次请求超时（毫秒）",
+  "mediaDesktopPollTimeout": "任务轮询超时（毫秒）",
+  "mediaDesktopTimeoutHint": "一般无需修改；网络较慢时可适当增加。",
+  "mediaDesktopImageAdvanced": "图片高级设置",
+  "mediaDesktopVideoAdvanced": "视频高级设置"
 }

@@ -27,6 +27,7 @@ abstract final class WebWorkspaceIdentity {
       'device_id': deviceId,
       'installation_id': installationId,
       'surface': surface,
+      ...workspace.query,
     };
     if (cacheScope != null && cacheScope.isNotEmpty) query['cache_scope'] = cacheScope;
     // Keep credentials out of the request line/server logs. auth.ts consumes

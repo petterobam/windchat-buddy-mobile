@@ -95,7 +95,7 @@ void main() {
         host: fakeHost(client, kind: remote ? HostKind.ssh : HostKind.local, label: remote ? '电脑' : '本机'),
       );
       await tester.tap(
-        find.descendant(of: find.widgetWithText(BundleTile, 'dsh-approval-gate'), matching: find.byType(Switch)),
+        find.descendant(of: find.widgetWithText(BundleTile, 'Approval Gate'), matching: find.byType(Switch)),
       );
       await tester.pumpAndSettle();
       expect(find.text(remote ? '已停用，重启电脑上的 DSH 后生效' : '已停用，重启引擎后生效'), findsOneWidget);
@@ -122,12 +122,12 @@ void main() {
       await pumpScreen(tester);
       expect(find.text('插件'), findsWidgets);
       expect(find.text('安装到：本机'), findsOneWidget);
-      expect(find.text('dsh-approval-gate'), findsOneWidget);
-      expect(find.text('0.3.0 · 危险命令二次确认'), findsOneWidget);
+      expect(find.text('Approval Gate'), findsOneWidget);
+      expect(find.text('0.3.0 · 危险命令二次确认 · dsh-approval-gate'), findsOneWidget);
       expect(find.text('会话搜索'), findsOneWidget);
       expect(find.text('官方'), findsOneWidget);
       expect(find.text('@deepseek-ai/dsh-base'), findsNothing);
-      expect(find.text('不是 DSH 插件，无法加载'), findsOneWidget);
+      expect(find.textContaining('不是 DSH 插件，无法加载'), findsOneWidget);
     });
 
     testWidgets('switch calls setBundleEnabled', (tester) async {
@@ -139,7 +139,7 @@ void main() {
       };
       await pumpScreen(tester);
       final toggle = find.descendant(
-        of: find.widgetWithText(BundleTile, 'dsh-approval-gate'),
+        of: find.widgetWithText(BundleTile, 'Approval Gate'),
         matching: find.byType(Switch),
       );
       expect(tester.widget<Switch>(toggle).value, isTrue);
@@ -157,7 +157,7 @@ void main() {
         return {'stage': 'remove', 'target': args['name'], 'changed': true, 'application': 'applied'};
       };
       await pumpScreen(tester);
-      await tester.tap(find.text('dsh-approval-gate'));
+      await tester.tap(find.text('Approval Gate'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, '卸载'));
       await tester.pumpAndSettle();
@@ -167,12 +167,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('已卸载「dsh-approval-gate」'), findsOneWidget);
       expect(find.widgetWithText(SnackBarAction, '撤销'), findsOneWidget);
-      expect(find.widgetWithText(BundleTile, 'dsh-approval-gate'), findsNothing);
+      expect(find.widgetWithText(BundleTile, 'Approval Gate'), findsNothing);
       expect(carrier.argsOf('pluginManager/removeBundle'), isEmpty);
       await tester.pump(InstalledPluginsController.removalUndoWindow);
       await tester.pumpAndSettle();
       expect(carrier.argsOf('pluginManager/removeBundle').single, {'name': 'dsh-approval-gate'});
-      expect(find.widgetWithText(BundleTile, 'dsh-approval-gate'), findsNothing);
+      expect(find.widgetWithText(BundleTile, 'Approval Gate'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
     });
 
@@ -190,7 +190,7 @@ void main() {
       carrier.handlers['pluginManager/listBundles'] = (_) => sampleBundles;
       await tester.tap(find.widgetWithText(OutlinedButton, '重试'));
       await tester.pumpAndSettle();
-      expect(find.text('dsh-approval-gate'), findsOneWidget);
+      expect(find.text('Approval Gate'), findsOneWidget);
     });
   });
 

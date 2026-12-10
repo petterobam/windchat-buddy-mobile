@@ -726,6 +726,13 @@ abstract final class Spots {
     title: (l) => l.hubSettingsCommunity,
     keywords: (l) => l.searchKwCommunity,
   );
+  static final mobileUpdates = SettingSpot(
+    'mobile-updates',
+    page: SettingsPageId.hub,
+    group: _help,
+    title: (l) => l.mobileHelpUpdatesTitle,
+    keywords: (l) => l.searchKwUpdate,
+  );
 
   // 模型.
   static final addProvider = SettingSpot(
@@ -1278,6 +1285,7 @@ final _rows = <SettingSpot>[
   Spots.language,
   Spots.askAi,
   Spots.community,
+  Spots.mobileUpdates,
   Spots.addProvider,
   Spots.permissionCurrent,
   Spots.permissionDefault,
@@ -1352,5 +1360,4 @@ final _rows = <SettingSpot>[
   Spots.updateCheck,
   Spots.updateAuto,
   Spots.star,
-  Spots.licenses,
 ];

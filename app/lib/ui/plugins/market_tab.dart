@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/l10n.dart';
+import '../../state/chat_plugin_catalog.dart';
 import '../../state/plugins_state.dart';
+import '../../windchat/mobile_product_state.dart';
+import '../community/community_widgets.dart' show openCommunityLink;
 import '../common/app_sheet.dart' show groupTitleStyle;
 import '../common/capsule_chip.dart';
 import '../common/list_page_row.dart';
@@ -61,6 +64,7 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
     final filter = ref.watch(marketFilterProvider);
     final catalog = ref.watch(marketAllProvider);
     final official = ref.watch(officialMarketProvider);
+    final chatPlugins = ref.watch(chatPluginCatalogProvider);
     final searching = filter.terms.isNotEmpty;
 
     final searchField = Padding(
@@ -182,9 +186,58 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
       },
     );
 
+    List<Widget> chatSection(AsyncValue<List<MobileBuddyPlugin>> value) {
+      final plugins = value.value ?? const <MobileBuddyPlugin>[];
+      if (plugins.isEmpty && !value.hasError) return const [];
+      if (searching && plugins.isEmpty) return const [];
+      return [
+        SliverToBoxAdapter(child: _SectionTitle(l10n.marketSectionWindChat)),
+        if (plugins.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ListPageCard(
+                children: [
+                  for (final plugin in plugins)
+                    ListPageRow(
+                      leading: PluginAvatar(name: plugin.packageName, title: plugin.name, icon: plugin.iconUrl),
+                      leadingWidth: 40,
+                      title: plugin.name,
+                      titleStyle: pluginRowTitle(context),
+                      badge: PluginBadge(
+                        plugin.official ? l10n.marketTierOfficial : l10n.marketTierAdapted,
+                        tone: plugin.official ? PluginBadgeTone.official : PluginBadgeTone.neutral,
+                      ),
+                      subtitle: [
+                        plugin.summary,
+                        'v${plugin.latestVersion}',
+                      ].where((part) => part.isNotEmpty).join(' · '),
+                      trailing: Icon(AppIcons.openExternal, size: 18, color: colors.textTertiary),
+                      onTap: () => unawaited(openCommunityLink(context, '${MobileProductConfig.origin}/plugins')),
+                    ),
+                ],
+              ),
+            ),
+          )
+        else
+          SliverToBoxAdapter(
+            child: _SectionNote(
+              value.when(
+                loading: () => l10n.marketSectionLoading,
+                error: (_, _) => l10n.marketSectionFailed,
+                data: (_) => l10n.marketSectionEmpty,
+              ),
+              action: value.hasError ? l10n.commonRetry : null,
+              onAction: value.hasError ? () => ref.invalidate(chatPluginCatalogProvider) : null,
+            ),
+          ),
+      ];
+    }
+
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(child: searchField),
+        ...chatSection(chatPlugins),
         ...section(MarketSection.official, l10n.marketSectionOfficial),
         ...section(MarketSection.adapted, l10n.marketSectionAdapted),
         SliverToBoxAdapter(child: _SectionTitle(l10n.marketSectionAll)),

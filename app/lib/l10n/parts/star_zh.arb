@@ -33,7 +33,7 @@
   "starPromptStar": "去 GitHub 点 Star",
   "starPromptDone": "已经点过啦",
   "starPromptLater": "下次再说",
-  "starSettingsTitle": "给 有风 Buddy 点个 star",
+  "starSettingsTitle": "给有风 Buddy 点赞",
   "starMonthTitle": "有风 Buddy 满月啦⁠~",
   "@starMonthTitle": {
     "description": "The one-month anniversary ask's title (shown once to everyone, the public beta's first month). The word joiner keeps the ~ with the word before it."

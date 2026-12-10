@@ -511,14 +511,14 @@ void main() {
       testWidgets('已安装: 有更新, and 已下架 with the warning', (tester) async {
         await pumpScreen(tester, tab: PluginsTab.installed);
         expect(find.descendant(of: tile('天气'), matching: find.text('有更新')), findsOneWidget);
-        expect(find.descendant(of: tile('dsh-approval-gate'), matching: find.text('已下架')), findsOneWidget);
-        expect(find.descendant(of: tile('dsh-approval-gate'), matching: find.text('此版本已下架，建议卸载')), findsOneWidget);
-        expect(find.descendant(of: tile('dsh-approval-gate'), matching: find.text('有更新')), findsNothing);
+        expect(find.descendant(of: tile('危险命令审批'), matching: find.text('已下架')), findsOneWidget);
+        expect(find.descendant(of: tile('危险命令审批'), matching: find.textContaining('此版本已下架，建议卸载')), findsOneWidget);
+        expect(find.descendant(of: tile('危险命令审批'), matching: find.text('有更新')), findsNothing);
       });
 
       testWidgets('the installed detail: the warning, 卸载, and 有更新 to the market', (tester) async {
         await pumpScreen(tester, tab: PluginsTab.installed);
-        await tester.tap(tile('dsh-approval-gate'));
+        await tester.tap(tile('危险命令审批'));
         await tester.pumpAndSettle();
         expect(find.text('这个版本已下架'), findsOneWidget);
         expect(find.text('已安装的 0.3.0 已从插件市场下架，建议卸载'), findsOneWidget);

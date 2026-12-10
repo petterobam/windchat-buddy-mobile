@@ -19,6 +19,7 @@ import 'package:dsh_app/ui/common/list_page_row.dart';
 import 'package:dsh_app/ui/common/risk_notice.dart';
 import 'package:dsh_app/ui/features/permission_page.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
+import 'package:dsh_app/ui/settings/mobile_help_page.dart';
 import 'package:dsh_app/ui/settings/settings_widgets.dart';
 import 'package:dsh_app/ui/shell/page_frame.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
@@ -210,25 +211,26 @@ void main() {
       return settings;
     }
 
-    testWidgets('关于 › 使用帮助 asks the overview question', (tester) async {
+    testWidgets('关于 › 使用帮助 opens the Wind Buddy Mobile help page', (tester) async {
       await pumpSettings(tester);
       await tester.scrollUntilVisible(find.text('使用帮助'), 300, scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       final row = find.widgetWithText(SettingsTile, '使用帮助');
-      expect(find.descendant(of: row, matching: find.text('问 AI')), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('已设置')), findsOneWidget);
       await tester.ensureVisible(row);
       await tester.pumpAndSettle();
       await tester.tap(row);
       await tester.pumpAndSettle();
-      expect(_container(tester).read(composeInboxProvider).single.text, '/dsh-go-guide 有风 Buddy Mobile 能做什么？我该从哪里开始？');
+      expect(find.byType(MobileHelpPage), findsOneWidget);
+      expect(_container(tester).read(composeInboxProvider), isEmpty);
     });
 
-    testWidgets('使用帮助 is not there in 网页模式', (tester) async {
+    testWidgets('使用帮助 stays available in 网页模式', (tester) async {
       await pumpSettings(tester, overrides: [askAiAvailableProvider.overrideWithValue(false)]);
       await tester.scrollUntilVisible(find.text('社区'), 300, scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       expect(find.widgetWithText(SettingsTile, '社区'), findsOneWidget);
-      expect(find.widgetWithText(SettingsTile, '使用帮助'), findsNothing);
+      expect(find.widgetWithText(SettingsTile, '使用帮助'), findsOneWidget);
     });
   });
 

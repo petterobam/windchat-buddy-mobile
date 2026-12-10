@@ -12,6 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/engine_settings_state.dart';
+import '../../state/hosts_state.dart';
+import '../../windchat/mobile_product_state.dart';
+import '../../windchat/windchat_auth.dart';
+import '../shell/page_frame.dart';
+import '../settings/settings_widgets.dart';
+import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'field_row.dart';
 import 'namespace_copy.dart';
@@ -42,6 +48,10 @@ class WebSearchSettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final signedIn = ref.watch(windChatAuthProvider.select((auth) => auth.value?.signedIn ?? false));
+    if (signedIn) {
+      return _WindChatWebSearchPage(localHost: ref.watch(activeHostProvider).isLocal);
+    }
     final l10n = context.l10n;
     return EngineFormScaffold(
       title: l10n.engineSearchTitle,
@@ -117,6 +127,68 @@ class _ApiSwitch extends ConsumerWidget {
             : null,
         trailing: Switch.adaptive(value: api, onChanged: feelToggle(enabled ? toggle : null)),
       ),
+    );
+  }
+}
+
+/// 联网搜索 when the phone is signed in to WindChat. There is no key field:
+/// the local runtime's `windchat-mobile-web-search` provider reads the same
+/// short-lived credential as the model route and calls the mobile proxy.
+class _WindChatWebSearchPage extends ConsumerWidget {
+  const _WindChatWebSearchPage({required this.localHost});
+
+  final bool localHost;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final colors = DshColors.of(context);
+    final access = ref.watch(mobileModelAccessProvider).value ?? const MobileModelAccessState();
+    final ready = access.ready && access.searchEndpoint.isNotEmpty;
+    final source = access.maasSearchEndpoint.isEmpty
+        ? 'https://aigc-models.huacemedia.com/v1/search/web'
+        : access.maasSearchEndpoint;
+    return AppPage.list(
+      title: l10n.engineSearchTitle,
+      children: [
+        SettingsSection(
+          children: [
+            SettingsTile(
+              icon: ready ? AppIcons.done : AppIcons.webSearch,
+              tint: ready ? 4 : 6,
+              title: l10n.mobileWebSearchAutoTitle,
+              subtitle: ready
+                  ? l10n.mobileWebSearchAutoHint
+                  : access.syncing
+                  ? l10n.mobileWebSearchSyncing
+                  : l10n.mobileWebSearchNotReady,
+              trailing: access.syncing
+                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(ready ? AppIcons.done : AppIcons.refresh, size: 20, color: ready ? colors.success : null),
+              onTap: access.syncing ? null : () => ref.read(mobileModelAccessProvider.notifier).retry(),
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: l10n.mobileWebSearchConnection,
+          children: [
+            SettingsTile(icon: AppIcons.providers, tint: 0, title: l10n.mobileWebSearchSource, subtitle: source),
+            SettingsTile(
+              icon: AppIcons.terminal,
+              tint: 2,
+              title: l10n.mobileWebSearchProxy,
+              subtitle: access.searchEndpoint.isEmpty ? l10n.commonNotSet : access.searchEndpoint,
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+          child: Text(
+            localHost ? l10n.mobileWebSearchManagedHint : l10n.mobileWebSearchRemoteHint,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.textTertiary, height: 1.65),
+          ),
+        ),
+      ],
     );
   }
 }

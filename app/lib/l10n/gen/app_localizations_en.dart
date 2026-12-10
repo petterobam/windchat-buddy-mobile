@@ -9414,6 +9414,35 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get mobileWebSearchAutoTitle => 'Configured automatically with your WindChat account';
+
+  @override
+  String get mobileWebSearchAutoHint => 'Web search is ready; no key entry is needed';
+
+  @override
+  String get mobileWebSearchSyncing => 'Syncing search access for your WindChat account';
+
+  @override
+  String get mobileWebSearchNotReady => 'Signed in, but the search credential is not ready yet';
+
+  @override
+  String get mobileWebSearchConnection => 'Connection';
+
+  @override
+  String get mobileWebSearchSource => 'Search source';
+
+  @override
+  String get mobileWebSearchProxy => 'Mobile proxy';
+
+  @override
+  String get mobileWebSearchManagedHint =>
+      'Wind Buddy Mobile uses a Huace MaaS credential held by the server. The phone only stores a short-lived proxy credential and never reads or displays the real key.';
+
+  @override
+  String get mobileWebSearchRemoteHint =>
+      'A remote host is active. The search provider is applied by the desktop-side mobile runtime; this page only reports account sync status.';
+
+  @override
   String get featuresCordisSubtitle => 'Dynamic plugins · Cleared when the engine restarts';
 
   @override
@@ -11782,6 +11811,80 @@ class L10nEn extends L10n {
   String get hubQuickPanelItemsNone => 'Nothing chosen: a left swipe won\'t open it';
 
   @override
+  String get mobileHelpTitle => 'Help';
+
+  @override
+  String get mobileHelpStart => 'Getting started';
+
+  @override
+  String get mobileHelpAccount => 'Sign-in and models';
+
+  @override
+  String get mobileHelpAccountHint =>
+      'Sign in with WindChat to sync available models automatically; the phone never stores the original MaaS key.';
+
+  @override
+  String get mobileHelpSearchHint =>
+      'Web search reuses your WindChat account credential and is configured automatically.';
+
+  @override
+  String get mobileHelpMediaHint =>
+      'Discovers image and video models on your account. Both features stay off until you enable one and choose a default model.';
+
+  @override
+  String get mobileHelpPluginHint =>
+      'Plugins install on the current host; the phone shows names, state and the marketplace catalog.';
+
+  @override
+  String get mobileHelpHosts => 'This phone and remote hosts';
+
+  @override
+  String get mobileHelpHostsHint =>
+      'Local mode runs DSH on the phone; remote mode connects to Wind Buddy on a computer.';
+
+  @override
+  String get mobileHelpCommunity => 'Community and feedback';
+
+  @override
+  String get mobileHelpCommunityTitle => 'Wind Buddy community';
+
+  @override
+  String get mobileHelpCommunityHint => 'Plugins, feedback and release notes in one place.';
+
+  @override
+  String get mobileHelpFeedbackTitle => 'Feedback';
+
+  @override
+  String get mobileHelpFeedbackHint =>
+      'Account, version and platform context are attached automatically; no external forum is required.';
+
+  @override
+  String get mobileHelpPluginsTitle => 'Plugin plaza';
+
+  @override
+  String get mobileHelpPluginsHint => 'Browse official and community WindChat plugins.';
+
+  @override
+  String get mobileHelpUpdatesTitle => 'What’s new';
+
+  @override
+  String get mobileHelpUpdatesHint => 'Read WindChat release notes and version changes.';
+
+  @override
+  String get hubHelpCommunityValue => 'Plugins · feedback · updates';
+
+  @override
+  String get hubAboutStarHint => 'Open the product page to like it and see how many people did';
+
+  @override
+  String get mobileWebSearchConfigured => 'Auto-configured';
+
+  @override
+  String hubMediaDetected(int image, int video) {
+    return '$image image · $video video';
+  }
+
+  @override
   String get iosSaveToFiles => 'Save to Files';
 
   @override
@@ -12871,6 +12974,9 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get marketSectionWindChat => 'WindChat official catalog';
+
+  @override
   String get mediaGenerateTile => 'Create';
 
   @override
@@ -13336,6 +13442,59 @@ class L10nEn extends L10n {
 
   @override
   String get mediaSettingsEnabledHint => 'Turns this service off for generation';
+
+  @override
+  String get mediaAccountModels => 'WindChat account models';
+
+  @override
+  String get mediaAccountModelsFooter =>
+      'These models come from the signed-in account. Image and video stay off by default; enable a service below and then choose the default model.';
+
+  @override
+  String mediaAccountImageModels(int count) {
+    return '$count image models found';
+  }
+
+  @override
+  String mediaAccountVideoModels(int count) {
+    return '$count video models found';
+  }
+
+  @override
+  String get mediaDesktopMissing => 'This host has no built-in desktop image/video settings.';
+
+  @override
+  String get mediaDesktopWaitingForModels => 'Waiting for the WindChat account image and video model list.';
+
+  @override
+  String get mediaDesktopImageHint => 'Use the desktop built-in image generator. It stays off until enabled here.';
+
+  @override
+  String get mediaDesktopVideoHint => 'Use the desktop built-in video generator. It stays off until enabled here.';
+
+  @override
+  String get mediaDesktopEnable => 'Enable generation';
+
+  @override
+  String get mediaDesktopNoModels => 'No models of this kind were found; sync models before choosing one.';
+
+  @override
+  String get mediaDesktopAdvanced => 'Advanced settings';
+
+  @override
+  String get mediaDesktopRequestTimeout => 'Request timeout (ms)';
+
+  @override
+  String get mediaDesktopPollTimeout => 'Poll timeout (ms)';
+
+  @override
+  String get mediaDesktopTimeoutHint => 'Usually no change is needed; increase it on a slow network.';
+
+  @override
+  String get mediaDesktopImageAdvanced => 'Image advanced settings';
+
+  @override
+  String get mediaDesktopVideoAdvanced => 'Video advanced settings';
 
   @override
   String get mediaConfigKeySaved => 'Saved · not verified';
@@ -22487,7 +22646,7 @@ class L10nEn extends L10n {
   String get starPromptLater => 'Maybe later';
 
   @override
-  String get starSettingsTitle => 'Star 有风 Buddy on GitHub';
+  String get starSettingsTitle => 'Like Wind Buddy';
 
   @override
   String get starMonthTitle => '有风 Buddy is one month old⁠~';

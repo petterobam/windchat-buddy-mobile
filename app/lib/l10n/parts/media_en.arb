@@ -240,5 +240,35 @@
   "mediaSettingsNoImageService": "No image service is ready yet (add one and enter its key)",
   "mediaSettingsNoVideoService": "No video service is ready yet (add one and enter its key)",
   "mediaSettingsKeyExternal": "Managed by another setting; only referenced here",
-  "mediaSettingsEnabledHint": "Turns this service off for generation"
+  "mediaSettingsEnabledHint": "Turns this service off for generation",
+  "mediaAccountModels": "WindChat account models",
+  "mediaAccountModelsFooter": "These models come from the signed-in account. Image and video stay off by default; enable a service below and then choose the default model.",
+  "mediaAccountImageModels": "{count} image models found",
+  "mediaAccountVideoModels": "{count} video models found",
+  "@mediaAccountImageModels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@mediaAccountVideoModels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaDesktopMissing": "This host has no built-in desktop image/video settings.",
+  "mediaDesktopWaitingForModels": "Waiting for the WindChat account image and video model list.",
+  "mediaDesktopImageHint": "Use the desktop built-in image generator. It stays off until enabled here.",
+  "mediaDesktopVideoHint": "Use the desktop built-in video generator. It stays off until enabled here.",
+  "mediaDesktopEnable": "Enable generation",
+  "mediaDesktopNoModels": "No models of this kind were found; sync models before choosing one.",
+  "mediaDesktopAdvanced": "Advanced settings",
+  "mediaDesktopRequestTimeout": "Request timeout (ms)",
+  "mediaDesktopPollTimeout": "Poll timeout (ms)",
+  "mediaDesktopTimeoutHint": "Usually no change is needed; increase it on a slow network.",
+  "mediaDesktopImageAdvanced": "Image advanced settings",
+  "mediaDesktopVideoAdvanced": "Video advanced settings"
 }

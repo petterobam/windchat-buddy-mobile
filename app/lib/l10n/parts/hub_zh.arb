@@ -339,5 +339,37 @@
   "hubQuickPanelSwipe": "左滑打开",
   "hubQuickPanelSwipeHint": "在对话里从右向左滑。代码块、表格这些能横向滚动的内容不受影响。",
   "hubQuickPanelItems": "显示的入口",
-  "hubQuickPanelItemsNone": "没有选择，左滑不会打开"
+  "hubQuickPanelItemsNone": "没有选择，左滑不会打开",
+  "mobileHelpTitle": "使用帮助",
+  "mobileHelpStart": "开始使用",
+  "mobileHelpAccount": "登录与模型",
+  "mobileHelpAccountHint": "使用有风账号登录后，手机自动同步可用模型，不保存 MaaS 原始 Key。",
+  "mobileHelpSearchHint": "联网搜索复用当前有风账号的托管凭据，默认自动配置。",
+  "mobileHelpMediaHint": "检测账号中的图片与视频模型；功能默认关闭，需要手动开启并选择默认模型。",
+  "mobileHelpPluginHint": "插件安装到当前主机；手机可查看名称、状态和市场目录。",
+  "mobileHelpHosts": "本机与远程主机",
+  "mobileHelpHostsHint": "本机模式在手机上运行 DSH；远程模式连接电脑上的有风 Buddy。",
+  "mobileHelpCommunity": "社区与反馈",
+  "mobileHelpCommunityTitle": "有风 Buddy 社区",
+  "mobileHelpCommunityHint": "插件广场、问题反馈和版本更新集中在一个页面。",
+  "mobileHelpFeedbackTitle": "问题反馈",
+  "mobileHelpFeedbackHint": "自动附带账号、版本和平台信息，不需要跳转外部论坛。",
+  "mobileHelpPluginsTitle": "插件广场",
+  "mobileHelpPluginsHint": "查看有风 Chat 的官方与社区插件。",
+  "mobileHelpUpdatesTitle": "更新动态",
+  "mobileHelpUpdatesHint": "查看有风 Chat 的版本变更记录。",
+  "hubHelpCommunityValue": "插件 · 反馈 · 更新",
+  "hubAboutStarHint": "打开产品页，点赞并查看有多少人赞过",
+  "mobileWebSearchConfigured": "已自动配置",
+  "hubMediaDetected": "{image} 图 · {video} 视频",
+  "@hubMediaDetected": {
+    "placeholders": {
+      "image": {
+        "type": "int"
+      },
+      "video": {
+        "type": "int"
+      }
+    }
+  }
 }

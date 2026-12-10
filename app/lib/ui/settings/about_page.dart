@@ -1,22 +1,24 @@
-// About DSH Go: app information, the original author and personal profiles,
-// then the brand mark, slogan and unofficial-app disclaimer.
+// About 有风 Buddy Mobile: version, update and product support links.
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_info.dart';
 import '../../state/star_prompt.dart' show starLinkOpenerProvider;
 import '../../state/update_state.dart';
+import '../../state/web_workspace_state.dart';
+import '../../windchat/windchat_auth.dart';
+import '../community/community_widgets.dart' show openCommunityLink;
 import '../shell/brand_mark.dart';
 import '../shell/page_frame.dart';
-import '../star/star_prompt_dialog.dart' show openStarProject;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../update/update_tiles.dart';
+import '../web_workspaces/workspace_page.dart';
+import 'mobile_help_page.dart' show WindChatMobileLinks;
 import 'settings_widgets.dart';
 
 /// The installed version as the app shows it: `0.9.6 (10271234)`.
@@ -48,42 +50,9 @@ class AboutPage extends ConsumerWidget {
             SettingsTile(
               key: const ValueKey('settings-star'),
               spot: Spots.star,
-              onTap: () => unawaited(
-                openStarProject(ProviderScope.containerOf(context, listen: false), ScaffoldMessenger.maybeOf(context)),
-              ),
-            ),
-            SettingsTile(
-              spot: Spots.licenses,
-              onTap: () => showLicensePage(
-                context: context,
-                applicationName: AppInfo.name,
-                applicationVersion: version,
-                applicationIcon: const Padding(padding: EdgeInsets.all(12), child: BrandMark(size: 56, tile: true)),
-                applicationLegalese: AppInfo.disclaimer,
-              ),
-            ),
-          ],
-        ),
-        SettingsSection(
-          title: l10n.hubAboutAuthor,
-          children: [
-            const SettingsTile(title: AppInfo.author),
-            _authorLink(
-              context,
-              ref,
-              'about-author-bilibili',
-              l10n.hubAboutBilibili,
-              AppInfo.authorBilibiliName,
-              AppInfo.authorBilibiliUrl,
-            ),
-            _authorLink(context, ref, 'about-author-x', l10n.hubAboutX, AppInfo.authorXHandle, AppInfo.authorXUrl),
-            _authorLink(
-              context,
-              ref,
-              'about-author-github',
-              l10n.hubAboutGithub,
-              '@${AppInfo.author}',
-              AppInfo.authorGithubUrl,
+              subtitle: l10n.hubAboutStarHint,
+              trailing: Icon(AppIcons.openExternal, size: 18, color: colors.textTertiary),
+              onTap: () => unawaited(_openProduct(context, ref)),
             ),
           ],
         ),
@@ -111,36 +80,17 @@ class AboutPage extends ConsumerWidget {
     );
   }
 
-  Widget _authorLink(BuildContext context, WidgetRef ref, String key, String title, String handle, String url) =>
-      Semantics(
-        link: true,
-        child: SettingsTile(
-          key: ValueKey(key),
-          title: title,
-          subtitle: handle,
-          trailing: Icon(AppIcons.openExternal, size: 18, color: DshColors.of(context).textTertiary),
-          onTap: () => unawaited(_openAuthorLink(context, ref, Uri.parse(url))),
-        ),
-      );
-
-  Future<void> _openAuthorLink(BuildContext context, WidgetRef ref, Uri url) async {
-    final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.maybeOf(context);
+  Future<void> _openProduct(BuildContext context, WidgetRef ref) async {
+    if (ref.read(windChatAuthProvider).value?.signedIn == true) {
+      await Navigator.of(context).push(WebWorkspacePage.route(WebWorkspaceSurface.product));
+      return;
+    }
+    final uri = Uri.parse(WindChatMobileLinks.product);
     try {
-      if (await ref.read(starLinkOpenerProvider)(url)) return;
+      if (await ref.read(starLinkOpenerProvider)(uri)) return;
     } catch (_) {
-      // As with the project's link, fall back to copying when no browser opens.
+      // Fall through to the shared external-link presentation.
     }
-    var copied = true;
-    try {
-      await Clipboard.setData(ClipboardData(text: url.toString()));
-    } catch (_) {
-      copied = false;
-    }
-    if (messenger?.mounted ?? false) {
-      messenger!.showSnackBar(
-        SnackBar(content: Text(copied ? l10n.shellBrowserUrlCopied : l10n.stateBrowserOpenFailed)),
-      );
-    }
+    if (context.mounted) await openCommunityLink(context, uri.toString());
   }
 }

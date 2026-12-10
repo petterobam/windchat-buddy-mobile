@@ -13,6 +13,7 @@
   "files": [
     "lib/index.js",
     "lib/plugin-config.js",
+    "lib/maas-web-search.js",
     "lib/web-promise.js",
     "lib/session-deletion.js",
     "lib/speech.js",

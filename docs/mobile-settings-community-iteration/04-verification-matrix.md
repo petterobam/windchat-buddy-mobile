@@ -1,0 +1,36 @@
+# 验证矩阵
+
+| 范围 | 验证项 | 命令/证据 | 状态 |
+| --- | --- | --- | --- |
+| Docs | 文档结构与交叉引用 | 本目录文件齐全 | 通过 |
+| Chat 后端 | 模型元数据与代理契约 | `backend/.venv/bin/python -m pytest -q backend/tests/test_buddy_usage.py` | 通过，9 项 |
+| Chat 后端 | 产品点赞幂等 | `test_community.py` | 通过 |
+| Chat 后端 | 反馈提交/列表/权限 | `test_community.py` | 通过 |
+| Chat 前端 | 社区三 Tab 静态契约 | `node --test frontend/tests/community.test.ts` | 通过，5 项 |
+| Chat 前端 | TypeScript | `frontend/node_modules/.bin/tsc --noEmit -p frontend/tsconfig.json` | 通过 |
+| Chat 前端 | 前端回归 | `node --test frontend/tests/*.test.ts` | 通过，200 项 |
+| Chat 前端 | Vite 产物 | `nexa-node frontend/node_modules/vite/bin/vite.js build` | 通过 |
+| Chat 前端 | 本地 `/community` 预览 | In-app browser 127.0.0.1:4173 | 通过三 Tab 视觉检查 |
+| Chat 前端 | 本地 `/product` 点赞 UI | In-app browser 127.0.0.1:4173/product | 通过视觉检查 |
+| Mobile runtime | MaaS 搜索 provider | `node --test runtime/tests/maas-web-search.test.mjs runtime/tests/bridge-package.test.mjs` | 通过，5 项 |
+| Mobile runtime | runtime overlay 配置 | `maas-web-search.test.mjs` | 通过 |
+| Mobile runtime | arm64 runtime 构建 | `runtime/build-runtime.sh arm64-v8a` | 构建通过；已有环境升级兼容检查拒绝，未发布 |
+| Mobile runtime | snapshot 内容 | 检查 rootfs 内 provider 与 overlay | 通过 |
+| Mobile | 自动配置状态与模型元数据 | `flutter test test/windchat/mobile_product_state_test.dart` | 通过，10 项 |
+| Mobile | 插件名称与 Chat 目录 | `flutter test test/state/chat_plugin_catalog_test.dart` | 通过，2 项 |
+| Mobile | 帮助/关于入口 | `flutter test test/common/ask_ai_test.dart test/settings/index/index_sync_test.dart` | 通过 |
+| Mobile | 本次改动定向回归 | settings/plugins/media/search/model/workspace 定向测试 | 通过，149 项 |
+| Mobile | 插件/市场回归 | 插件定向测试 | 通过 |
+| Mobile | 媒体设置回归 | 媒体定向测试，含账号能力卡、Desktop 内置插件开关和默认模型选择 | 通过 |
+| Mobile | WebView 入口 query | `workspace_identity_test.dart` | 通过，2 项 |
+| Mobile | 静态检查 | `flutter analyze --no-fatal-infos` | 通过，无问题 |
+| Mobile | 全量测试 | `flutter test` | 未完成：无关 bots golden 在当前字体环境下有既有像素差异；已中止 |
+| Security | 设备 PIN 不落盘 | 搜索仓库无明文解锁 PIN | 通过 |
+| Android | arm64 debug 构建 | `flutter build apk --debug --flavor arm64` | 通过 |
+| Android | 安装与启动 | ADB OnePlus 7 Pro | 通过 |
+| Android | 设置帮助分组/关于页 | ADB 截图 | 通过 |
+| Android | Desktop 内置图像/视频设置 | ADB 截图 | 通过 |
+| Android | 插件名称和 Chat 官方目录 | ADB 截图 | 通过 |
+| Android | 生产社区页最终跳转 | 待本次 Chat 前端部署 | 阻塞 |
+| Android | 生产点赞 | 待 Chat 前端/后端部署 | 阻塞 |
+| 仓库 | 空白/格式 | `git diff --check` | 待最终检查 |

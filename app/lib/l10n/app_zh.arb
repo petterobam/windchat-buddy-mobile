@@ -5256,6 +5256,15 @@
       }
     }
   },
+  "mobileWebSearchAutoTitle": "已随有风账号自动配置",
+  "mobileWebSearchAutoHint": "联网搜索可用，无需再次填写 Key",
+  "mobileWebSearchSyncing": "正在同步有风账号的搜索能力",
+  "mobileWebSearchNotReady": "登录已就绪，搜索凭据暂未同步",
+  "mobileWebSearchConnection": "连接信息",
+  "mobileWebSearchSource": "搜索来源",
+  "mobileWebSearchProxy": "移动代理",
+  "mobileWebSearchManagedHint": "有风 Buddy Mobile 使用服务端保管的华策 MaaS 凭据。手机只保存短期代理凭据，不会读取或展示真实 Key。",
+  "mobileWebSearchRemoteHint": "当前使用远程主机。搜索 provider 需要在电脑端运行时的移动配置中生效；手机端仅展示账号同步状态。",
   "featuresCordisSubtitle": "动态插件 · 引擎重启后清空",
   "featuresCordisUnavailable": "这个连接看不到 Cordis",
   "featuresCordisRemoteUnavailable": "经 DSH Remote 中转时不可用",
@@ -6671,6 +6680,38 @@
   "hubQuickPanelSwipeHint": "在对话里从右向左滑。代码块、表格这些能横向滚动的内容不受影响。",
   "hubQuickPanelItems": "显示的入口",
   "hubQuickPanelItemsNone": "没有选择，左滑不会打开",
+  "mobileHelpTitle": "使用帮助",
+  "mobileHelpStart": "开始使用",
+  "mobileHelpAccount": "登录与模型",
+  "mobileHelpAccountHint": "使用有风账号登录后，手机自动同步可用模型，不保存 MaaS 原始 Key。",
+  "mobileHelpSearchHint": "联网搜索复用当前有风账号的托管凭据，默认自动配置。",
+  "mobileHelpMediaHint": "检测账号中的图片与视频模型；功能默认关闭，需要手动开启并选择默认模型。",
+  "mobileHelpPluginHint": "插件安装到当前主机；手机可查看名称、状态和市场目录。",
+  "mobileHelpHosts": "本机与远程主机",
+  "mobileHelpHostsHint": "本机模式在手机上运行 DSH；远程模式连接电脑上的有风 Buddy。",
+  "mobileHelpCommunity": "社区与反馈",
+  "mobileHelpCommunityTitle": "有风 Buddy 社区",
+  "mobileHelpCommunityHint": "插件广场、问题反馈和版本更新集中在一个页面。",
+  "mobileHelpFeedbackTitle": "问题反馈",
+  "mobileHelpFeedbackHint": "自动附带账号、版本和平台信息，不需要跳转外部论坛。",
+  "mobileHelpPluginsTitle": "插件广场",
+  "mobileHelpPluginsHint": "查看有风 Chat 的官方与社区插件。",
+  "mobileHelpUpdatesTitle": "更新动态",
+  "mobileHelpUpdatesHint": "查看有风 Chat 的版本变更记录。",
+  "hubHelpCommunityValue": "插件 · 反馈 · 更新",
+  "hubAboutStarHint": "打开产品页，点赞并查看有多少人赞过",
+  "mobileWebSearchConfigured": "已自动配置",
+  "hubMediaDetected": "{image} 图 · {video} 视频",
+  "@hubMediaDetected": {
+    "placeholders": {
+      "image": {
+        "type": "int"
+      },
+      "video": {
+        "type": "int"
+      }
+    }
+  },
   "iosSaveToFiles": "存到「文件」",
   "iosFilesFolderHint": "文件 App 的 有风 Buddy 文件夹",
   "iosSavingToFiles": "正在存到「文件」…",
@@ -7163,6 +7204,7 @@
       }
     }
   },
+  "marketSectionWindChat": "有风 Chat 官方目录",
   "mediaGenerateTile": "生成",
   "mediaAiGenerated": "AI 生成",
   "mediaCostEstimate": "约 {amount}",
@@ -7419,6 +7461,36 @@
   "mediaSettingsNoVideoService": "还没有可用的视频服务（先添加并填好 Key）",
   "mediaSettingsKeyExternal": "由其它设置管理，这里只引用",
   "mediaSettingsEnabledHint": "关闭后不再用这个服务生成",
+  "mediaAccountModels": "有风账号模型",
+  "mediaAccountModelsFooter": "这些模型来自当前登录账号。图像与视频默认关闭；请在下方服务列表中手动启用，再选择默认模型。",
+  "mediaAccountImageModels": "发现 {count} 个图片模型",
+  "@mediaAccountImageModels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaAccountVideoModels": "发现 {count} 个视频模型",
+  "@mediaAccountVideoModels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaDesktopMissing": "这台主机没有可用的桌面内置图像/视频设置。",
+  "mediaDesktopWaitingForModels": "正在等待有风账号的图片和视频模型清单。",
+  "mediaDesktopImageHint": "使用电脑端内置图片生成；默认关闭，打开后才会注册生成工具。",
+  "mediaDesktopVideoHint": "使用电脑端内置视频生成；默认关闭，打开后才会注册生成工具。",
+  "mediaDesktopEnable": "启用生成",
+  "mediaDesktopNoModels": "当前账号没有发现这类模型，先同步模型后再选择。",
+  "mediaDesktopAdvanced": "高级设置",
+  "mediaDesktopRequestTimeout": "单次请求超时（毫秒）",
+  "mediaDesktopPollTimeout": "任务轮询超时（毫秒）",
+  "mediaDesktopTimeoutHint": "一般无需修改；网络较慢时可适当增加。",
+  "mediaDesktopImageAdvanced": "图片高级设置",
+  "mediaDesktopVideoAdvanced": "视频高级设置",
   "mediaConfigKeySaved": "已保存 · 未验证",
   "mediaConfigKeyUnknown": "状态未知",
   "mediaConfigKeyNote": "密钥是否存在以主机返回为准。保存不代表已验证身份或模型权限。",
@@ -12676,7 +12748,7 @@
   "starPromptStar": "去 GitHub 点 Star",
   "starPromptDone": "已经点过啦",
   "starPromptLater": "下次再说",
-  "starSettingsTitle": "给 有风 Buddy 点个 star",
+  "starSettingsTitle": "给有风 Buddy 点赞",
   "starMonthTitle": "有风 Buddy 满月啦⁠~",
   "@starMonthTitle": {
     "description": "The one-month anniversary ask's title (shown once to everyone, the public beta's first month). The word joiner keeps the ~ with the word before it."

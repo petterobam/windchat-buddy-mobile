@@ -16494,6 +16494,60 @@ abstract class L10n {
   /// **'{count} 项'**
   String engineSettingsGroupCount(int count);
 
+  /// No description provided for @mobileWebSearchAutoTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'已随有风账号自动配置'**
+  String get mobileWebSearchAutoTitle;
+
+  /// No description provided for @mobileWebSearchAutoHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'联网搜索可用，无需再次填写 Key'**
+  String get mobileWebSearchAutoHint;
+
+  /// No description provided for @mobileWebSearchSyncing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在同步有风账号的搜索能力'**
+  String get mobileWebSearchSyncing;
+
+  /// No description provided for @mobileWebSearchNotReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录已就绪，搜索凭据暂未同步'**
+  String get mobileWebSearchNotReady;
+
+  /// No description provided for @mobileWebSearchConnection.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接信息'**
+  String get mobileWebSearchConnection;
+
+  /// No description provided for @mobileWebSearchSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索来源'**
+  String get mobileWebSearchSource;
+
+  /// No description provided for @mobileWebSearchProxy.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动代理'**
+  String get mobileWebSearchProxy;
+
+  /// No description provided for @mobileWebSearchManagedHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'有风 Buddy Mobile 使用服务端保管的华策 MaaS 凭据。手机只保存短期代理凭据，不会读取或展示真实 Key。'**
+  String get mobileWebSearchManagedHint;
+
+  /// No description provided for @mobileWebSearchRemoteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前使用远程主机。搜索 provider 需要在电脑端运行时的移动配置中生效；手机端仅展示账号同步状态。'**
+  String get mobileWebSearchRemoteHint;
+
   /// No description provided for @featuresCordisSubtitle.
   ///
   /// In zh, this message translates to:
@@ -20610,6 +20664,138 @@ abstract class L10n {
   /// **'没有选择，左滑不会打开'**
   String get hubQuickPanelItemsNone;
 
+  /// No description provided for @mobileHelpTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用帮助'**
+  String get mobileHelpTitle;
+
+  /// No description provided for @mobileHelpStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始使用'**
+  String get mobileHelpStart;
+
+  /// No description provided for @mobileHelpAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录与模型'**
+  String get mobileHelpAccount;
+
+  /// No description provided for @mobileHelpAccountHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用有风账号登录后，手机自动同步可用模型，不保存 MaaS 原始 Key。'**
+  String get mobileHelpAccountHint;
+
+  /// No description provided for @mobileHelpSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'联网搜索复用当前有风账号的托管凭据，默认自动配置。'**
+  String get mobileHelpSearchHint;
+
+  /// No description provided for @mobileHelpMediaHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'检测账号中的图片与视频模型；功能默认关闭，需要手动开启并选择默认模型。'**
+  String get mobileHelpMediaHint;
+
+  /// No description provided for @mobileHelpPluginHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'插件安装到当前主机；手机可查看名称、状态和市场目录。'**
+  String get mobileHelpPluginHint;
+
+  /// No description provided for @mobileHelpHosts.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机与远程主机'**
+  String get mobileHelpHosts;
+
+  /// No description provided for @mobileHelpHostsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机模式在手机上运行 DSH；远程模式连接电脑上的有风 Buddy。'**
+  String get mobileHelpHostsHint;
+
+  /// No description provided for @mobileHelpCommunity.
+  ///
+  /// In zh, this message translates to:
+  /// **'社区与反馈'**
+  String get mobileHelpCommunity;
+
+  /// No description provided for @mobileHelpCommunityTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'有风 Buddy 社区'**
+  String get mobileHelpCommunityTitle;
+
+  /// No description provided for @mobileHelpCommunityHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'插件广场、问题反馈和版本更新集中在一个页面。'**
+  String get mobileHelpCommunityHint;
+
+  /// No description provided for @mobileHelpFeedbackTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'问题反馈'**
+  String get mobileHelpFeedbackTitle;
+
+  /// No description provided for @mobileHelpFeedbackHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动附带账号、版本和平台信息，不需要跳转外部论坛。'**
+  String get mobileHelpFeedbackHint;
+
+  /// No description provided for @mobileHelpPluginsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'插件广场'**
+  String get mobileHelpPluginsTitle;
+
+  /// No description provided for @mobileHelpPluginsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看有风 Chat 的官方与社区插件。'**
+  String get mobileHelpPluginsHint;
+
+  /// No description provided for @mobileHelpUpdatesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新动态'**
+  String get mobileHelpUpdatesTitle;
+
+  /// No description provided for @mobileHelpUpdatesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看有风 Chat 的版本变更记录。'**
+  String get mobileHelpUpdatesHint;
+
+  /// No description provided for @hubHelpCommunityValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'插件 · 反馈 · 更新'**
+  String get hubHelpCommunityValue;
+
+  /// No description provided for @hubAboutStarHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开产品页，点赞并查看有多少人赞过'**
+  String get hubAboutStarHint;
+
+  /// No description provided for @mobileWebSearchConfigured.
+  ///
+  /// In zh, this message translates to:
+  /// **'已自动配置'**
+  String get mobileWebSearchConfigured;
+
+  /// No description provided for @hubMediaDetected.
+  ///
+  /// In zh, this message translates to:
+  /// **'{image} 图 · {video} 视频'**
+  String hubMediaDetected(int image, int video);
+
   /// No description provided for @iosSaveToFiles.
   ///
   /// In zh, this message translates to:
@@ -22602,6 +22788,12 @@ abstract class L10n {
   /// **'{count} 个插件'**
   String marketCombinedCount(int count);
 
+  /// No description provided for @marketSectionWindChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'有风 Chat 官方目录'**
+  String get marketSectionWindChat;
+
   /// No description provided for @mediaGenerateTile.
   ///
   /// In zh, this message translates to:
@@ -23453,6 +23645,102 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'关闭后不再用这个服务生成'**
   String get mediaSettingsEnabledHint;
+
+  /// No description provided for @mediaAccountModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'有风账号模型'**
+  String get mediaAccountModels;
+
+  /// No description provided for @mediaAccountModelsFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'这些模型来自当前登录账号。图像与视频默认关闭；请在下方服务列表中手动启用，再选择默认模型。'**
+  String get mediaAccountModelsFooter;
+
+  /// No description provided for @mediaAccountImageModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现 {count} 个图片模型'**
+  String mediaAccountImageModels(int count);
+
+  /// No description provided for @mediaAccountVideoModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现 {count} 个视频模型'**
+  String mediaAccountVideoModels(int count);
+
+  /// No description provided for @mediaDesktopMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台主机没有可用的桌面内置图像/视频设置。'**
+  String get mediaDesktopMissing;
+
+  /// No description provided for @mediaDesktopWaitingForModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在等待有风账号的图片和视频模型清单。'**
+  String get mediaDesktopWaitingForModels;
+
+  /// No description provided for @mediaDesktopImageHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用电脑端内置图片生成；默认关闭，打开后才会注册生成工具。'**
+  String get mediaDesktopImageHint;
+
+  /// No description provided for @mediaDesktopVideoHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用电脑端内置视频生成；默认关闭，打开后才会注册生成工具。'**
+  String get mediaDesktopVideoHint;
+
+  /// No description provided for @mediaDesktopEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用生成'**
+  String get mediaDesktopEnable;
+
+  /// No description provided for @mediaDesktopNoModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前账号没有发现这类模型，先同步模型后再选择。'**
+  String get mediaDesktopNoModels;
+
+  /// No description provided for @mediaDesktopAdvanced.
+  ///
+  /// In zh, this message translates to:
+  /// **'高级设置'**
+  String get mediaDesktopAdvanced;
+
+  /// No description provided for @mediaDesktopRequestTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'单次请求超时（毫秒）'**
+  String get mediaDesktopRequestTimeout;
+
+  /// No description provided for @mediaDesktopPollTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务轮询超时（毫秒）'**
+  String get mediaDesktopPollTimeout;
+
+  /// No description provided for @mediaDesktopTimeoutHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'一般无需修改；网络较慢时可适当增加。'**
+  String get mediaDesktopTimeoutHint;
+
+  /// No description provided for @mediaDesktopImageAdvanced.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片高级设置'**
+  String get mediaDesktopImageAdvanced;
+
+  /// No description provided for @mediaDesktopVideoAdvanced.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频高级设置'**
+  String get mediaDesktopVideoAdvanced;
 
   /// No description provided for @mediaConfigKeySaved.
   ///
@@ -39099,7 +39387,7 @@ abstract class L10n {
   /// No description provided for @starSettingsTitle.
   ///
   /// In zh, this message translates to:
-  /// **'给 有风 Buddy 点个 star'**
+  /// **'给有风 Buddy 点赞'**
   String get starSettingsTitle;
 
   /// The one-month anniversary ask's title (shown once to everyone, the public beta's first month). The word joiner keeps the ~ with the word before it.

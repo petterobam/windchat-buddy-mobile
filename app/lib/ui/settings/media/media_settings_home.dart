@@ -21,10 +21,12 @@ import '../../../state/engine_settings_state.dart';
 import '../../../state/media_catalog.dart';
 import '../../../state/media_generation.dart' show GenerateKind, mediaCatalogProvider;
 import '../../../state/media_settings.dart';
+import '../../../windchat/mobile_product_state.dart';
 import '../../engine_settings/field_row.dart';
 import '../../engine_settings/field_sheets.dart';
 import '../../engine_settings/schema_form.dart';
 import '../../features/feature_widgets.dart';
+import '../../theme/app_icons.dart';
 import '../settings_widgets.dart';
 import 'media_service_detail_page.dart';
 import 'media_shared.dart';
@@ -55,6 +57,7 @@ class MediaSettingsHome extends ConsumerWidget {
     final l10n = context.l10n;
     final view = settings[ns]!;
     final catalog = ref.watch(mediaCatalogProvider);
+    final account = ref.watch(mobileModelAccessProvider).value ?? const MobileModelAccessState();
     final presets = mediaPresetsOf(view);
     final servicesField = FieldRef(ns, const ['services']);
     final defaultsField = FieldRef(ns, const ['defaults']);
@@ -265,6 +268,27 @@ class MediaSettingsHome extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (catalogNote != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: FeatureNote(catalogNote)),
+        if (account.hasImageModels || account.hasVideoModels)
+          SettingsSection(
+            title: l10n.mediaAccountModels,
+            footer: Text(l10n.mediaAccountModelsFooter),
+            children: [
+              if (account.hasImageModels)
+                SettingsTile(
+                  icon: AppIcons.image,
+                  tint: 2,
+                  title: l10n.mediaAccountImageModels(account.imageModels.length),
+                  subtitle: account.imageModels.take(4).map((model) => model.name).join(' · '),
+                ),
+              if (account.hasVideoModels)
+                SettingsTile(
+                  icon: AppIcons.video,
+                  tint: 5,
+                  title: l10n.mediaAccountVideoModels(account.videoModels.length),
+                  subtitle: account.videoModels.take(4).map((model) => model.name).join(' · '),
+                ),
+            ],
+          ),
         if (services.isEmpty)
           Padding(padding: const EdgeInsets.only(bottom: 8), child: FeatureNote(l10n.mediaSettingsNoServices)),
         SettingsSection(

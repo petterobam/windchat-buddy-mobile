@@ -7,7 +7,6 @@ import '../../l10n/l10n.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/account_state.dart';
 import '../../state/android_features.dart';
-import '../../state/ask_ai.dart' show askAiAvailableProvider;
 import '../../state/balance_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/engine_settings_state.dart';
@@ -20,9 +19,9 @@ import '../../state/settings_state.dart';
 import '../../state/system_actions_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../../state/update_state.dart';
+import '../../windchat/mobile_product_state.dart';
 import '../../windchat/windchat_auth.dart';
 import '../account/account_widgets.dart';
-import '../common/ask_ai.dart';
 import '../common/overview_card.dart';
 import '../common/search_capsule.dart';
 import '../common/status_chip.dart';
@@ -31,7 +30,6 @@ import '../engine/engine_status.dart';
 import '../engine_settings/engine_settings_hub.dart';
 import '../engine_settings/web_search_page.dart';
 import 'media_settings_page.dart';
-import '../features/feature_catalog.dart' show communityPage;
 import '../features/feature_format.dart' show permissionName;
 import '../features/permission_page.dart';
 import '../pets/pet_settings_page.dart';
@@ -43,6 +41,8 @@ import '../plugins/seats/seat_probe.dart';
 import '../remote/remote_screen.dart';
 import '../shell/brand_mark.dart';
 import '../shell/page_frame.dart';
+import '../web_workspaces/workspace_page.dart';
+import '../../state/web_workspace_state.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../update/update_tiles.dart' show UpdateBadge;
@@ -53,6 +53,7 @@ import 'diagnostics_page.dart';
 import 'interface_page.dart';
 import 'language_tile.dart';
 import 'linux_environment_page.dart';
+import 'mobile_help_page.dart';
 import 'notification_settings.dart';
 import 'performance_page.dart';
 import 'personalization_page.dart';
@@ -118,6 +119,8 @@ class SettingsScreen extends ConsumerWidget {
     final newApi = search == null
         ? null
         : search.valueOf(const FieldRef(WebSearchSettingsPage.webNs, ['searchProvider'])) == 'deepseek-search-api';
+    final windChat = ref.watch(windChatAuthProvider).value;
+    final windChatModels = windChat?.signedIn == true ? ref.watch(mobileModelAccessProvider).value : null;
     // 通用. HarmonyOS has no battery exemption to report.
     final exempt = android ? ref.watch(batteryExemptProvider).value : null;
     // 主机.
@@ -189,13 +192,25 @@ class SettingsScreen extends ConsumerWidget {
               icon: AppIcons.webSearch,
               tint: SettingsHues.abilities,
               spot: SettingsIndex.entry(SettingsPageId.webSearch),
-              value: text(newApi == null ? null : (newApi ? l10n.engineSearchNewApiBadge : l10n.commonDefault)),
+              value: text(
+                windChatModels?.hasSearch == true
+                    ? l10n.mobileWebSearchConfigured
+                    : newApi == null
+                    ? null
+                    : (newApi ? l10n.engineSearchNewApiBadge : l10n.commonDefault),
+              ),
               onTap: () => _push(context, const WebSearchSettingsPage()),
             ),
             SettingsTile(
               icon: AppIcons.generateMedia,
               tint: SettingsHues.abilities,
               spot: SettingsIndex.entry(SettingsPageId.media),
+              value: Text(
+                windChatModels?.hasImageModels == true || windChatModels?.hasVideoModels == true
+                    ? l10n.hubMediaDetected(windChatModels!.imageModels.length, windChatModels.videoModels.length)
+                    : '',
+                style: AppType.tabular(Theme.of(context).textTheme.bodyMedium!),
+              ),
               onTap: () => _push(context, const MediaSettingsPage()),
             ),
             if (ref.watch(operatingSystemProvider) == 'ohos') const LinuxEnvironmentTile(tint: SettingsHues.abilities),
@@ -306,20 +321,27 @@ class SettingsScreen extends ConsumerWidget {
         SettingsSection(
           title: l10n.hubGroupHelp,
           children: [
-            if (ref.watch(askAiAvailableProvider))
-              SettingsTile(
-                key: const ValueKey('settings-ask-ai'),
-                icon: AppIcons.askAi,
-                tint: SettingsHues.help,
-                spot: Spots.askAi,
-                value: Text(l10n.askAiTooltip),
-                onTap: () => unawaited(askAi(context, AskAiTopic.overview)),
-              ),
+            SettingsTile(
+              key: const ValueKey('settings-mobile-help'),
+              icon: AppIcons.askAi,
+              tint: SettingsHues.help,
+              spot: Spots.askAi,
+              value: Text(l10n.hubValueSet),
+              onTap: () => _push(context, const MobileHelpPage()),
+            ),
             SettingsTile(
               icon: AppIcons.community,
               tint: SettingsHues.help,
               spot: Spots.community,
-              onTap: () => _push(context, communityPage()),
+              value: Text(l10n.hubHelpCommunityValue),
+              onTap: () => Navigator.of(context).push(WebWorkspacePage.route(WebWorkspaceSurface.community)),
+            ),
+            SettingsTile(
+              icon: AppIcons.history,
+              tint: SettingsHues.help,
+              spot: Spots.mobileUpdates,
+              subtitle: l10n.mobileHelpUpdatesHint,
+              onTap: () => Navigator.of(context).push(WebWorkspacePage.route(WebWorkspaceSurface.releases)),
             ),
             SettingsTile(
               icon: AppIcons.diagnostics,

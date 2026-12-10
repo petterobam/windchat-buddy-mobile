@@ -34,6 +34,15 @@ class WebWorkspacePage extends ConsumerWidget {
   final VoidCallback onMenu;
   final VoidCallback onClose;
 
+  /// A pushed, authenticated Chat surface for settings/help entries.
+  static Route<void> route(WebWorkspaceSurface surface) => MaterialPageRoute<void>(
+    builder: (context) => WebWorkspacePage(
+      surface: surface,
+      onMenu: () => Navigator.of(context).pop(),
+      onClose: () => Navigator.of(context).pop(),
+    ),
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(windChatAuthProvider);
@@ -78,6 +87,10 @@ class _WorkspaceHeader extends StatelessWidget {
       WebWorkspaceSurface.messages => l10n.webWorkspaceMessages,
       WebWorkspaceSurface.meetings => l10n.webWorkspaceMeetings,
       WebWorkspaceSurface.documents => l10n.webWorkspaceDocuments,
+      WebWorkspaceSurface.community || WebWorkspaceSurface.feedback => l10n.mobileHelpCommunityTitle,
+      WebWorkspaceSurface.pluginPlaza => l10n.mobileHelpPluginsTitle,
+      WebWorkspaceSurface.releases => l10n.mobileHelpUpdatesTitle,
+      WebWorkspaceSurface.product => l10n.hubAbout,
     };
     return SizedBox(
       height: 56,

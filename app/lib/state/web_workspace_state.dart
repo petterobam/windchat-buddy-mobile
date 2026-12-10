@@ -4,12 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 enum WebWorkspaceSurface {
   messages('messages'),
   meetings('meetings'),
-  documents('documents');
+  documents('documents'),
+  community('community'),
+  feedback('community', query: {'tab': 'feedback'}),
+  pluginPlaza('plugins'),
+  releases('releases'),
+  product('product');
 
-  const WebWorkspaceSurface(this.route);
+  const WebWorkspaceSurface(this.route, {this.query = const {}});
 
   /// Route below the WindChat web origin.
   final String route;
+
+  /// Extra query parameters needed by a standalone Chat surface.
+  final Map<String, String> query;
 
   String get id => name;
 }

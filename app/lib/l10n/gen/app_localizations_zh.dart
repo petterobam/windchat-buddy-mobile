@@ -8882,6 +8882,33 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get mobileWebSearchAutoTitle => '已随有风账号自动配置';
+
+  @override
+  String get mobileWebSearchAutoHint => '联网搜索可用，无需再次填写 Key';
+
+  @override
+  String get mobileWebSearchSyncing => '正在同步有风账号的搜索能力';
+
+  @override
+  String get mobileWebSearchNotReady => '登录已就绪，搜索凭据暂未同步';
+
+  @override
+  String get mobileWebSearchConnection => '连接信息';
+
+  @override
+  String get mobileWebSearchSource => '搜索来源';
+
+  @override
+  String get mobileWebSearchProxy => '移动代理';
+
+  @override
+  String get mobileWebSearchManagedHint => '有风 Buddy Mobile 使用服务端保管的华策 MaaS 凭据。手机只保存短期代理凭据，不会读取或展示真实 Key。';
+
+  @override
+  String get mobileWebSearchRemoteHint => '当前使用远程主机。搜索 provider 需要在电脑端运行时的移动配置中生效；手机端仅展示账号同步状态。';
+
+  @override
   String get featuresCordisSubtitle => '动态插件 · 引擎重启后清空';
 
   @override
@@ -11121,6 +11148,74 @@ class L10nZh extends L10n {
   String get hubQuickPanelItemsNone => '没有选择，左滑不会打开';
 
   @override
+  String get mobileHelpTitle => '使用帮助';
+
+  @override
+  String get mobileHelpStart => '开始使用';
+
+  @override
+  String get mobileHelpAccount => '登录与模型';
+
+  @override
+  String get mobileHelpAccountHint => '使用有风账号登录后，手机自动同步可用模型，不保存 MaaS 原始 Key。';
+
+  @override
+  String get mobileHelpSearchHint => '联网搜索复用当前有风账号的托管凭据，默认自动配置。';
+
+  @override
+  String get mobileHelpMediaHint => '检测账号中的图片与视频模型；功能默认关闭，需要手动开启并选择默认模型。';
+
+  @override
+  String get mobileHelpPluginHint => '插件安装到当前主机；手机可查看名称、状态和市场目录。';
+
+  @override
+  String get mobileHelpHosts => '本机与远程主机';
+
+  @override
+  String get mobileHelpHostsHint => '本机模式在手机上运行 DSH；远程模式连接电脑上的有风 Buddy。';
+
+  @override
+  String get mobileHelpCommunity => '社区与反馈';
+
+  @override
+  String get mobileHelpCommunityTitle => '有风 Buddy 社区';
+
+  @override
+  String get mobileHelpCommunityHint => '插件广场、问题反馈和版本更新集中在一个页面。';
+
+  @override
+  String get mobileHelpFeedbackTitle => '问题反馈';
+
+  @override
+  String get mobileHelpFeedbackHint => '自动附带账号、版本和平台信息，不需要跳转外部论坛。';
+
+  @override
+  String get mobileHelpPluginsTitle => '插件广场';
+
+  @override
+  String get mobileHelpPluginsHint => '查看有风 Chat 的官方与社区插件。';
+
+  @override
+  String get mobileHelpUpdatesTitle => '更新动态';
+
+  @override
+  String get mobileHelpUpdatesHint => '查看有风 Chat 的版本变更记录。';
+
+  @override
+  String get hubHelpCommunityValue => '插件 · 反馈 · 更新';
+
+  @override
+  String get hubAboutStarHint => '打开产品页，点赞并查看有多少人赞过';
+
+  @override
+  String get mobileWebSearchConfigured => '已自动配置';
+
+  @override
+  String hubMediaDetected(int image, int video) {
+    return '$image 图 · $video 视频';
+  }
+
+  @override
   String get iosSaveToFiles => '存到「文件」';
 
   @override
@@ -12168,6 +12263,9 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get marketSectionWindChat => '有风 Chat 官方目录';
+
+  @override
   String get mediaGenerateTile => '生成';
 
   @override
@@ -12622,6 +12720,58 @@ class L10nZh extends L10n {
 
   @override
   String get mediaSettingsEnabledHint => '关闭后不再用这个服务生成';
+
+  @override
+  String get mediaAccountModels => '有风账号模型';
+
+  @override
+  String get mediaAccountModelsFooter => '这些模型来自当前登录账号。图像与视频默认关闭；请在下方服务列表中手动启用，再选择默认模型。';
+
+  @override
+  String mediaAccountImageModels(int count) {
+    return '发现 $count 个图片模型';
+  }
+
+  @override
+  String mediaAccountVideoModels(int count) {
+    return '发现 $count 个视频模型';
+  }
+
+  @override
+  String get mediaDesktopMissing => '这台主机没有可用的桌面内置图像/视频设置。';
+
+  @override
+  String get mediaDesktopWaitingForModels => '正在等待有风账号的图片和视频模型清单。';
+
+  @override
+  String get mediaDesktopImageHint => '使用电脑端内置图片生成；默认关闭，打开后才会注册生成工具。';
+
+  @override
+  String get mediaDesktopVideoHint => '使用电脑端内置视频生成；默认关闭，打开后才会注册生成工具。';
+
+  @override
+  String get mediaDesktopEnable => '启用生成';
+
+  @override
+  String get mediaDesktopNoModels => '当前账号没有发现这类模型，先同步模型后再选择。';
+
+  @override
+  String get mediaDesktopAdvanced => '高级设置';
+
+  @override
+  String get mediaDesktopRequestTimeout => '单次请求超时（毫秒）';
+
+  @override
+  String get mediaDesktopPollTimeout => '任务轮询超时（毫秒）';
+
+  @override
+  String get mediaDesktopTimeoutHint => '一般无需修改；网络较慢时可适当增加。';
+
+  @override
+  String get mediaDesktopImageAdvanced => '图片高级设置';
+
+  @override
+  String get mediaDesktopVideoAdvanced => '视频高级设置';
 
   @override
   String get mediaConfigKeySaved => '已保存 · 未验证';
@@ -21268,7 +21418,7 @@ class L10nZh extends L10n {
   String get starPromptLater => '下次再说';
 
   @override
-  String get starSettingsTitle => '给 有风 Buddy 点个 star';
+  String get starSettingsTitle => '给有风 Buddy 点赞';
 
   @override
   String get starMonthTitle => '有风 Buddy 满月啦⁠~';

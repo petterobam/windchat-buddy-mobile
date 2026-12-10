@@ -17,6 +17,7 @@ import '../../state/connection_state.dart';
 import '../../state/media_generation.dart';
 import '../../state/hosts_state.dart';
 import '../../state/plugins_state.dart';
+import '../../windchat/mobile_product_state.dart';
 import '../common/app_sheet.dart';
 import '../common/empty_view.dart';
 import '../plugins/plugin_actions.dart' show installMarketEntry;
@@ -25,7 +26,9 @@ import '../plugins/plugin_widgets.dart' show PluginInstallProgress;
 import '../plugins/plugins_screen.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
+import 'media/desktop_media_settings_page.dart';
 import 'media/media_settings_home.dart';
+import 'settings_widgets.dart';
 
 class MediaSettingsPage extends ConsumerWidget {
   const MediaSettingsPage({super.key});
@@ -34,6 +37,16 @@ class MediaSettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final namespaces = ref.watch(engineSettingsProvider.select((s) => s.value?.namespaces));
+    if (namespaces != null && hasDesktopMediaGeneration(namespaces)) {
+      return DesktopMediaSettingsPage(
+        imageNamespace: namespaces.containsKey(desktopImageGenerationNamespace)
+            ? desktopImageGenerationNamespace
+            : null,
+        videoNamespace: namespaces.containsKey(desktopVideoGenerationNamespace)
+            ? desktopVideoGenerationNamespace
+            : null,
+      );
+    }
     final ns =
         (namespaces == null ? null : mediaNamespacesOf(namespaces).firstOrNull) ??
         mediaSettingsNamespaces.where((n) => namespaces?.containsKey(n) ?? false).firstOrNull;
@@ -43,7 +56,44 @@ class MediaSettingsPage extends ConsumerWidget {
     if (namespaces == null && plugin == MediaPluginState.ready) {
       return MediaSettingsHomePage(ns: mediaSettingsNamespaces.first);
     }
-    return AppPage.list(title: l10n.mediaSettingsTitle, children: const [SizedBox(height: 48), MediaInstallPrompt()]);
+    return AppPage.list(
+      title: l10n.mediaSettingsTitle,
+      children: const [_MediaAccountCapabilitySummary(), SizedBox(height: 24), MediaInstallPrompt()],
+    );
+  }
+}
+
+/// Account-level media discovery remains visible even before the host plugin
+/// is installed. It never claims generation is enabled: the switches and
+/// default models live in the plugin configuration once available.
+class _MediaAccountCapabilitySummary extends ConsumerWidget {
+  const _MediaAccountCapabilitySummary();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final access = ref.watch(mobileModelAccessProvider).value ?? const MobileModelAccessState();
+    if (!access.hasImageModels && !access.hasVideoModels) return const SizedBox.shrink();
+    return SettingsSection(
+      title: l10n.mediaAccountModels,
+      footer: Text(l10n.mediaAccountModelsFooter),
+      children: [
+        if (access.hasImageModels)
+          SettingsTile(
+            icon: AppIcons.image,
+            tint: 2,
+            title: l10n.mediaAccountImageModels(access.imageModels.length),
+            subtitle: access.imageModels.take(4).map((model) => model.name).join(' · '),
+          ),
+        if (access.hasVideoModels)
+          SettingsTile(
+            icon: AppIcons.video,
+            tint: 5,
+            title: l10n.mediaAccountVideoModels(access.videoModels.length),
+            subtitle: access.videoModels.take(4).map((model) => model.name).join(' · '),
+          ),
+      ],
+    );
   }
 }
 

@@ -374,5 +374,14 @@
   "engineFieldEditOnWeb": "Edit this item on the web",
   "engineSettingsHostChanged": "The host changed. Reopen these settings to edit.",
   "engineSecretTargetChanged": "This field changed. Reopen it to edit.",
-  "engineSettingsGroupCount": "{count, plural, =1{1 setting} other{{count} settings}}"
+  "engineSettingsGroupCount": "{count, plural, =1{1 setting} other{{count} settings}}",
+  "mobileWebSearchAutoTitle": "Configured automatically with your WindChat account",
+  "mobileWebSearchAutoHint": "Web search is ready; no key entry is needed",
+  "mobileWebSearchSyncing": "Syncing search access for your WindChat account",
+  "mobileWebSearchNotReady": "Signed in, but the search credential is not ready yet",
+  "mobileWebSearchConnection": "Connection",
+  "mobileWebSearchSource": "Search source",
+  "mobileWebSearchProxy": "Mobile proxy",
+  "mobileWebSearchManagedHint": "Wind Buddy Mobile uses a Huace MaaS credential held by the server. The phone only stores a short-lived proxy credential and never reads or displays the real key.",
+  "mobileWebSearchRemoteHint": "A remote host is active. The search provider is applied by the desktop-side mobile runtime; this page only reports account sync status."
 }

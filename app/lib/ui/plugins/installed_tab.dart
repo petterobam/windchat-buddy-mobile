@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../plugins/native/native_state.dart';
+import '../../state/chat_plugin_catalog.dart';
 import '../../state/plugins_state.dart';
 import '../common/feature_tile.dart';
 import '../common/list_page_row.dart';
@@ -84,7 +84,7 @@ class _InstalledPluginsSliverState extends ConsumerState<InstalledPluginsSliver>
           ?bundle.description,
           ...?bundle.meta?.title?.all,
           ...?bundle.meta?.description?.all,
-          if (cached == null) ref.watch(nativePluginTitleProvider(bundle.name)),
+          if (cached == null) ref.watch(pluginDisplayTitleProvider(bundle.name)),
         ]);
 
     final installed = [
@@ -241,7 +241,10 @@ class BundleTile extends ConsumerWidget {
     // The plugin's own name for people (its native title), else the bundle's.
     final title = displaySnapshot
         ? bundle.title(Localizations.localeOf(context).languageCode)
-        : ref.watch(nativePluginTitleProvider(bundle.name));
+        : ref.watch(pluginDisplayTitleProvider(bundle.name));
+    final rowSubtitle = title == bundle.name || bundle.name.isEmpty
+        ? subtitle
+        : [if (subtitle.isNotEmpty) subtitle, bundle.name].join(' · ');
     return Semantics(
       button: !readOnly,
       child: ListPageRow(
@@ -250,7 +253,7 @@ class BundleTile extends ConsumerWidget {
         title: title,
         titleStyle: pluginRowTitle(context),
         badge: badges.isEmpty ? null : Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: badges),
-        subtitle: subtitle.isEmpty ? null : subtitle,
+        subtitle: rowSubtitle.isEmpty ? null : rowSubtitle,
         subtitleColor: error.isNotEmpty && !running ? colors.danger : null,
         trailing: trailing,
         trailingSemanticLabel: trailing is Switch && !readOnly ? title : null,

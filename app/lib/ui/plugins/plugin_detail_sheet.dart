@@ -7,11 +7,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../plugins/native/native_state.dart';
 import '../../plugins/seams/seams.dart' show PluginSeat, SeatPlacement, Slots, seatPlanProvider;
 import '../../share_code/plugin_share.dart' show sharedPluginFromBundle;
 import '../../state/plugin_config/plugin_config_state.dart';
 import '../../links/plugin_links.dart' show marketPluginLink;
+import '../../state/chat_plugin_catalog.dart';
 import '../../state/plugins_state.dart';
 import '../../state/runtime_capabilities_state.dart';
 import '../../update/version.dart';
@@ -448,7 +448,7 @@ class BundleSheet extends ConsumerWidget {
     final blocked = listed != null && marketBlockedInstall(listed, bundle);
     // The plugin's name for people (its native title, else the bundle's);
     // the package name stays as the quiet line under it.
-    final display = ref.watch(nativePluginTitleProvider(bundle.name));
+    final display = ref.watch(pluginDisplayTitleProvider(bundle.name));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

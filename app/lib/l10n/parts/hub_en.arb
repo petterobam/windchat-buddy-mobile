@@ -184,5 +184,37 @@
   "hubQuickPanelSwipe": "Open with a left swipe",
   "hubQuickPanelSwipeHint": "Swipe right to left over the chat. Code blocks, tables and other content that scrolls sideways aren’t affected.",
   "hubQuickPanelItems": "What it lists",
-  "hubQuickPanelItemsNone": "Nothing chosen: a left swipe won't open it"
+  "hubQuickPanelItemsNone": "Nothing chosen: a left swipe won't open it",
+  "mobileHelpTitle": "Help",
+  "mobileHelpStart": "Getting started",
+  "mobileHelpAccount": "Sign-in and models",
+  "mobileHelpAccountHint": "Sign in with WindChat to sync available models automatically; the phone never stores the original MaaS key.",
+  "mobileHelpSearchHint": "Web search reuses your WindChat account credential and is configured automatically.",
+  "mobileHelpMediaHint": "Discovers image and video models on your account. Both features stay off until you enable one and choose a default model.",
+  "mobileHelpPluginHint": "Plugins install on the current host; the phone shows names, state and the marketplace catalog.",
+  "mobileHelpHosts": "This phone and remote hosts",
+  "mobileHelpHostsHint": "Local mode runs DSH on the phone; remote mode connects to Wind Buddy on a computer.",
+  "mobileHelpCommunity": "Community and feedback",
+  "mobileHelpCommunityTitle": "Wind Buddy community",
+  "mobileHelpCommunityHint": "Plugins, feedback and release notes in one place.",
+  "mobileHelpFeedbackTitle": "Feedback",
+  "mobileHelpFeedbackHint": "Account, version and platform context are attached automatically; no external forum is required.",
+  "mobileHelpPluginsTitle": "Plugin plaza",
+  "mobileHelpPluginsHint": "Browse official and community WindChat plugins.",
+  "mobileHelpUpdatesTitle": "What’s new",
+  "mobileHelpUpdatesHint": "Read WindChat release notes and version changes.",
+  "hubHelpCommunityValue": "Plugins · feedback · updates",
+  "hubAboutStarHint": "Open the product page to like it and see how many people did",
+  "mobileWebSearchConfigured": "Auto-configured",
+  "hubMediaDetected": "{image} image · {video} video",
+  "@hubMediaDetected": {
+    "placeholders": {
+      "image": {
+        "type": "int"
+      },
+      "video": {
+        "type": "int"
+      }
+    }
+  }
 }

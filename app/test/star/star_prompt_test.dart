@@ -28,6 +28,7 @@ import 'package:dsh_app/state/star_prompt.dart';
 import 'package:dsh_app/state/voice_state.dart';
 import 'package:dsh_app/ui/common/side_insets.dart';
 import 'package:dsh_app/ui/settings/about_page.dart';
+import 'package:dsh_app/ui/settings/mobile_help_page.dart' show WindChatMobileLinks;
 import 'package:dsh_app/ui/settings/settings_widgets.dart';
 import 'package:dsh_app/ui/shell/root_gate.dart';
 import 'package:dsh_app/ui/star/star_prompt_dialog.dart';
@@ -847,7 +848,7 @@ void main() {
   });
 
   group('设置 › 关于有风 Buddy Mobile', () {
-    testWidgets('给 有风 Buddy 点个 star opens GitHub and ends the prompt', (tester) async {
+    testWidgets('点赞 opens the WindChat product page', (tester) async {
       usePhoneSurface(tester);
       final bench = _Bench(tester, MemoryStarStore(_due), TestClock());
       await tester.pumpWidget(
@@ -865,15 +866,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final row = find.widgetWithText(SettingsTile, '给 有风 Buddy 点个 star');
+      final row = find.widgetWithText(SettingsTile, '给有风 Buddy 点赞');
       await tester.scrollUntilVisible(row, 300, scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       await tester.tap(row);
       await tester.pumpAndSettle();
-      expect(bench.opened, [_github]);
-      final container = ProviderScope.containerOf(tester.element(find.byType(AboutPage)));
-      expect(container.read(starPromptProvider).finished, isTrue);
-      expect(bench.store.record!.finished, isTrue);
+      expect(bench.opened, [Uri.parse(WindChatMobileLinks.product)]);
     });
   });
 

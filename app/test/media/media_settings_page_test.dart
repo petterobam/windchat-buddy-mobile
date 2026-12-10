@@ -7,6 +7,7 @@ import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/engine_settings_state.dart';
 import 'package:dsh_app/state/media_generation.dart';
 import 'package:dsh_app/ui/settings/media_settings_page.dart';
+import 'package:dsh_app/windchat/mobile_product_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -227,6 +228,61 @@ Map<String, Object?> _describe({
         'value': value,
         'base': value,
         'revision': 1,
+      },
+    ],
+  };
+}
+
+class _FixedMobileMediaModels extends MobileModelAccessController {
+  @override
+  Future<MobileModelAccessState> build() async => const MobileModelAccessState(
+    phase: MobileModelPhase.ready,
+    models: [MobileModelInfo(id: 'text', name: 'Text')],
+    imageModels: [
+      MobileModelInfo(id: 'image-a', name: 'Image A', modelType: 'image'),
+      MobileModelInfo(id: 'image-b', name: 'Image B', modelType: 'image'),
+    ],
+    videoModels: [MobileModelInfo(id: 'video-a', name: 'Video A', modelType: 'video')],
+  );
+}
+
+Map<String, Object?> _desktopMediaDescribe() {
+  Map<String, Object?> schema() => {
+    'type': 'object',
+    'meta': {},
+    'dict': {
+      'enabled': {
+        'type': 'boolean',
+        'meta': {'default': false},
+      },
+      'defaultModel': _string(''),
+      'requestTimeoutMs': {
+        'type': 'number',
+        'meta': {'step': 1, 'min': 1000, 'default': 300000},
+      },
+      'pollTimeoutMs': {
+        'type': 'number',
+        'meta': {'step': 1, 'min': 1000, 'default': 900000},
+      },
+    },
+  };
+  return {
+    'writable': true,
+    'hasDocument': true,
+    'namespaces': [
+      {
+        'ns': 'desktop-image-generation-settings',
+        'schema': schema(),
+        'value': {'enabled': false, 'defaultModel': '', 'requestTimeoutMs': 300000, 'pollTimeoutMs': 900000},
+        'base': {'enabled': false, 'defaultModel': '', 'requestTimeoutMs': 300000, 'pollTimeoutMs': 900000},
+        'revision': 2,
+      },
+      {
+        'ns': 'desktop-video-generation-settings',
+        'schema': schema(),
+        'value': {'enabled': false, 'defaultModel': '', 'requestTimeoutMs': 300000, 'pollTimeoutMs': 900000},
+        'base': {'enabled': false, 'defaultModel': '', 'requestTimeoutMs': 300000, 'pollTimeoutMs': 900000},
+        'revision': 3,
       },
     ],
   };
@@ -780,5 +836,47 @@ void main() {
     await tester.tap(find.text(_zh.mediaKindImage));
     await settle(tester);
     expect(find.byType(BottomSheet), findsNothing, reason: 'the default row is disabled');
+  });
+  testWidgets('account media capabilities stay visible before the plugin is installed', (tester) async {
+    host = FakeSettingsHost(describe: {'writable': true, 'hasDocument': true, 'namespaces': []});
+    await pumpPage(
+      tester,
+      const MediaSettingsPage(),
+      overrides: [
+        ...engineOverrides(await fakeClient(host)),
+        mediaPluginProvider.overrideWithValue(MediaPluginState.ready),
+        mobileModelAccessProvider.overrideWith(_FixedMobileMediaModels.new),
+      ],
+      height: 900,
+    );
+
+    expect(find.text(_zh.mediaAccountModels), findsOneWidget);
+    expect(find.text(_zh.mediaAccountImageModels(2)), findsOneWidget);
+    expect(find.text(_zh.mediaAccountVideoModels(1)), findsOneWidget);
+    expect(find.text(_zh.mediaInstallTitle), findsWidgets);
+    expect(find.text(_zh.mediaInstallBody), findsOneWidget);
+  });
+  testWidgets('desktop built-in generators use account models and stay off by default', (tester) async {
+    host = FakeSettingsHost(describe: _desktopMediaDescribe());
+    await pumpPage(
+      tester,
+      const MediaSettingsPage(),
+      overrides: [
+        ...engineOverrides(await fakeClient(host)),
+        mobileModelAccessProvider.overrideWith(_FixedMobileMediaModels.new),
+      ],
+      height: 1600,
+    );
+
+    expect(find.text(_zh.mediaAccountImageModels(2)), findsOneWidget);
+    expect(find.text(_zh.mediaAccountVideoModels(1)), findsOneWidget);
+    expect(find.text(_zh.mediaDesktopEnable), findsNWidgets(2));
+    final switches = tester.widgetList<Switch>(find.byType(Switch)).toList();
+    expect(switches, hasLength(2));
+    expect(switches.every((value) => value.value == false), isTrue);
+
+    await tester.tap(find.text(_zh.mediaSettingsDefaultModel).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Image B · image-b'), findsOneWidget);
   });
 }

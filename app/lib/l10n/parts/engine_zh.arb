@@ -719,5 +719,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "mobileWebSearchAutoTitle": "已随有风账号自动配置",
+  "mobileWebSearchAutoHint": "联网搜索可用，无需再次填写 Key",
+  "mobileWebSearchSyncing": "正在同步有风账号的搜索能力",
+  "mobileWebSearchNotReady": "登录已就绪，搜索凭据暂未同步",
+  "mobileWebSearchConnection": "连接信息",
+  "mobileWebSearchSource": "搜索来源",
+  "mobileWebSearchProxy": "移动代理",
+  "mobileWebSearchManagedHint": "有风 Buddy Mobile 使用服务端保管的华策 MaaS 凭据。手机只保存短期代理凭据，不会读取或展示真实 Key。",
+  "mobileWebSearchRemoteHint": "当前使用远程主机。搜索 provider 需要在电脑端运行时的移动配置中生效；手机端仅展示账号同步状态。"
 }

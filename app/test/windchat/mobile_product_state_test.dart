@@ -19,9 +19,24 @@ void main() {
             'expires_at': '2026-12-02T14:00:00Z',
             'proxy_base_url': 'https://chat.example/api/mobile/model-proxy/v1',
             'models': [
-              {'id': 'deepseek-v4-flash', 'name': 'V4 Flash'},
-              {'id': 'deepseek-v4-pro', 'name': 'V4 Pro'},
+              {
+                'id': 'deepseek-v4-flash',
+                'name': 'V4 Flash',
+                'model_type': 'text',
+                'supported_endpoint_types': ['openai'],
+              },
+              {'id': 'deepseek-v4-pro', 'name': 'V4 Pro', 'model_type': 'text'},
             ],
+            'image_models': [
+              {'id': 'pai-image', 'name': 'PAI Image', 'model_type': 'image'},
+            ],
+            'video_models': [
+              {'id': 'pai-video', 'name': 'PAI Video', 'model_type': 'video'},
+            ],
+            'search': {
+              'proxy_endpoint': 'https://chat.example/api/mobile/model-proxy/v1/search/web',
+              'maas_endpoint': 'https://aigc-models.huacemedia.com/v1/search/web',
+            },
             'default_model': 'deepseek-v4-flash',
           }),
           200,
@@ -37,8 +52,53 @@ void main() {
     expect(captured.headers['authorization'], 'Bearer windchat-access');
     expect(prepared.credential, 'short-lived-proxy-token');
     expect(prepared.models.map((model) => model.id), ['deepseek-v4-flash', 'deepseek-v4-pro']);
+    expect(prepared.models.first.endpointTypes, ['openai']);
+    expect(prepared.imageModels.single.id, 'pai-image');
+    expect(prepared.videoModels.single.id, 'pai-video');
+    expect(prepared.searchEndpoint, endsWith('/search/web'));
+    expect(prepared.maasSearchEndpoint, 'https://aigc-models.huacemedia.com/v1/search/web');
     expect(prepared.defaultModel, 'deepseek-v4-flash');
     expect(captured.body, isEmpty);
+  });
+
+  test('WindChat plugin catalogue parses display names and archive metadata', () async {
+    late http.Request captured;
+    final api = MobileProductApi(
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'plugins': [
+              {
+                'id': 'media',
+                'name': '生图生视频',
+                'summary': '在对话里生成图片和视频',
+                'package_name': '@dsh-go/media',
+                'category': 'media',
+                'plugin_kind': 'business',
+                'latest_version': '0.3.0',
+                'publisher_type': 'official',
+                'archive_url': 'https://oss.example/media.zip',
+                'checksum_sha256': 'abc',
+                'platforms': ['darwin', 'win32'],
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final plugins = await api.loadBuddyPlugins('windchat-access');
+
+    expect(captured.url.path, '/api/buddy/plugins');
+    expect(captured.url.queryParameters['channel'], 'stable');
+    expect(captured.headers['authorization'], 'Bearer windchat-access');
+    expect(plugins.single.name, '生图生视频');
+    expect(plugins.single.packageName, '@dsh-go/media');
+    expect(plugins.single.official, isTrue);
+    expect(plugins.single.archiveUrl, 'https://oss.example/media.zip');
   });
 
   test('managed model access becomes a local Huace provider profile', () {

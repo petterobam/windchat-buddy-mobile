@@ -1080,12 +1080,26 @@ def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridg
                       "      - %s\n" % (NPMMIRROR, NPMJS))
         if with_bridge:
             patch += ("#\n"
+                      "# WindChat Mobile owns web search: the provider calls the authenticated mobile\n"
+                      "# model proxy, which exchanges the app credential for the user's MaaS key.\n"
+                      "- id: web-search-deepseek\n"
+                      "  disabled: true\n"
+                      "- id: web\n"
+                      "  config:\n"
+                      "    searchProvider: huace-maas\n"
+                      "    fetchProvider: http\n"
+                      "#\n"
                       "# dsh-go-bridge: plugin inventory for the app (GET /dsh-go/v1/inventory), loaded by path.\n"
                       "# Do not also install dsh-go-bridge into a profile: two sources of one browser package\n"
                       "# fail the client composition.\n"
                       "- insert:\n"
                       "    - id: dsh-go-bridge\n"
-                      "      name: %s/lib/index.js\n" % DSH_GO_BRIDGE)
+                      "      name: %s/lib/index.js\n"
+                      "    - id: windchat-mobile-web-search\n"
+                      "      name: %s/lib/maas-web-search.js\n"
+                      "      config:\n"
+                      "        endpoint: https://chat.huacemedia.com/api/mobile/model-proxy/v1/search/web\n"
+                      "        apiKeyEnv: HUACE_MAAS_API_KEY\n" % (DSH_GO_BRIDGE, DSH_GO_BRIDGE))
             patch += bridge_shared_rows()
         f(DSH_WEB_PATCH.lstrip("/"), patch)
     d("root/.dsh", 0o700)
