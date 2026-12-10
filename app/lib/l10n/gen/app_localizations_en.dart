@@ -13461,16 +13461,16 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get mediaDesktopMissing => 'This host has no built-in desktop image/video settings.';
+  String get mediaDesktopMissing => 'This host has no built-in image/video settings.';
 
   @override
   String get mediaDesktopWaitingForModels => 'Waiting for the WindChat account image and video model list.';
 
   @override
-  String get mediaDesktopImageHint => 'Use the desktop built-in image generator. It stays off until enabled here.';
+  String get mediaDesktopImageHint => 'Use the built-in Wind Buddy image generator. It stays off until enabled here.';
 
   @override
-  String get mediaDesktopVideoHint => 'Use the desktop built-in video generator. It stays off until enabled here.';
+  String get mediaDesktopVideoHint => 'Use the built-in Wind Buddy video generator. It stays off until enabled here.';
 
   @override
   String get mediaDesktopEnable => 'Enable generation';

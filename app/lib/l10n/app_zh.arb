@@ -7479,10 +7479,10 @@
       }
     }
   },
-  "mediaDesktopMissing": "这台主机没有可用的桌面内置图像/视频设置。",
+  "mediaDesktopMissing": "这台主机没有可用的内置图像/视频设置。",
   "mediaDesktopWaitingForModels": "正在等待有风账号的图片和视频模型清单。",
-  "mediaDesktopImageHint": "使用电脑端内置图片生成；默认关闭，打开后才会注册生成工具。",
-  "mediaDesktopVideoHint": "使用电脑端内置视频生成；默认关闭，打开后才会注册生成工具。",
+  "mediaDesktopImageHint": "使用有风 Buddy 内置图片生成；默认关闭，打开后才会向 Agent 注册生成工具。",
+  "mediaDesktopVideoHint": "使用有风 Buddy 内置视频生成；默认关闭，打开后才会向 Agent 注册生成工具。",
   "mediaDesktopEnable": "启用生成",
   "mediaDesktopNoModels": "当前账号没有发现这类模型，先同步模型后再选择。",
   "mediaDesktopAdvanced": "高级设置",

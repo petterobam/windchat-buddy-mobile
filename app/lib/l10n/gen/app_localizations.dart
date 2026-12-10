@@ -23673,7 +23673,7 @@ abstract class L10n {
   /// No description provided for @mediaDesktopMissing.
   ///
   /// In zh, this message translates to:
-  /// **'这台主机没有可用的桌面内置图像/视频设置。'**
+  /// **'这台主机没有可用的内置图像/视频设置。'**
   String get mediaDesktopMissing;
 
   /// No description provided for @mediaDesktopWaitingForModels.
@@ -23685,13 +23685,13 @@ abstract class L10n {
   /// No description provided for @mediaDesktopImageHint.
   ///
   /// In zh, this message translates to:
-  /// **'使用电脑端内置图片生成；默认关闭，打开后才会注册生成工具。'**
+  /// **'使用有风 Buddy 内置图片生成；默认关闭，打开后才会向 Agent 注册生成工具。'**
   String get mediaDesktopImageHint;
 
   /// No description provided for @mediaDesktopVideoHint.
   ///
   /// In zh, this message translates to:
-  /// **'使用电脑端内置视频生成；默认关闭，打开后才会注册生成工具。'**
+  /// **'使用有风 Buddy 内置视频生成；默认关闭，打开后才会向 Agent 注册生成工具。'**
   String get mediaDesktopVideoHint;
 
   /// No description provided for @mediaDesktopEnable.

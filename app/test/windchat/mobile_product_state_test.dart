@@ -158,8 +158,7 @@ void main() {
       proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
     );
     ProviderProfile? saved;
-    String? storedKey;
-    String? storedRef;
+    final stored = <String, String>{};
     List<SettingsOp>? writtenOps;
     var revision = 0;
 
@@ -171,8 +170,7 @@ void main() {
         return const ProviderSettings(profiles: [], revision: 2);
       },
       storeKey: (key, ref) async {
-        storedKey = key;
-        storedRef = ref;
+        stored[ref] = key;
       },
       readSettings: (_) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 7),
       writeSettings: (ns, ops, expectedRevision) async {
@@ -180,13 +178,14 @@ void main() {
         revision = expectedRevision;
         return const SettingsSection(ns: 'agent-default-model', value: {}, revision: 8);
       },
+      windChatAccessToken: 'windchat-access-token',
     );
 
     expect(saved?.route, windChatManagedProviderRoute);
     expect(saved?.baseUrl, 'https://chat.example/api/mobile/model-proxy/v1');
     expect(saved?.apiKeyEnv, windChatManagedKeyRef);
-    expect(storedKey, 'short-lived-proxy-token');
-    expect(storedRef, windChatManagedKeyRef);
+    expect(stored[windChatManagedKeyRef], 'short-lived-proxy-token');
+    expect(stored[windChatAccessTokenRef], 'windchat-access-token');
     expect(revision, 7);
     expect(writtenOps?.map((op) => op.value), containsAll([windChatManagedProviderRoute, 'deepseek-v4-flash']));
   });
@@ -220,6 +219,29 @@ void main() {
     );
 
     expect(providerWrites, 0);
+  });
+
+  test('built-in generation bundle is enabled when present and installed when absent', () async {
+    var enabled = 0;
+    var installed = 0;
+    Future<void> run(List<PluginBundle> bundles) => ensureBuiltinGenerationBundle(
+      listBundles: () async => bundles,
+      enableBundle: (_) async {
+        enabled++;
+      },
+      installBundle: () async {
+        installed++;
+      },
+    );
+
+    await run(const [PluginBundle(name: builtinGenerationBundleName, enabled: true, installed: true)]);
+    expect((enabled, installed), (0, 0));
+
+    await run(const [PluginBundle(name: builtinGenerationBundleName, installed: true)]);
+    expect((enabled, installed), (1, 0));
+
+    await run(const []);
+    expect((enabled, installed), (1, 1));
   });
 
   test('expired WindChat auth is surfaced as an actionable unauthorized error', () async {

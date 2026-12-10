@@ -1,0 +1,5 @@
+- insert:
+    - id: desktop-image-generation
+      name: '@windchat/builtin-generation/image-generation'
+    - id: desktop-video-generation
+      name: '@windchat/builtin-generation/video-generation'

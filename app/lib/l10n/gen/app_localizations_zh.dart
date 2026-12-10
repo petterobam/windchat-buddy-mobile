@@ -12738,16 +12738,16 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get mediaDesktopMissing => '这台主机没有可用的桌面内置图像/视频设置。';
+  String get mediaDesktopMissing => '这台主机没有可用的内置图像/视频设置。';
 
   @override
   String get mediaDesktopWaitingForModels => '正在等待有风账号的图片和视频模型清单。';
 
   @override
-  String get mediaDesktopImageHint => '使用电脑端内置图片生成；默认关闭，打开后才会注册生成工具。';
+  String get mediaDesktopImageHint => '使用有风 Buddy 内置图片生成；默认关闭，打开后才会向 Agent 注册生成工具。';
 
   @override
-  String get mediaDesktopVideoHint => '使用电脑端内置视频生成；默认关闭，打开后才会注册生成工具。';
+  String get mediaDesktopVideoHint => '使用有风 Buddy 内置视频生成；默认关闭，打开后才会向 Agent 注册生成工具。';
 
   @override
   String get mediaDesktopEnable => '启用生成';

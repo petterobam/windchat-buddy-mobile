@@ -1,0 +1,1354 @@
+{
+  "schemaVersion": 1,
+  "revision": "2026-11-10.1",
+  "defaultModel": "seedance-2.0",
+  "models": [
+    {
+      "id": "seedance-2.0",
+      "name": "Seedance 2.0",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/bytedance/seedance-2.0/text-to-video",
+        "imageToVideo": "/queue/bytedance/seedance-2.0/image-to-video",
+        "referenceToVideo": "/queue/bytedance/seedance-2.0/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 9,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 4,
+          "max": 15,
+          "values": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15",
+            "-1",
+            "auto"
+          ]
+        },
+        "resolutions": [
+          "480p",
+          "720p",
+          "1080p",
+          "4k"
+        ],
+        "aspectRatios": [
+          "21:9",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "aliases": [
+        "seedance-2-0-260128",
+        "doubao-seedance-2-0",
+        "doubao-seedance-2-0-260128",
+        "bytedance/doubao-seedance-2-0-260128"
+      ],
+      "vendor": "火山引擎",
+      "notes": "Seedance 2.0 支持文生、图生和参考生视频；参考素材上限 9 图 + 3 视频 + 3 音频。"
+    },
+    {
+      "id": "seedance-2.0-fast",
+      "name": "Seedance 2.0 Fast",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/bytedance/doubao-seedance-2-0-fast/text-to-video",
+        "imageToVideo": "/queue/bytedance/doubao-seedance-2-0-fast/image-to-video",
+        "referenceToVideo": "/queue/bytedance/doubao-seedance-2-0-fast/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 9,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 4,
+          "max": 15,
+          "values": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15",
+            "-1",
+            "auto"
+          ]
+        },
+        "resolutions": [
+          "480p",
+          "720p",
+          "1080p"
+        ],
+        "aspectRatios": [
+          "21:9",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "aliases": [
+        "seedance-2-0-fast-260128",
+        "doubao-seedance-2-0-fast",
+        "doubao-seedance-2-0-fast-260128",
+        "bytedance/doubao-seedance-2-0-fast-260128"
+      ],
+      "vendor": "火山引擎",
+      "notes": "Seedance 2.0 Fast 支持文生、图生和参考生视频。"
+    },
+    {
+      "id": "seedance-2.5",
+      "name": "Seedance 2.5",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/bytedance/seedance-2.5/text-to-video",
+        "imageToVideo": "/queue/bytedance/seedance-2.5/image-to-video",
+        "referenceToVideo": "/queue/bytedance/seedance-2.5/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 30,
+        "maxReferenceVideos": 10,
+        "maxReferenceAudios": 10,
+        "durations": {
+          "min": 4,
+          "max": 30,
+          "values": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15",
+            "20",
+            "30",
+            "-1",
+            "auto"
+          ]
+        },
+        "resolutions": [
+          "480p",
+          "720p",
+          "1080p"
+        ],
+        "aspectRatios": [
+          "21:9",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "aliases": [
+        "seedance-2-5-260628",
+        "doubao-seedance-2-5",
+        "doubao-seedance-2-5-260628",
+        "bytedance/doubao-seedance-2-5-260628"
+      ],
+      "vendor": "火山引擎",
+      "notes": "Seedance 2.5 支持 4-30 秒或自动时长；参考素材上限 30 图 + 10 视频 + 10 音频。"
+    },
+    {
+      "id": "kling-v2-6",
+      "name": "Kling 2.6 Pro",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/kling-video/v2.6/pro/text-to-video",
+        "imageToVideo": "/queue/fal-ai/kling-video/v2.6/pro/image-to-video",
+        "referenceToVideo": "/queue/fal-ai/kling-video/v1.6/pro/elements"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 1,
+        "durations": {
+          "min": 5,
+          "max": 10,
+          "values": [
+            "5",
+            "10"
+          ]
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "generateAudio": false
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "快手",
+      "notes": "参考生视频走 elements 入口。"
+    },
+    {
+      "id": "kling-v3",
+      "name": "Kling 3",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/kling-video/v3/standard/text-to-video",
+        "imageToVideo": "/queue/fal-ai/kling-video/v3/standard/image-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": false,
+        "maxReferenceImages": 1,
+        "durations": {
+          "min": 3,
+          "max": 15
+        },
+        "resolutions": [
+          "720p",
+          "1080p",
+          "4k"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "快手",
+      "notes": "kling-v3 使用 standard 队列层级。"
+    },
+    {
+      "id": "kling-v3-omni",
+      "name": "Kling 3 Omni",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/kling-video/o3/{mode}/text-to-video",
+        "imageToVideo": "/queue/fal-ai/kling-video/o3/{mode}/image-to-video",
+        "referenceToVideo": "/queue/fal-ai/kling-video/o3/{mode}/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 7,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 3,
+          "max": 15
+        },
+        "resolutions": [
+          "720p",
+          "1080p",
+          "4k"
+        ],
+        "modes": [
+          "standard",
+          "pro",
+          "4k"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "快手",
+      "notes": "mode 写入 URL 路径；standard 对应 720p，pro 对应 1080p，4k 对应 4K。"
+    },
+    {
+      "id": "minimax-h3",
+      "name": "MiniMax H3",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/minimax/h3/text-to-video",
+        "imageToVideo": "/queue/minimax/h3/image-to-video",
+        "referenceToVideo": "/queue/minimax/h3/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 30,
+        "maxReferenceVideos": 10,
+        "maxReferenceAudios": 10,
+        "durations": {
+          "min": 4,
+          "max": 15
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "aspectRatios": [
+          "21:9",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "aliases": [
+        "minimax/minimax-h3"
+      ],
+      "vendor": "MiniMax",
+      "notes": "MiniMax H3 支持多模态参考，推荐使用 /queue/minimax/h3 路径。"
+    },
+    {
+      "id": "veo-3.1",
+      "name": "Veo 3.1",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/veo3.1",
+        "imageToVideo": "/queue/fal-ai/veo3.1"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": false,
+        "maxReferenceImages": 1,
+        "durations": {
+          "min": 4,
+          "max": 8,
+          "values": [
+            "4",
+            "6",
+            "8"
+          ]
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "aspectRatios": [
+          "16:9",
+          "9:16"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "aliases": [
+        "veo3.1"
+      ],
+      "vendor": "Google",
+      "notes": "Veo 当前是单提交入口，文生和图生共用路径。"
+    },
+    {
+      "id": "veo-3.1-fast",
+      "name": "Veo 3.1 Fast",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/veo3.1/fast",
+        "imageToVideo": "/queue/fal-ai/veo3.1/fast"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": false,
+        "maxReferenceImages": 1,
+        "durations": {
+          "min": 4,
+          "max": 8,
+          "values": [
+            "4",
+            "6",
+            "8"
+          ]
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "aspectRatios": [
+          "16:9",
+          "9:16"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "aliases": [
+        "veo3.1-fast"
+      ],
+      "vendor": "Google",
+      "notes": "Veo 当前是单提交入口，文生和图生共用路径。"
+    },
+    {
+      "id": "viduq3",
+      "name": "Vidu Q3",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/vidu/q3/text-to-video",
+        "imageToVideo": "/queue/fal-ai/vidu/q3/image-to-video",
+        "referenceToVideo": "/queue/fal-ai/vidu/q3/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 7,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 1,
+          "max": 16
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "aliases": [
+        "vidu/viduq3"
+      ],
+      "vendor": "生数科技",
+      "notes": "Vidu Q3 支持文生、图生和参考生视频。"
+    },
+    {
+      "id": "viduq3-pro",
+      "name": "Vidu Q3 Pro",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/vidu/q3/text-to-video",
+        "imageToVideo": "/queue/fal-ai/vidu/q3/image-to-video",
+        "referenceToVideo": "/queue/fal-ai/vidu/q3/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 7,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 1,
+          "max": 16
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "生数科技",
+      "notes": "Vidu Q3 支持文生、图生和参考生视频。"
+    },
+    {
+      "id": "viduq3-turbo",
+      "name": "Vidu Q3 Turbo",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/vidu/q3/text-to-video/turbo",
+        "imageToVideo": "/queue/fal-ai/vidu/q3/image-to-video/turbo",
+        "referenceToVideo": "/queue/fal-ai/vidu/q3/reference-to-video/turbo"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 7,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 1,
+          "max": 16
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "生数科技",
+      "notes": "Vidu Q3 支持文生、图生和参考生视频。"
+    },
+    {
+      "id": "viduq2",
+      "name": "Vidu Q2",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/vidu/q2/text-to-video",
+        "imageToVideo": "/queue/fal-ai/vidu/q2/image-to-video/turbo",
+        "referenceToVideo": "/queue/fal-ai/vidu/q2/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 7,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 1,
+          "max": 16
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "生数科技",
+      "notes": "Vidu Q2 的文生、图生和参考生入口使用不同路径。"
+    },
+    {
+      "id": "viduq2-turbo",
+      "name": "Vidu Q2 Turbo",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/vidu/q2/text-to-video",
+        "imageToVideo": "/queue/fal-ai/vidu/q2/image-to-video/turbo",
+        "referenceToVideo": "/queue/fal-ai/vidu/q2/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 7,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 1,
+          "max": 16
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "生数科技",
+      "notes": "Vidu Q2 的文生、图生和参考生入口使用不同路径。"
+    },
+    {
+      "id": "viduq2-pro",
+      "name": "Vidu Q2 Pro",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/vidu/q2/text-to-video",
+        "imageToVideo": "/queue/fal-ai/vidu/q2/image-to-video/pro",
+        "referenceToVideo": "/queue/fal-ai/vidu/q2/reference-to-video/pro"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 7,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 1,
+          "max": 16
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "生数科技",
+      "notes": "Vidu Q2 的文生、图生和参考生入口使用不同路径。"
+    },
+    {
+      "id": "viduq1",
+      "name": "Vidu Q1",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/fal-ai/vidu/q1/text-to-video",
+        "imageToVideo": "/queue/fal-ai/vidu/q1/image-to-video",
+        "referenceToVideo": "/queue/fal-ai/vidu/q1/reference-to-video",
+        "startEndToVideo": "/queue/fal-ai/vidu/q1/start-end-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 7,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 1,
+          "max": 16
+        },
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "generateAudio": true,
+        "startEndToVideo": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "生数科技",
+      "notes": "Vidu Q1 额外支持首尾帧生视频。"
+    },
+    {
+      "id": "pai-video-2.0",
+      "name": "Utopai PAI Video 2.0",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/utopai/pai-video-2.0/text-to-video",
+        "imageToVideo": "/queue/utopai/pai-video-2.0/image-to-video",
+        "referenceToVideo": "/queue/utopai/pai-video-2.0/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        },
+        "fieldTypes": {
+          "duration": "number"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 9,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 4,
+          "max": 15
+        },
+        "resolutions": [
+          "480p",
+          "720p",
+          "1080p"
+        ],
+        "aspectRatios": [
+          "adaptive",
+          "21:9",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "Utopai",
+      "notes": "Utopai /queue/* 会在平台侧转换为原生 content[] 请求。"
+    },
+    {
+      "id": "pai-video-2.0-fast",
+      "name": "Utopai PAI Video 2.0 Fast",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/utopai/pai-video-2.0-fast/text-to-video",
+        "imageToVideo": "/queue/utopai/pai-video-2.0-fast/image-to-video",
+        "referenceToVideo": "/queue/utopai/pai-video-2.0-fast/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        },
+        "fieldTypes": {
+          "duration": "number"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 9,
+        "maxReferenceVideos": 3,
+        "maxReferenceAudios": 3,
+        "durations": {
+          "min": 4,
+          "max": 15
+        },
+        "resolutions": [
+          "480p",
+          "720p"
+        ],
+        "aspectRatios": [
+          "adaptive",
+          "21:9",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "Utopai",
+      "notes": "Utopai /queue/* 会在平台侧转换为原生 content[] 请求。"
+    },
+    {
+      "id": "pai-video-2.5",
+      "name": "Utopai PAI Video 2.5",
+      "protocol": "maas-queue",
+      "submitPaths": {
+        "textToVideo": "/queue/utopai/pai-video-2.5/text-to-video",
+        "imageToVideo": "/queue/utopai/pai-video-2.5/image-to-video",
+        "referenceToVideo": "/queue/utopai/pai-video-2.5/reference-to-video"
+      },
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "firstFrameImage": "image_url",
+          "lastFrameImage": "end_image_url",
+          "referenceImages": "image_urls",
+          "referenceVideos": "video_urls",
+          "referenceAudios": "audio_urls",
+          "duration": "duration",
+          "resolution": "resolution",
+          "aspectRatio": "aspect_ratio",
+          "generateAudio": "generate_audio"
+        },
+        "fieldTypes": {
+          "duration": "number"
+        }
+      },
+      "capabilities": {
+        "textToVideo": true,
+        "imageToVideo": true,
+        "referenceToVideo": true,
+        "maxReferenceImages": 30,
+        "maxReferenceVideos": 10,
+        "maxReferenceAudios": 10,
+        "durations": {
+          "min": 4,
+          "max": 30
+        },
+        "resolutions": [
+          "480p",
+          "720p",
+          "1080p"
+        ],
+        "aspectRatios": [
+          "adaptive",
+          "21:9",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16"
+        ],
+        "generateAudio": true
+      },
+      "response": {
+        "videosPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/video_url"
+        ],
+        "contentTypeFields": [
+          "/content_type"
+        ],
+        "durationFields": [
+          "/duration"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "vendor": "Utopai",
+      "notes": "Utopai /queue/* 会在平台侧转换为原生 content[] 请求。"
+    }
+  ]
+}

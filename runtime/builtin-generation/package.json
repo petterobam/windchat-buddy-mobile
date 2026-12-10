@@ -1,0 +1,25 @@
+{
+  "name": "@windchat/builtin-generation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./image-generation": "./lib/image-generation.js",
+    "./image-generation-settings": "./lib/image-generation-settings.js",
+    "./video-generation": "./lib/video-generation.js",
+    "./video-generation-settings": "./lib/video-generation-settings.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "assets/*.json",
+    "cordis.patch.yml",
+    "lib/*.js",
+    "README.md"
+  ],
+  "description": "Built-in Wind Buddy image and video generation tools"
+}

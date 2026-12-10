@@ -30,13 +30,46 @@ import 'media/desktop_media_settings_page.dart';
 import 'media/media_settings_home.dart';
 import 'settings_widgets.dart';
 
-class MediaSettingsPage extends ConsumerWidget {
+class MediaSettingsPage extends ConsumerStatefulWidget {
   const MediaSettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MediaSettingsPage> createState() => _MediaSettingsPageState();
+}
+
+class _MediaSettingsPageState extends ConsumerState<MediaSettingsPage> {
+  bool _refreshedBuiltinSettings = false;
+  bool _refreshingBuiltinSettings = false;
+
+  void _refreshBuiltinSettings() {
+    _refreshedBuiltinSettings = true;
+    _refreshingBuiltinSettings = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await ref.read(engineSettingsProvider.notifier).refresh();
+      } finally {
+        if (mounted) {
+          setState(() => _refreshingBuiltinSettings = false);
+        }
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final namespaces = ref.watch(engineSettingsProvider.select((s) => s.value?.namespaces));
+    final settings = ref.watch(engineSettingsProvider);
+    final namespaces = settings.value?.namespaces;
+    final needsBuiltinRefresh = namespaces == null || !hasDesktopMediaGeneration(namespaces);
+    if (needsBuiltinRefresh && !settings.isLoading && !_refreshedBuiltinSettings) {
+      _refreshBuiltinSettings();
+    }
+    if (needsBuiltinRefresh && _refreshingBuiltinSettings) {
+      return AppPage.list(
+        title: appL10n.mediaSettingsTitle,
+        children: const [Center(child: CircularProgressIndicator())],
+      );
+    }
     if (namespaces != null && hasDesktopMediaGeneration(namespaces)) {
       return DesktopMediaSettingsPage(
         imageNamespace: namespaces.containsKey(desktopImageGenerationNamespace)

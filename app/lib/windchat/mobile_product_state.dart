@@ -12,6 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../secrets/secure_storage.dart';
 import '../state/app_info.dart';
 import '../state/connection_state.dart';
+import '../state/engine_settings_state.dart' show engineSettingsProvider;
+import '../state/plugins_state.dart' show installedPluginsProvider;
 import '../usage/usage_ledger.dart' show UsageDevice;
 import '../usage/usage_net.dart' show UsageDeviceChannel;
 import 'windchat_auth.dart';
@@ -35,6 +37,9 @@ abstract final class MobileProductConfig {
 /// surface has one predictable Huace provider.
 const windChatManagedProviderRoute = 'huace-default';
 const windChatManagedKeyRef = 'HUACE_MAAS_API_KEY';
+const windChatAccessTokenRef = 'WIND_CHAT_ACCESS_TOKEN';
+const builtinGenerationBundleName = '@windchat/builtin-generation';
+const builtinGenerationBundlePath = '/opt/dsh/node_modules/@windchat/builtin-generation';
 const _windChatManagedDisplayName = '华策默认模型';
 const _defaultModelSettingsNs = 'agent-default-model';
 const _windChatDefaultInput = ['text', 'image'];
@@ -483,6 +488,7 @@ Future<void> installWindChatManagedModels({
   required Future<void> Function(String key, String ref) storeKey,
   required Future<SettingsSection?> Function(String ns) readSettings,
   required Future<SettingsSection> Function(String ns, List<SettingsOp> ops, int revision) writeSettings,
+  String? windChatAccessToken,
 }) async {
   final profile = windChatManagedProviderProfile(access);
   if (profile == null) return;
@@ -493,6 +499,12 @@ Future<void> installWindChatManagedModels({
     await saveProvider(profile);
   }
   await storeKey(access.credential, windChatManagedKeyRef);
+  if (windChatAccessToken != null && windChatAccessToken.isNotEmpty) {
+    // Built-in media uploads reference workspace files through Chat's file
+    // service. The rotating account token stays in the local Host credential
+    // store, just like the short-lived MaaS proxy credential.
+    await storeKey(windChatAccessToken, windChatAccessTokenRef);
+  }
 
   final section = await readSettings(_defaultModelSettingsNs);
   if (section == null || !section.writable) return;
@@ -500,6 +512,23 @@ Future<void> installWindChatManagedModels({
   final ops = windChatManagedDefaultOps(section.user, selected);
   if (ops == null) return;
   await writeSettings(_defaultModelSettingsNs, ops, section.revision);
+}
+
+/// Ensures the shipped generation bundle is selected in the local profile.
+/// This is provisioning of built-in functionality, not a marketplace action.
+Future<void> ensureBuiltinGenerationBundle({
+  required Future<List<PluginBundle>> Function() listBundles,
+  required Future<void> Function(String name) enableBundle,
+  required Future<void> Function() installBundle,
+}) async {
+  final bundles = await listBundles();
+  final bundle = bundles.where((item) => item.name == builtinGenerationBundleName).firstOrNull;
+  if (bundle?.enabled == true) return;
+  if (bundle?.installed == true) {
+    await enableBundle(builtinGenerationBundleName);
+    return;
+  }
+  await installBundle();
 }
 
 String _managedProfileFingerprint(ProviderProfile profile) => jsonEncode({
@@ -517,6 +546,8 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
   bool _running = false;
   bool _applyingLocal = false;
   bool _applyAgain = false;
+  bool _builtinGenerationReady = false;
+  bool _builtinGenerationStarting = false;
   bool _hooked = false;
   AppLifecycleListener? _lifecycle;
   Timer? _refreshTimer;
@@ -533,7 +564,11 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
         _lifecycle = null;
       });
     }
-    ref.listen(localConnectionProvider, (_, next) {
+    ref.listen(localConnectionProvider, (previous, next) {
+      if (previous?.value?.client != next.value?.client) {
+        _builtinGenerationReady = false;
+        _builtinGenerationStarting = false;
+      }
       final connection = next.value;
       if (connection != null) unawaited(_applyToLocal(connection));
     }, fireImmediately: true);
@@ -705,6 +740,7 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
     final conn = connection ?? ref.read(localConnectionProvider).value;
     if (conn == null || !conn.isLocal) return;
     final client = conn.client;
+    final windChatAccessToken = await ref.read(windChatAuthProvider.notifier).validAccessToken();
     await installWindChatManagedModels(
       access: access,
       readProviders: client.providerSettings,
@@ -712,7 +748,49 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       storeKey: (key, ref) => client.setProviderKey(key, ref: ref),
       readSettings: client.settingsSection,
       writeSettings: (ns, ops, revision) => client.mutateSettings(ns, ops, expectedRevision: revision),
+      windChatAccessToken: windChatAccessToken,
     );
+    unawaited(_ensureBuiltinGeneration(client));
+  }
+
+  Future<void> _ensureBuiltinGeneration(DshClient client) async {
+    if (_builtinGenerationReady || _builtinGenerationStarting) return;
+    _builtinGenerationStarting = true;
+    try {
+      await ensureBuiltinGenerationBundle(
+        // Use the RPC directly: the displayed plugin list may still be a
+        // background snapshot from before this built-in bundle was selected.
+        listBundles: () async {
+          final raw = await client.rpc.call('pluginManager/listBundles');
+          if (raw is! List) return const <PluginBundle>[];
+          return [
+            for (final item in raw)
+              if (item is Map) PluginBundle.fromJson(item),
+          ];
+        },
+        enableBundle: (name) async {
+          await client.setBundleEnabled(name, true);
+        },
+        installBundle: () async {
+          await client.installBundle(
+            builtinGenerationBundlePath,
+            enabled: true,
+            saveExact: true,
+            timeout: const Duration(minutes: 3),
+          );
+        },
+      );
+      _builtinGenerationReady = true;
+      if (ref.mounted) {
+        ref.invalidate(installedPluginsProvider);
+        ref.invalidate(engineSettingsProvider);
+      }
+    } catch (_) {
+      // A stale runtime can lack the shipped bundle. Chat model access still
+      // works; the next sync retries provisioning when the runtime is current.
+    } finally {
+      _builtinGenerationStarting = false;
+    }
   }
 
   Future<void> _clearLocalCredential() async {
@@ -720,8 +798,9 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
     if (conn == null || !conn.isLocal) return;
     try {
       await conn.client.clearProviderKey(ref: windChatManagedKeyRef);
+      await conn.client.clearProviderKey(ref: windChatAccessTokenRef);
     } catch (_) {
-      // Sign-out is local either way; a stale short-lived token expires by itself.
+      // Sign-out is local either way; stale credentials expire or are unusable.
     }
   }
 

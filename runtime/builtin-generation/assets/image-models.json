@@ -1,0 +1,728 @@
+{
+  "schemaVersion": 1,
+  "revision": "2026-11-10.2",
+  "defaultModel": "pai-image",
+  "models": [
+    {
+      "id": "openai/gpt-image-2",
+      "name": "GPT Image 2",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/openai/gpt-image-2",
+      "editPath": "/queue/openai/gpt-image-2/edit",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "count": "num_images",
+          "size": "image_size",
+          "quality": "quality",
+          "outputFormat": "output_format",
+          "background": "background"
+        },
+        "options": [
+          "output_compression"
+        ]
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 4,
+        "referenceImages": {
+          "max": 10,
+          "accepts": [
+            "https"
+          ]
+        },
+        "sizes": [
+          "auto",
+          "square",
+          "square_hd",
+          "portrait_4_3",
+          "portrait_16_9",
+          "landscape_4_3",
+          "landscape_16_9"
+        ],
+        "qualities": [
+          "auto",
+          "low",
+          "medium",
+          "high"
+        ],
+        "outputFormats": [
+          "png",
+          "jpeg",
+          "webp"
+        ],
+        "backgrounds": [
+          "auto",
+          "transparent",
+          "opaque"
+        ]
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；提交后使用响应中的 status_url/response_url 轮询。"
+    },
+    {
+      "id": "gemini-3.0-pro-image-preview",
+      "name": "Gemini 3.0 Pro Image",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/fal-ai/gemini-3-pro-image-preview",
+      "editPath": "/queue/fal-ai/gemini-3-pro-image-preview/edit",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "aspectRatio": "aspect_ratio",
+          "resolution": "resolution"
+        },
+        "options": [
+          "safety_tolerance",
+          "system_prompt"
+        ]
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 1,
+        "referenceImages": {
+          "max": 16,
+          "accepts": [
+            "https"
+          ]
+        },
+        "aspectRatios": [
+          "1:1",
+          "2:3",
+          "3:2",
+          "3:4",
+          "4:3",
+          "4:5",
+          "5:4",
+          "9:16",
+          "16:9",
+          "21:9"
+        ],
+        "resolutions": [
+          "1K",
+          "2K",
+          "4K"
+        ]
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；使用 aspect_ratio 和 resolution，提交后轮询 status_url/response_url。"
+    },
+    {
+      "id": "bytedance/doubao-seedream-5.0-pro",
+      "name": "Seedream 5.0 Pro",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/bytedance/doubao-seedream-5-0-pro/text-to-image",
+      "editPath": "/queue/bytedance/doubao-seedream-5-0-pro/image-to-image",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "count": "num_images",
+          "size": "image_size",
+          "outputFormat": "output_format"
+        },
+        "options": [
+          "watermark",
+          "optimize_prompt_options",
+          "layer_decomposition"
+        ]
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 1,
+        "referenceImages": {
+          "max": 10,
+          "accepts": [
+            "https"
+          ]
+        },
+        "sizes": [
+          "1K",
+          "1.5K",
+          "2K",
+          "auto"
+        ],
+        "outputFormats": [
+          "jpeg",
+          "png"
+        ]
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；提交后使用响应中的 status_url/response_url 轮询。参考图必须为公网 HTTPS URL。"
+    },
+    {
+      "id": "bytedance/doubao-seedream-5.0-flash",
+      "name": "Seedream 5.0 Flash",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/bytedance/doubao-seedream-5-0-flash/text-to-image",
+      "editPath": "/queue/bytedance/doubao-seedream-5-0-flash/image-to-image",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "count": "num_images",
+          "size": "image_size",
+          "outputFormat": "output_format"
+        },
+        "options": [
+          "watermark",
+          "optimize_prompt_options",
+          "layer_decomposition"
+        ]
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 1,
+        "referenceImages": {
+          "max": 10,
+          "accepts": [
+            "https"
+          ]
+        },
+        "sizes": [
+          "1K",
+          "1.5K",
+          "2K",
+          "auto"
+        ],
+        "outputFormats": [
+          "jpeg",
+          "png"
+        ]
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；提交后使用响应中的 status_url/response_url 轮询。参考图必须为公网 HTTPS URL。"
+    },
+    {
+      "id": "openai/gpt-image-2.5-sunburst",
+      "name": "GPT Image 2.5 Sunburst",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/openai/gpt-image-2.5/sunburst/text-to-image",
+      "editPath": "/queue/openai/gpt-image-2.5/sunburst/edit",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "count": "num_images",
+          "size": "image_size",
+          "quality": "quality",
+          "outputFormat": "output_format",
+          "background": "background"
+        },
+        "options": [
+          "output_compression"
+        ]
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 4,
+        "referenceImages": {
+          "max": 10,
+          "accepts": [
+            "https"
+          ]
+        },
+        "sizes": [
+          "square",
+          "square_hd",
+          "portrait_4_3",
+          "portrait_16_9",
+          "landscape_4_3",
+          "landscape_16_9",
+          "auto"
+        ],
+        "qualities": [
+          "auto",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "outputFormats": [
+          "jpeg",
+          "png",
+          "webp"
+        ],
+        "backgrounds": [
+          "auto",
+          "transparent",
+          "opaque"
+        ]
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；提交后使用响应中的 status_url/response_url 轮询。"
+    },
+    {
+      "id": "openai/gpt-image-2.5-flare",
+      "name": "GPT Image 2.5 Flare",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/openai/gpt-image-2.5/flare/text-to-image",
+      "editPath": "/queue/openai/gpt-image-2.5/flare/edit",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "count": "num_images",
+          "size": "image_size",
+          "quality": "quality",
+          "outputFormat": "output_format",
+          "background": "background"
+        },
+        "options": [
+          "output_compression"
+        ]
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 4,
+        "referenceImages": {
+          "max": 10,
+          "accepts": [
+            "https"
+          ]
+        },
+        "sizes": [
+          "square",
+          "square_hd",
+          "portrait_4_3",
+          "portrait_16_9",
+          "landscape_4_3",
+          "landscape_16_9",
+          "auto"
+        ],
+        "qualities": [
+          "auto",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "outputFormats": [
+          "jpeg",
+          "png",
+          "webp"
+        ],
+        "backgrounds": [
+          "auto",
+          "transparent",
+          "opaque"
+        ]
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；提交后使用响应中的 status_url/response_url 轮询。"
+    },
+    {
+      "id": "gemini-3.1-flash-image-preview",
+      "name": "Gemini 3.1 Flash Image",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/fal-ai/gemini-3.1-flash-image-preview",
+      "editPath": "/queue/fal-ai/gemini-3.1-flash-image-preview/edit",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "aspectRatio": "aspect_ratio",
+          "resolution": "resolution"
+        },
+        "options": [
+          "thinking_level",
+          "safety_tolerance",
+          "system_prompt"
+        ]
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 1,
+        "referenceImages": {
+          "max": 16,
+          "accepts": [
+            "https"
+          ]
+        },
+        "aspectRatios": [
+          "1:1",
+          "2:3",
+          "3:2",
+          "3:4",
+          "4:3",
+          "4:5",
+          "5:4",
+          "9:16",
+          "16:9",
+          "21:9",
+          "1:4",
+          "4:1",
+          "1:8",
+          "8:1"
+        ],
+        "resolutions": [
+          "0.5K",
+          "1K",
+          "2K",
+          "4K"
+        ]
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；不保证固定输出一张，按 result.outputs 全部返回。"
+    },
+    {
+      "id": "google/nano-banana-2-lite",
+      "name": "Nano Banana 2 Lite",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/google/nano-banana-2-lite",
+      "editPath": "/queue/google/nano-banana-2-lite/edit",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "aspectRatio": "aspect_ratio"
+        },
+        "options": [
+          "thinking_level",
+          "safety_tolerance",
+          "system_prompt"
+        ]
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 1,
+        "referenceImages": {
+          "max": 16,
+          "accepts": [
+            "https"
+          ]
+        },
+        "aspectRatios": [
+          "1:1",
+          "2:3",
+          "3:2",
+          "3:4",
+          "4:3",
+          "4:5",
+          "5:4",
+          "9:16",
+          "16:9",
+          "21:9",
+          "1:4",
+          "4:1",
+          "1:8",
+          "8:1"
+        ]
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；只接受 1 张输出，不支持 resolution。"
+    },
+    {
+      "id": "kling-image-o1",
+      "name": "Kling Image O1",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/fal-ai/kling-image/o1",
+      "editPath": "/queue/fal-ai/kling-image/o1/edit",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "count": "num_images",
+          "aspectRatio": "aspect_ratio",
+          "resolution": "resolution"
+        }
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 9,
+        "referenceImages": {
+          "max": 10,
+          "accepts": [
+            "https"
+          ]
+        },
+        "aspectRatios": [
+          "auto",
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "3:4",
+          "3:2",
+          "2:3",
+          "21:9"
+        ],
+        "resolutions": [
+          "1K",
+          "2K"
+        ]
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；支持 /edit 别名，上游仍走同一提交入口。参考图用 <<<image_1>>> 在 prompt 中引用；MaaS 负责 data URI 换链。"
+    },
+    {
+      "id": "pai-image",
+      "name": "Utopai Pai Image",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/utopai/pai-image",
+      "editPath": "/queue/utopai/pai-image/edit",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "count": "num_images",
+          "size": "image_size",
+          "aspectRatio": "ratio"
+        }
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 1,
+        "sizes": [
+          "1K",
+          "2K"
+        ],
+        "aspectRatios": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "21:9"
+        ],
+        "referenceImages": {
+          "max": 10,
+          "accepts": [
+            "https"
+          ]
+        }
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；提交后使用响应中的 status_url/response_url 轮询。参考图必须为公网 HTTPS URL。"
+    },
+    {
+      "id": "pai-image-pro",
+      "name": "Utopai Pai Image Pro",
+      "protocol": "maas-queue",
+      "generatePath": "/queue/utopai/pai-image-pro",
+      "editPath": "/queue/utopai/pai-image-pro/edit",
+      "request": {
+        "fields": {
+          "prompt": "prompt",
+          "referenceImages": "image_urls",
+          "count": "num_images",
+          "size": "image_size",
+          "aspectRatio": "ratio"
+        }
+      },
+      "capabilities": {
+        "textToImage": true,
+        "imageEditing": true,
+        "maxImages": 1,
+        "sizes": [
+          "1K",
+          "2K"
+        ],
+        "aspectRatios": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "21:9"
+        ],
+        "referenceImages": {
+          "max": 10,
+          "accepts": [
+            "https"
+          ]
+        }
+      },
+      "response": {
+        "imagesPath": "/result/outputs",
+        "urlFields": [
+          "/url",
+          "/image_url"
+        ],
+        "base64Fields": [
+          "/b64_json"
+        ],
+        "statusPath": "/status",
+        "taskIdPath": "/task_id",
+        "statusUrlPath": "/status_url",
+        "responseUrlPath": "/response_url",
+        "completedStatus": "COMPLETED",
+        "failedStatus": "FAILED",
+        "errorPath": "/error"
+      },
+      "notes": "异步队列；提交后使用响应中的 status_url/response_url 轮询。参考图必须为公网 HTTPS URL。"
+    }
+  ]
+}

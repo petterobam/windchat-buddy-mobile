@@ -72,12 +72,59 @@
 
 ## 已知限制与后续项
 
-1. **电脑端内置图片/视频插件已接入移动设置；本机 `dsh-media` 的 MaaS `/queue/*` 协议仍需后续适配。**
-   - 远程 Desktop Host：自动读取账号模型、共用 Desktop 托管 Key，提供手动开关和默认模型选择。
-   - 手机本机若走 `dsh-media` 插件：仍需把 MaaS 队列协议加入该插件的 profile/adapter 层。
+1. **本机图像/视频已改为内置 profile bundle，不再依赖市场安装。**
+   - 工具注册、MaaS `/queue/*` 代理、可写开关和默认模型均已接通。
+   - `dsh-media` 市场插件仍保留为高级自定义路径，但不是移动端产品入口。
 2. **搜索 runtime 已成功产出，但升级兼容门禁阻止现有环境采用。**
    - 使用更新后的 Ubuntu deb 锁成功构建 `r15-dsh0.2.2-rc.1-node24.22.1-ubuntu24.04.5-5bc8ff8171c3`，归档中确认存在 provider 文件和 overlay 配置。
    - 安装到已有 Linux 环境时被运行时 base 兼容检查拒绝；已撤回 deb 锁变更并恢复旧兼容 runtime，未发布该 runtime。
    - 需要先完成 runtime base 迁移/兼容策略，再做一次 clean-install 与 upgrade-startup 双路径验收。
 3. **Chat 社区页尚未部署到生产。** 本地 `/community` 页面和移动端已认证 WebView 路由已验证；当前真机连接的生产站点尚无该路由，因此显示的是旧 Chat 根页。前端部署后再做最终真机回归。
 4. **产品点赞生产接口尚未部署。** Web 本地预览已验证按钮和人数 UI；生产 `/product` 需要后端和前端的下一次部署后生效。
+
+## 2026-12-10 · 第 3 轮：图像与视频改为内置工具
+
+### 决策
+
+- 不要求用户安装插件市场里的 `dsh-media`。
+- 复用 PC 客户端的模型侧 `image_generate` / `image_models` 与
+  `video_generate` / `video_models` 工具实现，作为移动 runtime 的内置
+  profile bundle `@windchat/builtin-generation`。
+- 图片、视频仍默认关闭；设置页只提供两个开关和默认模型选择，其他超时、
+  模型目录和自定义配置继续保留。
+- 内置 bundle 在本地 profile 中由 App 自动选中，不进入用户可见的插件市场安装流程。
+
+### 实现
+
+- `runtime/builtin-generation/`：
+  - 收录 PC 客户端图片/视频工具和所需依赖 chunk；
+  - MaaS 模型列表、`/queue/*` 提交、状态轮询和结果下载统一改走
+    `https://chat.huacemedia.com/api/mobile/model-proxy`；
+  - 使用本地凭据 `HUACE_MAAS_API_KEY` 与 `WIND_CHAT_ACCESS_TOKEN`；
+  - `cordis.patch.yml` 只注册两个工具模块，工具模块同时提供可写 settings schema，
+    避免 overlay 与 settings carrier 重复 namespace。
+- `runtime/lib/rtbuild.py`：
+  - 将 bundle 装入 `/opt/dsh/node_modules/@windchat/builtin-generation`；
+  - 不再把它作为 command-line overlay 行注册，因为 overlay-owned settings 不可写。
+- `app/lib/windchat/mobile_product_state.dart`：
+  - 登录同步后保存轮换的 `WIND_CHAT_ACCESS_TOKEN` 到本地 Host 凭据；
+  - 首次同步自动对本地 profile 执行内置 bundle enable/install；
+  - 安装后刷新插件与 engine settings 状态，使设置页立即出现开关。
+- `aigc-wind-chat`：
+  - 移动模型代理支持 `queue/*` 路径，转发到 MaaS origin 的 `/queue/*`，
+    同时保留 `/v1/*` 的既有代理语义。
+
+### 验证
+
+- `flutter analyze --no-fatal-infos`：通过，无问题。
+- `flutter test test/windchat/mobile_product_state_test.dart`：通过，12 项。
+- `flutter test test/media/media_settings_page_test.dart test/settings/media_settings_test.dart`：
+  通过，38 项。
+- `node --test runtime/tests/builtin-generation-package.test.mjs`：通过，5 项。
+- Chat `tests/test_buddy_usage.py`：通过，9 项。
+- ADB OnePlus 7 Pro：
+  - 真机装入内置 bundle 后，`pluginManager/listBundles` 显示 bundle enabled；
+  - `settings/describe` 只出现 `desktop-image-generation` 和
+    `desktop-video-generation` 两个 namespace；
+  - 直接 `settings/mutate` 打开图片开关成功，说明 profile bundle 设置可写；
+  - 关闭后恢复默认关闭。
