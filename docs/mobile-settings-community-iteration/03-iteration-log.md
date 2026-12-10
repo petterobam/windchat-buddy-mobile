@@ -126,6 +126,16 @@
 - Android debug APK 升至 `0.1.7+2030493514` 后重新安装，真机确认两个开关、
   默认模型选择、启停持久化均生效。
 
+### 移动端 pai-image 失败修正
+
+- 真机历史记录显示 `pai-image` 提交返回 HTTP 404；实际请求已到达移动模型代理，
+  但生产后端仍把 `queue/utopai/pai-image` 拼成上游的 `/v1/queue/...`。
+- `aigc-wind-chat` 提交 `0a6d371` 将移动代理的 `queue/*` 映射到 MaaS origin
+  的真实 `/queue/*`，同时保留原有 `/v1/*` 语义；已推送并部署后端。
+- 验证：生产代理对空提交返回 `prompt is required`（400），不再 404；
+  Android 真机 `pai-image` 生成成功，历史记录为 1024×1024、76,282 字节，
+  上游任务状态 `COMPLETED`。
+
 ### 验证
 
 - `flutter analyze --no-fatal-infos`：通过，无问题。
