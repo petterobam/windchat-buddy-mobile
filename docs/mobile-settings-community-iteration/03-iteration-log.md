@@ -202,3 +202,35 @@
     `/sdcard/Download/有风 Buddy/cat-pai-image.jpg`；
   - `ls -l` 确认真实文件大小 `76,282` 字节。
 - Android debug 包升至 `0.1.9+2030495000` 并覆盖安装成功，保留既有登录数据完成上述回归。
+
+## 2026-12-11 · 第 5 轮：iOS 内置图像/视频缺失修正
+
+### 现象与证据
+
+- TestFlight `0.1.9-2030496059` 可以在 iOS 启动本机 DSH，但设置里的图像与视频仍显示“在此主机上安装”。
+- 解包 IPA 的 `Payload/Runner.app/dsh-runtime/runtime.zip` 后，manifest 中不存在：
+  - `node_modules/@windchat/builtin-generation/package.json`
+  - `node_modules/@windchat/builtin-generation/cordis.patch.yml`
+  - `lib/image-generation.js` / `lib/video-generation.js`
+- Android 与 iOS 的 runtime 构建链不同：Android 走 `runtime/lib/rtbuild.py`，iOS 走
+  `runtime/ohos/package/compose-runtime.py` + `tooling/ios/specialize-runtime.py`。
+  之前只改了 Android 链，所以 iOS 包没有内置媒体 bundle。
+
+### 修正
+
+- `compose-runtime.py` 现在把 `runtime/builtin-generation/` 注入每个 composed runtime，
+  并在 composed DSH 安装清单中声明 `@windchat/builtin-generation` 依赖。
+- 该 bundle 作为 installation-owned profile layer 出现，`setBundleEnabled` 只改 profile
+  选择，不需要在 iOS 上调用 pnpm 或安装市场插件。
+- `ensureBuiltinGenerationBundle` 同时识别 `installed` 与 `availability=installation`；
+  已有 TestFlight 用户升级后会在下一次模型同步时自动选中该层。
+- iOS 运行时清单和 `verify-engine-payload.py` 都要求 bundle 入口及 DSH dependency
+  声明存在，缺任一项都不能归档或发布；`test-engine-payload.py` 增加对应回归用例。
+
+### 当前验证
+
+- `python3 -B tooling/ios/test-engine-payload.py -v`：5 项通过。
+- `node --test runtime/tests/builtin-generation-package.test.mjs`：5 项通过。
+- `git diff --check`：通过。
+- 仍需在重新 `prepare-engine.sh` 后运行 iOS Simulator 本机首次启动和设置页 UI gate，
+  并确认归档内实际存在 bundle 文件。

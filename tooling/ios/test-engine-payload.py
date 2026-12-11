@@ -23,7 +23,11 @@ def runtime_zip(*, omit: str | None = None) -> bytes:
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in payload.REQUIRED_RUNTIME_ENTRIES:
-            data = os.urandom(200_000)
+            data = (
+                json.dumps({"dependencies": {"@windchat/builtin-generation": "1.0.0"}}).encode()
+                if path == "node_modules/@deepseek-ai/dsh/package.json"
+                else os.urandom(200_000)
+            )
             files.append({
                 "path": path,
                 "size": len(data),
@@ -31,6 +35,11 @@ def runtime_zip(*, omit: str | None = None) -> bytes:
             })
             if path != omit:
                 archive.writestr(f"files/{path}", data)
+        if omit == "node_modules/@deepseek-ai/dsh/package.json":
+            archive.writestr(
+                "files/node_modules/@deepseek-ai/dsh/package.json",
+                json.dumps({"dependencies": {}}).encode(),
+            )
         manifest = {
             "schema": 1,
             "runtimeVersion": "test-runtime",
@@ -90,6 +99,19 @@ class EnginePayloadTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             app = make_app(Path(directory), runtime_zip(omit=payload.REQUIRED_RUNTIME_ENTRIES[0]))
             with self.assertRaisesRegex(payload.PayloadError, "lacks 1 manifest files"):
+                payload.verify(app)
+
+    def test_runtime_without_the_media_bundle_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            omitted = "node_modules/@windchat/builtin-generation/lib/image-generation.js"
+            app = make_app(Path(directory), runtime_zip(omit=omitted))
+            with self.assertRaisesRegex(payload.PayloadError, "lacks 1 manifest files"):
+                payload.verify(app)
+
+    def test_runtime_without_the_media_installation_dependency_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = make_app(Path(directory), runtime_zip(omit="node_modules/@deepseek-ai/dsh/package.json"))
+            with self.assertRaisesRegex(payload.PayloadError, "does not declare the built-in generation bundle"):
                 payload.verify(app)
 
 

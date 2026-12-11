@@ -27,6 +27,16 @@ MAX_DIRECTORY = 32 * 1024 * 1024
 MAX_MANIFEST = 16 * 1024 * 1024
 MAX_NAME = 4096
 MAX_FILE = 512 * 1024 * 1024
+BUILTIN_GENERATION_NAME = '@windchat/builtin-generation'
+BUILTIN_GENERATION_DESTINATION = 'node_modules/' + BUILTIN_GENERATION_NAME
+BUILTIN_GENERATION_REQUIRED = {
+    'package.json',
+    'cordis.patch.yml',
+    'lib/image-generation.js',
+    'lib/video-generation.js',
+    'assets/image-models.json',
+    'assets/video-models.json',
+}
 
 
 def digest(data: bytes) -> str:
@@ -291,6 +301,38 @@ def compose_python(composer, bundle, source_runtime, repo):
         composer.add(source_runtime / 'python' / name, repo, 'repository', 'runtime/ohos/python/' + name)
 
 
+def prepare_builtin_generation(repo: Path, dsh: Path, staging: Path):
+    """Make the shipped media bundle discoverable as an installation-owned profile bundle.
+
+    The generated DSH manifest is part of the runtime tree only. The locked npm
+    prefix remains byte-for-byte unchanged, while pluginManager/listBundles can
+    list the bundle and setBundleEnabled can select it without invoking pnpm.
+    """
+    source = repo / 'runtime/builtin-generation'
+    files = {path.relative_to(source).as_posix() for path in records(source)}
+    missing = sorted(BUILTIN_GENERATION_REQUIRED - files)
+    if missing:
+        raise ValueError('Built-in generation package is incomplete: ' + ', '.join(missing))
+    package = json.loads((source / 'package.json').read_text())
+    if package.get('name') != BUILTIN_GENERATION_NAME or package.get('version') is None:
+        raise ValueError('Built-in generation package identity differs from its fixed name/version')
+    if package.get('dsh', {}).get('bundle', {}).get('patch') != './cordis.patch.yml':
+        raise ValueError('Built-in generation package has no fixed profile bundle patch')
+
+    installation_path = dsh / 'node_modules/@deepseek-ai/dsh/package.json'
+    installation = json.loads(installation_path.read_text())
+    dependencies = installation.get('dependencies')
+    if not isinstance(dependencies, dict):
+        raise ValueError('DSH installation manifest has no dependency table')
+    dependencies[BUILTIN_GENERATION_NAME] = package['version']
+
+    generated = staging / 'generated/builtin-generation'
+    generated.mkdir(parents=True)
+    manifest = generated / 'dsh-package.json'
+    manifest.write_text(json.dumps(installation, ensure_ascii=False, indent=2) + '\n')
+    return source, manifest, len(files)
+
+
 def compose_linux_assets(composer, directory):
     spec = importlib.util.spec_from_file_location('ohos_linux_assets', Path(__file__).with_name('linux-assets.py'))
     assets = importlib.util.module_from_spec(spec)
@@ -451,9 +493,15 @@ def assemble(args):
         composer = Composer(raw / 'files')
         deletion_root = staging / 'generated/ohos-deletion'
         deletion = deletion_variants(repo, dsh, deletion_root)
+        builtin_generation = prepare_builtin_generation(repo, dsh, staging)
         deletion_paths = {row['destination'] for row in deletion['files']}
         deletion_reason = 'OH 原子删除使用已核源差分生成的专用模块；共享 Android 输入保持原字节'
-        dsh_file_rules = {**config['dshRemoveFiles'], deletion['files'][0]['destination']: deletion_reason}
+        dsh_file_rules = {
+            **config['dshRemoveFiles'],
+            deletion['files'][0]['destination']: deletion_reason,
+            'node_modules/@deepseek-ai/dsh/package.json':
+                '由 composed runtime 改写 dependency table，使内置媒体 bundle 可列出并可在无 pnpm 的 iOS 上直接启用',
+        }
         # Only the npm prefix's node_modules, never a prior staged runtime subtree.
         composer.dependencies(dsh, 'dsh', '', packages['dsh'], config['dshRemovePackages'], dsh_file_rules)
         composer.add(dsh / 'package.json', dsh, 'dsh', 'package.json')
@@ -476,6 +524,12 @@ def assemble(args):
         for name in ('index.cjs', 'package.json'):
             composer.add(helper / name, repo, 'repository', 'node_modules/@dsh-go/ohos-native/' + name)
         composer.add(repo / 'LICENSE', repo, 'repository', 'node_modules/@dsh-go/ohos-native/LICENSE')
+        builtin_source, builtin_manifest, builtin_count = builtin_generation
+        for source in records(builtin_source):
+            destination = BUILTIN_GENERATION_DESTINATION + '/' + source.relative_to(builtin_source).as_posix()
+            composer.add(source, builtin_source, 'builtin-generation', destination)
+        composer.add(builtin_manifest, builtin_manifest.parent, 'generated-builtin-generation',
+                     'node_modules/@deepseek-ai/dsh/package.json')
         bridge = repo / 'runtime/bridge/dsh-go-bridge'
         for source in records(bridge / 'lib'):
             destination = source.relative_to(repo).as_posix()
@@ -576,6 +630,8 @@ def assemble(args):
                                       **({'linux': 'libdsh_linux.so'} if linux_assets else {})},
                   'nativeLibrariesInRawfile': False, 'ohosTargetAbi': 'NOT_RUN', 'hapInstall': 'NOT_RUN',
                   'requiredRuntimeFiles': required,
+                  'builtinGeneration': {'name': BUILTIN_GENERATION_NAME, 'files': builtin_count,
+                                        'installationDependency': True},
                   'removed': composer.removed, 'buildCommand': command,
                   'importsCommand': imports_command, 'importsReportSha256': digest(args.imports_report.read_bytes()),
                   'compileCache': 'HostOptions.cacheDir/node-compile-cache; never part of immutable rawfile'}

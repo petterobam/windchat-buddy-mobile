@@ -29,6 +29,13 @@ PHONE_FILES = tuple(f"dsh-runtime/phone/{name}" for name in (
 ))
 REQUIRED_RUNTIME_ENTRIES = (
     "node_modules/@deepseek-ai/dsh/lib/bin.js",
+    "node_modules/@deepseek-ai/dsh/package.json",
+    "node_modules/@windchat/builtin-generation/package.json",
+    "node_modules/@windchat/builtin-generation/cordis.patch.yml",
+    "node_modules/@windchat/builtin-generation/lib/image-generation.js",
+    "node_modules/@windchat/builtin-generation/lib/video-generation.js",
+    "node_modules/@windchat/builtin-generation/assets/image-models.json",
+    "node_modules/@windchat/builtin-generation/assets/video-models.json",
     "runtime/ohos/preload.mjs",
     "runtime/ohos/process/index.mjs",
     "runtime/ohos/process/sandbox.mjs",
@@ -123,6 +130,14 @@ def verify_runtime_bytes(data: bytes) -> dict:
         missing_members = [path for path in paths if f"files/{path}" not in members]
         if missing_members:
             raise PayloadError(f"{RUNTIME} lacks {len(missing_members)} manifest files; first: {missing_members[0]}")
+        try:
+            dsh_package = json.loads(archive.read("files/node_modules/@deepseek-ai/dsh/package.json"))
+        except KeyError as error:
+            raise PayloadError(f"{RUNTIME} has no DSH installation manifest") from error
+        except json.JSONDecodeError as error:
+            raise PayloadError(f"{RUNTIME} DSH installation manifest is not valid JSON") from error
+        if "@windchat/builtin-generation" not in dsh_package.get("dependencies", {}):
+            raise PayloadError(f"{RUNTIME} DSH manifest does not declare the built-in generation bundle")
         return {
             "runtimeVersion": manifest.get("runtimeVersion"),
             "dshVersion": manifest.get("dshVersion"),

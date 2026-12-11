@@ -18,6 +18,8 @@
 | Mobile runtime | arm64 runtime 构建 | `runtime/build-runtime.sh arm64-v8a` | 构建通过；已有环境升级兼容检查拒绝，未发布 |
 | Mobile runtime | snapshot 内容 | 检查 rootfs 内 provider 与 overlay | 通过 |
 | Mobile runtime | 内置图像/视频 bundle | `node --test runtime/tests/builtin-generation-package.test.mjs` | 通过，5 项 |
+| iOS runtime | 内置图像/视频进入 composed runtime | `tooling/ios/prepare-engine.sh` 后检查 manifest 与 bundle 文件 | 待复验 |
+| iOS runtime | 缺 bundle 或 DSH dependency 时拒绝归档 | `python3 -B tooling/ios/test-engine-payload.py -v` | 通过，5 项 |
 | Mobile | 自动配置状态与模型元数据 | `flutter test test/windchat/mobile_product_state_test.dart` | 通过，13 项 |
 | Mobile | Access token 到期刷新与 refresh token 失效分类 | `flutter test test/windchat/windchat_auth_test.dart` | 通过，9 项 |
 | Mobile | 有风账号失效卡与快速登录入口 | `flutter test test/windchat/windchat_account_card_test.dart` | 通过，1 项 |

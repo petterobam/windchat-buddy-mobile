@@ -52,7 +52,12 @@ struct RuntimeManifest: Codable {
   }
 
   private static let entries = [
-    "node_modules/@deepseek-ai/dsh/lib/bin.js", "runtime/ohos/preload.mjs",
+    "node_modules/@deepseek-ai/dsh/lib/bin.js", "node_modules/@deepseek-ai/dsh/package.json",
+    "runtime/ohos/preload.mjs",
+    "node_modules/@windchat/builtin-generation/package.json",
+    "node_modules/@windchat/builtin-generation/cordis.patch.yml",
+    "node_modules/@windchat/builtin-generation/lib/image-generation.js",
+    "node_modules/@windchat/builtin-generation/lib/video-generation.js",
     "runtime/ohos/process/index.mjs", "runtime/ohos/process/sandbox.mjs",
     "runtime/ohos/lifecycle/index.mjs", "runtime/ohos/capabilities/index.mjs",
     "runtime/bridge/dsh-go-bridge/lib/index.js", "runtime/ohos/process/child-process.mjs",

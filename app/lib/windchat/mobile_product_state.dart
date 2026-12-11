@@ -561,7 +561,11 @@ Future<void> ensureBuiltinGenerationBundle({
   final bundles = await listBundles();
   final bundle = bundles.where((item) => item.name == builtinGenerationBundleName).firstOrNull;
   if (bundle?.enabled == true) return;
-  if (bundle?.installed == true) {
+  // The iOS runtime ships this bundle as an installation-owned profile layer.
+  // It has no pnpm to install it again, so selecting the existing layer is the
+  // only valid provisioning path there. Android currently reaches the same
+  // branch after its shipped package has been made discoverable.
+  if (bundle?.installed == true || bundle?.availability == 'installation') {
     await enableBundle(builtinGenerationBundleName);
     return;
   }
