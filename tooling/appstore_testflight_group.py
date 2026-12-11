@@ -95,13 +95,14 @@ def find_build(client: AppStoreConnect, app_id: str, build_number: str) -> dict:
 
 
 def attach_group(client: AppStoreConnect, build_id: str, group_id: str) -> None:
-    # App Store Connect exposes this relationship from the beta group side. The
-    # reverse POST on /v1/builds/{id}/relationships/betaGroups returns 404 in
-    # current API versions even though the build itself is readable.
+    # The build-side relationship is the reliable form once a build reaches
+    # VALID. The beta-group-side POST can keep returning 404 while Apple's
+    # relationship projection catches up, even though the build resource and
+    # its READY_FOR_BETA_TESTING detail are already readable.
     client.request(
         'POST',
-        f'/v1/betaGroups/{group_id}/relationships/builds',
-        {'data': [{'type': 'builds', 'id': build_id}]},
+        f'/v1/builds/{build_id}/relationships/betaGroups',
+        {'data': [{'type': 'betaGroups', 'id': group_id}]},
     )
 
 

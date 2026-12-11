@@ -232,5 +232,11 @@
 - `python3 -B tooling/ios/test-engine-payload.py -v`：5 项通过。
 - `node --test runtime/tests/builtin-generation-package.test.mjs`：5 项通过。
 - `git diff --check`：通过。
-- 仍需在重新 `prepare-engine.sh` 后运行 iOS Simulator 本机首次启动和设置页 UI gate，
-  并确认归档内实际存在 bundle 文件。
+- `prepare-engine.sh` 产出 `ios-2d319c3019d939d27378e944`；Simulator app 与
+  TestFlight IPA 均通过 `verify-engine-payload.py`，归档中实际存在 16 个
+  `@windchat/builtin-generation` 文件，DSH 安装清单声明依赖 `1.0.0`。
+- TestFlight `0.1.11 (2030496621)` 上传成功并已加入 `Wind Buddy Internal`
+  测试组；App Store Connect 返回 build `287f49dc-ba4b-48ff-b9b0-6c12c08f85c9`
+  为 `VALID`。
+- iOS Simulator UI integration runner 在当前 Xcode/Flutter 组合下连接失败，
+  未作为本次功能证据；release payload 与 TestFlight 归档校验已完成。

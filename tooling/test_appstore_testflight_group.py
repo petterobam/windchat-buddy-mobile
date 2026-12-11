@@ -22,15 +22,15 @@ class TestFlightGroupTests(unittest.TestCase):
         self.assertEqual(build['id'], 'wanted')
         self.assertIn('filter%5Bversion%5D=2030492000', client.request.call_args.args[1])
 
-    def test_attach_group_uses_the_beta_group_relationship_endpoint(self):
+    def test_attach_group_uses_the_build_relationship_endpoint(self):
         client = mock.Mock()
         MODULE.attach_group(client, 'build-id', 'group-id')
         method, path = client.request.call_args.args[:2]
         self.assertEqual(method, 'POST')
-        self.assertEqual(path, '/v1/betaGroups/group-id/relationships/builds')
+        self.assertEqual(path, '/v1/builds/build-id/relationships/betaGroups')
         self.assertEqual(
             client.request.call_args.args[2],
-            {'data': [{'type': 'builds', 'id': 'build-id'}]},
+            {'data': [{'type': 'betaGroups', 'id': 'group-id'}]},
         )
 
     def test_verify_group_requires_the_expected_name(self):
