@@ -240,9 +240,7 @@ void main() {
     await run(const [PluginBundle(name: builtinGenerationBundleName, installed: true)]);
     expect((enabled, installed), (1, 0));
 
-    await run(const [
-      PluginBundle(name: builtinGenerationBundleName, availability: 'installation'),
-    ]);
+    await run(const [PluginBundle(name: builtinGenerationBundleName, availability: 'installation')]);
     expect((enabled, installed), (2, 0));
 
     await run(const []);
