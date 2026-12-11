@@ -150,3 +150,55 @@
     `desktop-video-generation` 两个 namespace；
   - 直接 `settings/mutate` 打开图片开关成功，说明 profile bundle 设置可写；
   - 关闭后恢复默认关闭。
+
+## 2026-12-11 · 第 4 轮：保存到 Download 后的登录失效恢复
+
+### 真机现象
+
+- 在 `Generate Simple Cat Image` 会话中再次发送“保存到download”。
+- 这一轮约 0.5 秒后失败，界面提示“API Key 无效或已过期”或“这一轮出错了”，但没有重新登录入口。
+- 设置页仍显示账号“已登录”，与聊天错误状态矛盾。
+
+### 根因
+
+1. AIGC Auth 的刷新令牌失效响应是 **HTTP 200 + 业务码 `40101`**
+   （`{"code":40101,"message":"无效的刷新令牌"}`），不是 HTTP 401。
+   移动端只把 HTTP 401/403 和业务码 401/403 归类为登录失效，导致：
+   - 没有清理已经不可用的令牌；
+   - 被当成普通网络/服务错误；
+   - 无法进入需要重新登录的状态。
+2. 移动模型同步遇到 401 时只读取已有 access token，没有先用 refresh token
+   强制刷新并重放 `registerDevice + prepareModels`。
+3. 有风托管模型的 `AUTH` / `INVALID_CREDENTIAL` 被聊天提示行统一映射成
+   “API Key 无效或已过期”，并且 `_noticeAction` 明确不给这类错误操作入口。
+4. 本地 Host 的 `WIND_CHAT_ACCESS_TOKEN` 与短期模型代理凭据分开轮换；内置
+   图像/视频工具保存文件时会使用前者，旧逻辑没有在失败后强制同步新令牌。
+
+### 实现
+
+- `windchat_auth.dart`
+  - JWT access token 读取 `exp`，到期前主动刷新。
+  - 刷新令牌请求识别业务码 `40101` 为确定失效；网络错误、5xx 仍保留令牌。
+  - 登录状态区分 `offline` 与 `sessionExpired`，失效时保留账号展示信息但不再使用旧令牌。
+- `mobile_product_state.dart`
+  - 模型同步增加“401 后强制刷新并重放一次”的路径，避免无限重试。
+  - 等待正在进行的同步结束后，再强制刷新本地 Provider/内置工具凭据，防止登录后立即重试仍读取旧令牌。
+- `chat_list.dart` / `notice_row.dart`
+  - 有风托管模型认证失败显示“登录已失效，请重新登录”。
+  - 提示行提供“重新登录”入口：先静默刷新并同步；只有 refresh token 确定失效时才打开登录页。
+  - 恢复成功后自动继续原失败轮次；真实失效登录成功后也会重新同步并重试一次。
+- `windchat_account_card.dart`
+  - 账号已失效时明确显示“登录已失效，请重新登录”和快速登录按钮，不再显示“已登录”。
+
+### 验证
+
+- `flutter analyze --no-fatal-infos`：通过，无问题。
+- `flutter test test/windchat/windchat_auth_test.dart test/windchat/windchat_account_card_test.dart test/windchat/mobile_product_state_test.dart test/chat/notice_action_test.dart`：
+  通过。
+- ADB OnePlus 7 Pro：
+  - 原失败轮次现在显示“登录已失效，请重新登录”与“重新登录”按钮；
+  - 点击恢复入口后模型凭据重新同步并重跑“保存到download”；
+  - 新轮次完成 1 次工具调用，文件写入
+    `/sdcard/Download/有风 Buddy/cat-pai-image.jpg`；
+  - `ls -l` 确认真实文件大小 `76,282` 字节。
+- Android debug 包升至 `0.1.9+2030495000` 并覆盖安装成功，保留既有登录数据完成上述回归。

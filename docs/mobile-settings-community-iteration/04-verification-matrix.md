@@ -18,7 +18,10 @@
 | Mobile runtime | arm64 runtime 构建 | `runtime/build-runtime.sh arm64-v8a` | 构建通过；已有环境升级兼容检查拒绝，未发布 |
 | Mobile runtime | snapshot 内容 | 检查 rootfs 内 provider 与 overlay | 通过 |
 | Mobile runtime | 内置图像/视频 bundle | `node --test runtime/tests/builtin-generation-package.test.mjs` | 通过，5 项 |
-| Mobile | 自动配置状态与模型元数据 | `flutter test test/windchat/mobile_product_state_test.dart` | 通过，12 项 |
+| Mobile | 自动配置状态与模型元数据 | `flutter test test/windchat/mobile_product_state_test.dart` | 通过，13 项 |
+| Mobile | Access token 到期刷新与 refresh token 失效分类 | `flutter test test/windchat/windchat_auth_test.dart` | 通过，9 项 |
+| Mobile | 有风账号失效卡与快速登录入口 | `flutter test test/windchat/windchat_account_card_test.dart` | 通过，1 项 |
+| Mobile | 托管模型 AUTH 提示与恢复入口 | `flutter test test/chat/notice_action_test.dart` | 通过 |
 | Mobile | 内置媒体 bundle 自动启用 | 同上，bundle enabled/installed 分支 | 通过 |
 | Mobile | 插件名称与 Chat 目录 | `flutter test test/state/chat_plugin_catalog_test.dart` | 通过，2 项 |
 | Mobile | 帮助/关于入口 | `flutter test test/common/ask_ai_test.dart test/settings/index/index_sync_test.dart` | 通过 |
@@ -34,6 +37,8 @@
 | Android | 设置帮助分组/关于页 | ADB 截图 | 通过 |
 | Android | 内置图像/视频设置可写开关 | `0.1.7+2030493514` ADB 页面截图、启停与默认模型重启持久化 | 通过 |
 | Android | pai-image 真机生成 | 图片 1024×1024、76,282 字节，history success，上游 COMPLETED | 通过 |
+| Android | 登录失效后的模型恢复 | ADB 点击“重新登录”后自动同步并重试保存轮次 | 通过 |
+| Android | 保存图片到 Download | `/sdcard/Download/有风 Buddy/cat-pai-image.jpg`，`ls -l` 为 76,282 字节 | 通过 |
 | Android | 插件名称和 Chat 官方目录 | ADB 截图 | 通过 |
 | Android | 生产社区页最终跳转 | 待本次 Chat 前端部署 | 阻塞 |
 | Android | 生产点赞 | 待 Chat 前端/后端部署 | 阻塞 |

@@ -83,6 +83,55 @@ void main() {
       expect(tokens.accessToken, 'new-access');
       expect(tokens.refreshToken, 'new-refresh');
     });
+
+    test('marks a rejected refresh token as an expired session', () async {
+      final api = WindChatAuthApi(
+        client: MockClient(
+          (_) async => http.Response(
+            '{"code":40101,"message":"无效的刷新令牌","data":null}',
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          ),
+        ),
+      );
+
+      await expectLater(
+        api.refresh('old-refresh'),
+        throwsA(
+          isA<WindChatAuthException>()
+              .having((error) => error.statusCode, 'statusCode', 401)
+              .having((error) => error.sessionExpired, 'sessionExpired', isTrue),
+        ),
+      );
+    });
+
+    test('keeps transient refresh failures distinct from an expired session', () async {
+      final api = WindChatAuthApi(
+        client: MockClient((_) async => http.Response('{"message":"temporarily unavailable"}', 503)),
+      );
+
+      await expectLater(
+        api.refresh('still-valid-refresh'),
+        throwsA(
+          isA<WindChatAuthException>()
+              .having((error) => error.statusCode, 'statusCode', 503)
+              .having((error) => error.sessionExpired, 'sessionExpired', isFalse),
+        ),
+      );
+    });
+  });
+
+  test('reads JWT access-token expiry without trusting an opaque token', () {
+    String jwt(int exp) {
+      String segment(Object value) => base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+      return '${segment({'alg': 'none'})}.${segment({'exp': exp})}.signature';
+    }
+
+    expect(
+      windChatAccessTokenExpiresAt(jwt(1893456000)),
+      DateTime.fromMillisecondsSinceEpoch(1893456000000, isUtc: true),
+    );
+    expect(windChatAccessTokenExpiresAt('opaque-token'), isNull);
   });
 
   test('account-scoped secrets keep two WindChat users apart', () async {

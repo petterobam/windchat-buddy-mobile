@@ -78,23 +78,44 @@ class WindChatUser {
 }
 
 class WindChatAuthState {
-  const WindChatAuthState({this.user, this.offline = false, this.error});
+  const WindChatAuthState({this.user, this.offline = false, this.sessionExpired = false, this.error});
 
   final WindChatUser? user;
   final bool offline;
+
+  /// The refresh token was rejected by Auth. The cached profile is kept so
+  /// the interface can name the account, but no API request may use it until
+  /// the person signs in again.
+  final bool sessionExpired;
   final String? error;
 
   bool get signedIn => user != null;
 }
 
 class WindChatAuthException implements Exception {
-  const WindChatAuthException(this.message, {this.cause});
+  const WindChatAuthException(this.message, {this.cause, this.statusCode, this.sessionExpired = false});
 
   final String message;
   final Object? cause;
+  final int? statusCode;
+  final bool sessionExpired;
 
   @override
   String toString() => message;
+}
+
+/// JWT access tokens carry their own expiry. Opaque tokens return null; those
+/// deployments still recover by refreshing once after a 401 response.
+DateTime? windChatAccessTokenExpiresAt(String token) {
+  final parts = token.split('.');
+  if (parts.length < 2 || parts[1].isEmpty) return null;
+  try {
+    final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+    if (payload is! Map || payload['exp'] is! num) return null;
+    return DateTime.fromMillisecondsSinceEpoch((payload['exp'] as num).toInt() * 1000, isUtc: true);
+  } catch (_) {
+    return null;
+  }
 }
 
 /// The one-time token pair delivered by the Auth callback. Auth supports both
@@ -153,9 +174,13 @@ class WindChatSessionStore {
 
   Future<void> writeUser(WindChatUser user) => _storage.write(key: _userKey, value: user.toJsonText());
 
-  Future<void> clear() async {
+  Future<void> clearTokens() async {
     await _storage.delete(key: _accessKey);
     await _storage.delete(key: _refreshKey);
+  }
+
+  Future<void> clear() async {
+    await clearTokens();
     await _storage.delete(key: _userKey);
   }
 }
@@ -176,9 +201,17 @@ class WindChatAuthApi {
     try {
       decoded = jsonDecode(response.body);
     } on FormatException catch (error) {
-      throw WindChatAuthException('登录服务返回了无效数据', cause: error);
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw WindChatAuthException('登录状态已过期', cause: error, statusCode: response.statusCode, sessionExpired: true);
+      }
+      throw WindChatAuthException('登录服务返回了无效数据', cause: error, statusCode: response.statusCode);
     }
-    if (decoded is! Map) throw const WindChatAuthException('登录服务返回了无效数据');
+    if (decoded is! Map) {
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw WindChatAuthException('登录状态已过期', statusCode: response.statusCode, sessionExpired: true);
+      }
+      throw WindChatAuthException('登录服务返回了无效数据', statusCode: response.statusCode);
+    }
     return decoded.cast<String, Object?>();
   }
 
@@ -188,8 +221,8 @@ class WindChatAuthApi {
       headers: {'Authorization': 'Bearer $accessToken'},
     );
     final body = await _json(response);
-    if (response.statusCode == 401 || body['code'] == 401) {
-      throw const WindChatAuthException('登录状态已过期');
+    if (response.statusCode == 401 || body['code'] == 401 || body['code'] == 40101) {
+      throw const WindChatAuthException('登录状态已过期', statusCode: 401, sessionExpired: true);
     }
     if (response.statusCode < 200 || response.statusCode >= 300 || body['code'] != 0) {
       throw WindChatAuthException(body['message']?.toString() ?? '读取有风账号失败');
@@ -207,8 +240,19 @@ class WindChatAuthApi {
       body: jsonEncode({'refreshToken': refreshToken, 'appId': WindChatAuthConfig.appId}),
     );
     final body = await _json(response);
+    if (response.statusCode == 401 ||
+        response.statusCode == 403 ||
+        body['code'] == 401 ||
+        body['code'] == 403 ||
+        body['code'] == 40101) {
+      throw WindChatAuthException(
+        body['message']?.toString() ?? '登录状态已过期',
+        statusCode: response.statusCode == 200 ? 401 : response.statusCode,
+        sessionExpired: true,
+      );
+    }
     if (response.statusCode < 200 || response.statusCode >= 300 || body['code'] != 0) {
-      throw WindChatAuthException(body['message']?.toString() ?? '刷新登录状态失败');
+      throw WindChatAuthException(body['message']?.toString() ?? '刷新登录状态失败', statusCode: response.statusCode);
     }
     final data = body['data'];
     if (data is! Map) throw const WindChatAuthException('刷新登录状态时缺少令牌');
@@ -235,9 +279,14 @@ class WindChatAuthController extends AsyncNotifier<WindChatAuthState> {
 
   WindChatStoredSession? _session;
   Future<String?>? _refreshing;
+  Timer? _tokenRefreshTimer;
 
   @override
   Future<WindChatAuthState> build() async {
+    ref.onDispose(() {
+      _tokenRefreshTimer?.cancel();
+      _tokenRefreshTimer = null;
+    });
     _session = await _store.read();
     final stored = _session;
     if (stored == null) return const WindChatAuthState();
@@ -246,6 +295,7 @@ class WindChatAuthController extends AsyncNotifier<WindChatAuthState> {
       final user = await _api.currentUser(stored.tokens.accessToken);
       await _store.writeUser(user);
       _session = WindChatStoredSession(tokens: stored.tokens, user: user);
+      _scheduleTokenRefresh(stored.tokens);
       return WindChatAuthState(user: user);
     } catch (error) {
       verificationError = error;
@@ -255,9 +305,21 @@ class WindChatAuthController extends AsyncNotifier<WindChatAuthState> {
       return WindChatAuthState(user: refreshed.user);
     } catch (refreshError) {
       if (stored.user != null) {
-        // A cached profile still gives the interface an identity while offline;
-        // sensitive operations use [validAccessToken] and will retry the refresh.
+        if (_isExpired(refreshError)) {
+          await _store.clearTokens();
+          _session = null;
+          _tokenRefreshTimer?.cancel();
+          return WindChatAuthState(user: stored.user, sessionExpired: true, error: refreshError.toString());
+        }
+        // A cached profile still gives the interface an identity while the
+        // refresh service is unavailable. Sensitive operations retry later.
         return WindChatAuthState(user: stored.user, offline: true, error: refreshError.toString());
+      }
+      if (_isExpired(refreshError)) {
+        await _store.clearTokens();
+        _session = null;
+        _tokenRefreshTimer?.cancel();
+        return WindChatAuthState(sessionExpired: true, error: refreshError.toString());
       }
       return WindChatAuthState(error: verificationError.toString());
     }
@@ -271,6 +333,7 @@ class WindChatAuthController extends AsyncNotifier<WindChatAuthState> {
       await _store.writeTokens(tokens);
       await _store.writeUser(user);
       _session = WindChatStoredSession(tokens: tokens, user: user);
+      _scheduleTokenRefresh(tokens);
       state = AsyncData(WindChatAuthState(user: user));
       return user;
     } catch (error, stack) {
@@ -287,6 +350,7 @@ class WindChatAuthController extends AsyncNotifier<WindChatAuthState> {
     final user = _session?.user;
     await _store.writeTokens(tokens);
     _session = WindChatStoredSession(tokens: tokens, user: user);
+    _scheduleTokenRefresh(tokens);
   }
 
   /// Returns the current access token, rotating the refresh token when the
@@ -294,7 +358,10 @@ class WindChatAuthController extends AsyncNotifier<WindChatAuthState> {
   Future<String?> validAccessToken({bool forceRefresh = false}) async {
     final session = _session;
     if (session == null) return null;
-    if (!forceRefresh) return session.tokens.accessToken;
+    final expiresAt = windChatAccessTokenExpiresAt(session.tokens.accessToken);
+    final expiresSoon =
+        expiresAt != null && !expiresAt.isAfter(DateTime.now().toUtc().add(const Duration(seconds: 45)));
+    if (!forceRefresh && !expiresSoon) return session.tokens.accessToken;
     final pending = _refreshing;
     if (pending != null) return pending;
     final operation = _refreshSession(session);
@@ -313,28 +380,64 @@ class WindChatAuthController extends AsyncNotifier<WindChatAuthState> {
     await _store.writeUser(user);
     final refreshed = WindChatStoredSession(tokens: tokens, user: user);
     _session = refreshed;
+    _scheduleTokenRefresh(tokens);
     return refreshed;
   }
 
   Future<String?> _refreshSession(WindChatStoredSession session) async {
+    final user = session.user;
     try {
       final refreshed = await _refreshStored(session);
       state = AsyncData(WindChatAuthState(user: refreshed.user));
       return refreshed.tokens.accessToken;
-    } catch (error) {
-      await _store.clear();
-      _session = null;
-      state = AsyncData(WindChatAuthState(error: error.toString()));
-      return null;
+    } catch (error, stack) {
+      if (_isExpired(error)) {
+        await _store.clearTokens();
+        _session = null;
+        _tokenRefreshTimer?.cancel();
+        state = AsyncData(WindChatAuthState(user: user, sessionExpired: true, error: error.toString()));
+        return null;
+      }
+      // A temporary network/5xx failure says nothing about the refresh token.
+      // Keep the rotating pair so the next foreground/retry can recover it.
+      state = AsyncData(WindChatAuthState(user: user, offline: true, error: error.toString()));
+      Error.throwWithStackTrace(error, stack);
     }
   }
 
   Future<void> logout() async {
     final access = _session?.tokens.accessToken;
     if (access != null) await _api.logout(access);
+    _tokenRefreshTimer?.cancel();
+    _tokenRefreshTimer = null;
     await _store.clear();
     _session = null;
     state = const AsyncData(WindChatAuthState());
+  }
+
+  static bool _isExpired(Object error) => error is WindChatAuthException && error.sessionExpired;
+
+  void _scheduleTokenRefresh(WindChatTokens tokens) {
+    _tokenRefreshTimer?.cancel();
+    final expiresAt = windChatAccessTokenExpiresAt(tokens.accessToken);
+    if (expiresAt == null) return;
+    final delay = expiresAt.difference(DateTime.now().toUtc()) - const Duration(seconds: 45);
+    _tokenRefreshTimer = Timer(delay.isNegative ? Duration.zero : delay, () {
+      unawaited(_refreshBeforeExpiry());
+    });
+  }
+
+  Future<void> _refreshBeforeExpiry() async {
+    if (_session == null) return;
+    try {
+      await validAccessToken(forceRefresh: true);
+    } catch (_) {
+      if (_session == null) return;
+      _tokenRefreshTimer?.cancel();
+      _tokenRefreshTimer = Timer(const Duration(minutes: 1), () {
+        unawaited(_refreshBeforeExpiry());
+      });
+    }
   }
 }
 

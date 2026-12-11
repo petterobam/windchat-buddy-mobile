@@ -12,6 +12,7 @@ import 'package:dsh_app/ui/chat/widgets/stream_row.dart';
 import 'package:dsh_app/ui/onboarding/api_key_page.dart';
 import 'package:dsh_app/ui/providers/providers_page.dart';
 import 'package:dsh_app/update/version.dart';
+import 'package:dsh_app/windchat/mobile_product_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -357,6 +358,21 @@ void main() {
     expect(find.text('重新登录'), findsOneWidget);
     expect(find.widgetWithText(TextButton, '重试'), findsNothing);
     expect(find.widgetWithText(TextButton, '继续'), findsNothing);
+  });
+  testWidgets('a managed WindChat auth failure offers account recovery, not an API-key setup', (tester) async {
+    await mount(
+      tester,
+      ChatState(
+        loading: false,
+        model: const ModelSelection(provider: windChatManagedProviderRoute, model: 'deepseek-v4-flash'),
+        items: [notice(message: 'upstream returned 401', code: 'AUTH')],
+      ),
+    );
+
+    expect(find.text('登录已失效，请重新登录'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '重新登录'), findsOneWidget);
+    expect(find.text('API Key 无效或已过期'), findsNothing);
+    expect(find.text('去设置'), findsNothing);
   });
   for (final pi in [false, true]) {
     testWidgets('missing credential opens ${pi ? 'providers' : 'API key'} settings', (tester) async {

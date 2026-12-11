@@ -395,6 +395,43 @@ class MobileProductApi {
 final mobileIdentityStoreProvider = Provider<MobileIdentityStore>((ref) => MobileIdentityStore());
 final mobileProductApiProvider = Provider<MobileProductApi>((ref) => MobileProductApi());
 
+typedef MobileAccessTokenProvider = Future<String?> Function({bool forceRefresh});
+
+/// Prepares managed model access with one refresh-and-replay after a 401.
+///
+/// Auth rotates access tokens independently from the short-lived model proxy
+/// credential. A phone that has been idle can therefore reach this endpoint
+/// with an expired access token even though its refresh token is still valid.
+Future<MobilePreparedModels> prepareMobileModelsWithAuthRetry({
+  required MobileAccessTokenProvider accessToken,
+  required Future<void> Function(String token) registerDevice,
+  required Future<MobilePreparedModels> Function(String token) prepare,
+}) async {
+  final initial = await accessToken(forceRefresh: false);
+  if (initial == null || initial.isEmpty) {
+    throw const MobileApiException('登录状态已过期', statusCode: 401, unauthorized: true);
+  }
+
+  Future<MobilePreparedModels> attempt(String token, {required bool retried}) async {
+    try {
+      try {
+        await registerDevice(token);
+      } on MobileApiException catch (error) {
+        // Device registration is additive on older deployments.
+        if (error.statusCode != 404 && error.statusCode != 405) rethrow;
+      }
+      return await prepare(token);
+    } on MobileApiException catch (error) {
+      if (!error.unauthorized || retried) rethrow;
+      final renewed = await accessToken(forceRefresh: true);
+      if (renewed == null || renewed.isEmpty) rethrow;
+      return attempt(renewed, retried: true);
+    }
+  }
+
+  return attempt(initial, retried: false);
+}
+
 class MobileModelAccessState {
   const MobileModelAccessState({
     this.phase = MobileModelPhase.idle,
@@ -544,6 +581,7 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
   static const _selectedPrefix = 'mobile.product.selected_model.';
   String? _userId;
   bool _running = false;
+  Completer<void>? _syncBarrier;
   bool _applyingLocal = false;
   bool _applyAgain = false;
   bool _builtinGenerationReady = false;
@@ -584,32 +622,30 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
     _userId = user.id;
     if (_running) return state.value ?? const MobileModelAccessState(phase: MobileModelPhase.syncing);
     _running = true;
+    _syncBarrier = Completer<void>();
     try {
       return await _sync(user.id);
     } finally {
       _running = false;
+      final barrier = _syncBarrier;
+      _syncBarrier = null;
+      if (barrier != null && !barrier.isCompleted) barrier.complete();
     }
   }
 
-  Future<MobileModelAccessState> _sync(String userId) async {
+  Future<MobileModelAccessState> _sync(String userId, {bool waitForLocal = false}) async {
     state = const AsyncData(MobileModelAccessState(phase: MobileModelPhase.syncing));
     final analytics = ref.read(mobileAnalyticsProvider.notifier);
     analytics.track('mobile.model_sync_started');
     try {
-      final token = await ref.read(windChatAuthProvider.notifier).validAccessToken();
-      if (token == null) {
-        throw const MobileApiException('登录状态已过期', unauthorized: true);
-      }
       final identity = await ref.read(mobileIdentityStoreProvider).readOrCreate();
       final api = ref.read(mobileProductApiProvider);
-      try {
-        await api.registerDevice(token, identity);
-      } on MobileApiException catch (error) {
-        // Device registration and telemetry are additive. A pre-rollout server
-        // without the mobile endpoint must not block model access or pairing.
-        if (error.statusCode != 404 && error.statusCode != 405) rethrow;
-      }
-      final prepared = await api.prepareModels(token);
+      final prepared = await prepareMobileModelsWithAuthRetry(
+        accessToken: ({bool forceRefresh = false}) =>
+            ref.read(windChatAuthProvider.notifier).validAccessToken(forceRefresh: forceRefresh),
+        registerDevice: (token) => api.registerDevice(token, identity),
+        prepare: api.prepareModels,
+      );
       final prefs = await SharedPreferences.getInstance();
       final remembered = prefs.getString('$_selectedPrefix$userId');
       final selected = remembered != null && prepared.models.any((model) => model.id == remembered)
@@ -632,6 +668,10 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       );
       state = AsyncData(ready);
       _scheduleRefresh(prepared.expiresAt);
+      if (waitForLocal) {
+        await _applyToLocal();
+        return state.value ?? ready;
+      }
       unawaited(_applyToLocal());
       return ready;
     } catch (error) {
@@ -646,16 +686,18 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
   }
 
   Future<void> retry() async {
+    await _awaitCurrentSync();
     final user = _userId;
     if (user == null) return;
-    await _sync(user);
+    await _sync(user, waitForLocal: true);
   }
 
   /// Renews the short-lived proxy token before the local engine needs it. A
   /// foreground timer handles an open app; the lifecycle hook catches a timer
   /// that was suspended in the background.
   Future<void> refreshIfNeeded({bool force = false}) async {
-    if (_running) return;
+    await _awaitCurrentSync();
+    if (!ref.mounted) return;
     final current = state.value;
     if (current == null || !current.ready) {
       await retry();
@@ -664,7 +706,12 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
     final expires = current.credentialExpiresAt;
     if (!force && expires != null && expires.difference(DateTime.now()) > const Duration(seconds: 60)) return;
     final user = _userId;
-    if (user != null) await _sync(user);
+    if (user != null) await _sync(user, waitForLocal: true);
+  }
+
+  Future<void> _awaitCurrentSync() async {
+    final barrier = _syncBarrier;
+    if (barrier != null) await barrier.future;
   }
 
   Future<void> select(String modelId) async {

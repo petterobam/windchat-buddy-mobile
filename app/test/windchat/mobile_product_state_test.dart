@@ -253,6 +253,64 @@ void main() {
     );
   });
 
+  test('managed model preparation refreshes and replays once after a 401', () async {
+    final registrations = <String>[];
+    final preparations = <String>[];
+    var refreshes = 0;
+
+    final prepared = await prepareMobileModelsWithAuthRetry(
+      accessToken: ({bool forceRefresh = false}) async {
+        if (forceRefresh) {
+          refreshes++;
+          return 'fresh-access';
+        }
+        return 'stale-access';
+      },
+      registerDevice: (token) async => registrations.add(token),
+      prepare: (token) async {
+        preparations.add(token);
+        if (token == 'stale-access') {
+          throw const MobileApiException('登录状态已过期', statusCode: 401, unauthorized: true);
+        }
+        return MobilePreparedModels(
+          credential: 'proxy-credential',
+          expiresAt: DateTime(2026),
+          proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+          models: const [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+          defaultModel: 'deepseek-v4-flash',
+        );
+      },
+    );
+
+    expect(refreshes, 1);
+    expect(registrations, ['stale-access', 'fresh-access']);
+    expect(preparations, ['stale-access', 'fresh-access']);
+    expect(prepared.credential, 'proxy-credential');
+  });
+
+  test('managed model preparation never loops after a second 401', () async {
+    var refreshes = 0;
+    var preparations = 0;
+
+    await expectLater(
+      prepareMobileModelsWithAuthRetry(
+        accessToken: ({bool forceRefresh = false}) async {
+          if (forceRefresh) refreshes++;
+          return forceRefresh ? 'fresh-access' : 'stale-access';
+        },
+        registerDevice: (_) async {},
+        prepare: (_) async {
+          preparations++;
+          throw const MobileApiException('登录状态已过期', statusCode: 401, unauthorized: true);
+        },
+      ),
+      throwsA(isA<MobileApiException>().having((error) => error.unauthorized, 'unauthorized', isTrue)),
+    );
+
+    expect(refreshes, 1);
+    expect(preparations, 2);
+  });
+
   test('rolling deployment falls back to Desktop model metadata APIs', () async {
     final calls = <String>[];
     final api = MobileProductApi(

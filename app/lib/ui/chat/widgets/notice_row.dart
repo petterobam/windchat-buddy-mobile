@@ -42,10 +42,14 @@ typedef NoticeAction = ({String label, VoidCallback onPressed});
 /// 出错时图形是 danger 浅底的小方块、文字 danger 色;其余只是一行三级文字,
 /// 不打断阅读。带错误详情的点一下,下面展开原始的错误码和消息。
 class NoticeRow extends StatefulWidget {
-  const NoticeRow({super.key, required this.item, this.action});
+  const NoticeRow({super.key, required this.item, this.action, this.managedAccount = false});
 
   final NoticeChatItem item;
   final NoticeAction? action;
+
+  /// This turn used the signed-in WindChat managed route, not a personal API
+  /// key. Its auth failures need an account sign-in action, not 去设置.
+  final bool managedAccount;
 
   @override
   State<NoticeRow> createState() => _NoticeRowState();
@@ -63,6 +67,9 @@ class _NoticeRowState extends State<NoticeRow> {
       case 'error':
         if (lapsed != null) {
           return (AppIcons.noApiKey, appL10n.chatSubscriptionExpired(subscriptionLabel(lapsed)));
+        }
+        if (widget.managedAccount && const {'AUTH', 'INVALID_CREDENTIAL'}.contains(failure?.code)) {
+          return (AppIcons.noApiKey, appL10n.stateSignInExpired);
         }
         if (failure?.code == 'MISSING_CREDENTIAL') {
           // pi-ai routes are the 模型渠道; the bare one is DeepSeek's key.

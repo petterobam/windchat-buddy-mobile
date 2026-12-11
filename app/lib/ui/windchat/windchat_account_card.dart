@@ -47,6 +47,7 @@ class WindChatAccountCard extends ConsumerWidget {
     final async = ref.watch(windChatAuthProvider);
     final state = async.value;
     final user = state?.user;
+    final expired = state?.sessionExpired == true;
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
 
@@ -82,33 +83,41 @@ class WindChatAccountCard extends ConsumerWidget {
     final contact = user.email ?? user.username;
     return SettingsSection(
       title: l10n.windChatAccountTitle,
-      footer: Text(l10n.windChatAccountEncryptedFooter),
+      footer: Text(expired ? l10n.stateSignInExpired : l10n.windChatAccountEncryptedFooter),
       children: [
         SettingsTile(
           icon: AppIcons.profile,
           tinted: false,
           title: user.displayName,
-          subtitle: state?.offline == true ? l10n.windChatAccountOffline : (contact ?? l10n.windChatAccountLoggedIn),
+          subtitle: expired
+              ? l10n.stateSignInExpired
+              : state?.offline == true
+              ? l10n.windChatAccountOffline
+              : (contact ?? l10n.windChatAccountLoggedIn),
           value: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 14),
-                child: AccountAvatar(
-                  profile: AccountProfile(
-                    id: user.id,
-                    name: user.displayName,
-                    contact: contact,
-                    avatarUrl: user.avatarUrl,
+              if (expired)
+                TextButton(onPressed: () => unawaited(_login(context)), child: Text(l10n.chatSignInAgain))
+              else ...[
+                Padding(
+                  padding: const EdgeInsets.only(right: 14),
+                  child: AccountAvatar(
+                    profile: AccountProfile(
+                      id: user.id,
+                      name: user.displayName,
+                      contact: contact,
+                      avatarUrl: user.avatarUrl,
+                    ),
+                    size: 30,
                   ),
-                  size: 30,
                 ),
-              ),
-              TextButton(onPressed: () => unawaited(_confirmLogout(context, ref)), child: const Text('退出')),
+                TextButton(onPressed: () => unawaited(_confirmLogout(context, ref)), child: const Text('退出')),
+              ],
             ],
           ),
         ),
-        const _MobileModelTile(),
+        if (!expired) const _MobileModelTile(),
         SettingsTile(
           icon: AppIcons.account,
           tinted: false,
@@ -116,10 +125,10 @@ class WindChatAccountCard extends ConsumerWidget {
           subtitle: l10n.windChatAccountSwitchHint,
           onTap: () => unawaited(_login(context, switchAccount: true)),
         ),
-        if (state?.error case final error?)
+        if (!expired && state?.error != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Text(error, style: theme.textTheme.bodySmall?.copyWith(color: colors.warning)),
+            child: Text(state!.error!, style: theme.textTheme.bodySmall?.copyWith(color: colors.warning)),
           ),
       ],
     );

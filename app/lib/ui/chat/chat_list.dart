@@ -30,6 +30,8 @@ import '../../state/hosts_state.dart' show HostKind, activeHostProvider;
 import '../../state/regenerate.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
+import '../../windchat/mobile_product_state.dart';
+import '../../windchat/windchat_auth.dart';
 import '../common/app_dialog.dart';
 import '../common/bleed.dart';
 import '../common/ui_trace.dart';
@@ -37,6 +39,7 @@ import '../pets/pet_perch.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../update/update_sheet.dart' show checkForUpdates;
+import '../windchat/windchat_login_page.dart';
 import 'chat_rows.dart';
 import 'chat_rows_cache.dart';
 import 'media/media_paths.dart';
@@ -1473,6 +1476,9 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
     final s = ref.read(chatProvider(widget.sessionId));
     if (s.running) return null;
     final code = notice.failure?.code ?? '';
+    if (_isManagedAuthFailure(s, notice)) {
+      return (label: appL10n.chatSignInAgain, onPressed: () => unawaited(_recoverManagedAuth(notice)));
+    }
     final refused = notice.kind == 'error' && (modelRefusalCodes.contains(code) || code == 'CONTEXT_WINDOW_EXCEEDED');
     final repeatable = switch (notice.kind) {
       // 换个说法、再发一次都没用的:Key、余额、账号额度、模型本身用不了。
@@ -1493,12 +1499,36 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
       return widget.onSwitchModel == null ? null : (label: appL10n.chatSwitchModel, onPressed: _switchModel);
     }
     if (s.pending.isNotEmpty) return null;
-    final turn = s.turns.where((turn) => turn.endSeq == notice.seq).firstOrNull;
+    final failedInput = _failedPrompt(s, notice);
+    if (failedInput == null) return null;
+    final chat = ref.read(chatProvider(widget.sessionId).notifier);
+    if (notice.kind == 'error' &&
+        !failedInput.worked &&
+        failedInput.prompt.images.isEmpty &&
+        failedInput.prompt.files.isEmpty &&
+        failedInput.prompt.text.trim().isNotEmpty) {
+      final text = failedInput.prompt.text;
+      return (label: appL10n.commonRetry, onPressed: () => chat.send(text));
+    }
+    return (label: appL10n.commonContinue, onPressed: () => chat.send(appL10n.commonContinue));
+  }
+
+  bool _isManagedAuthFailure(ChatState state, NoticeChatItem notice) {
+    final code = notice.failure?.code;
+    return notice.kind == 'error' &&
+        state.model?.provider == windChatManagedProviderRoute &&
+        const {'AUTH', 'INVALID_CREDENTIAL'}.contains(code);
+  }
+
+  ({UserChatItem prompt, bool worked})? _failedPrompt(ChatState state, NoticeChatItem notice) {
+    final at = state.items.lastIndexOf(notice);
+    if (at < 0) return null;
+    final turn = state.turns.where((turn) => turn.endSeq == notice.seq).firstOrNull;
     if (turn == null) return null;
     UserChatItem? prompt;
     var worked = false;
     for (var i = at - 1; i >= 0 && prompt == null; i--) {
-      final item = s.items[i];
+      final item = state.items[i];
       if (item is NoticeChatItem && item.kind != 'retry') break;
       if (item is UserChatItem && item.seq < turn.startSeq) break;
       switch (item) {
@@ -1512,17 +1542,53 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
           break;
       }
     }
-    if (prompt == null) return null;
-    final chat = ref.read(chatProvider(widget.sessionId).notifier);
-    if (notice.kind == 'error' &&
-        !worked &&
-        prompt.images.isEmpty &&
-        prompt.files.isEmpty &&
-        prompt.text.trim().isNotEmpty) {
-      final text = prompt.text;
-      return (label: appL10n.commonRetry, onPressed: () => chat.send(text));
+    return prompt == null ? null : (prompt: prompt, worked: worked);
+  }
+
+  /// Recover a failed managed-model turn without making the person understand
+  /// access-token rotation. Refresh and resync first; only open the real login
+  /// page when Auth says the refresh token itself is no longer valid.
+  Future<void> _recoverManagedAuth(NoticeChatItem notice) async {
+    final sessionId = widget.sessionId;
+    final auth = ref.read(windChatAuthProvider.notifier);
+    String? token;
+    try {
+      token = await auth.validAccessToken(forceRefresh: true);
+    } on WindChatAuthException {
+      if (!mounted) return;
+      _showChatNotice(appL10n.chatErrModelConnection);
+      return;
     }
-    return (label: appL10n.commonContinue, onPressed: () => chat.send(appL10n.commonContinue));
+    if (token == null || token.isEmpty) {
+      if (!mounted) return;
+      final signedIn = await Navigator.of(context)
+          .push<bool>(MaterialPageRoute(builder: (_) => const WindChatLoginPage()));
+      if (signedIn != true || !mounted) return;
+    }
+
+    await ref.read(mobileModelAccessProvider.notifier).refreshIfNeeded(force: true);
+    if (!mounted) return;
+    final access = ref.read(mobileModelAccessProvider).value;
+    if (access?.phase == MobileModelPhase.failed) {
+      _showChatNotice(access?.error ?? appL10n.chatErrModelConnection);
+      return;
+    }
+
+    final state = ref.read(chatProvider(sessionId));
+    if (state.running) return;
+    final failedInput = _failedPrompt(state, notice);
+    if (failedInput == null) return;
+    final retryOriginal =
+        !failedInput.worked &&
+        failedInput.prompt.images.isEmpty &&
+        failedInput.prompt.files.isEmpty &&
+        failedInput.prompt.text.trim().isNotEmpty;
+    final text = retryOriginal ? failedInput.prompt.text : appL10n.commonContinue;
+    unawaited(ref.read(chatProvider(sessionId).notifier).send(text));
+  }
+
+  void _showChatNotice(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), persist: false));
   }
 
   Widget _rowWidget(ChatRow row) {
@@ -1592,7 +1658,11 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
         buildRow: _rowWidget,
         gapBefore: (r, prev) => _gapBefore(r, prev, _builtShapes),
       ),
-      NoticeRowData(:final item) => NoticeRow(item: item, action: _noticeAction(item)),
+      NoticeRowData(:final item) => NoticeRow(
+        item: item,
+        action: _noticeAction(item),
+        managedAccount: _isManagedAuthFailure(ref.read(chatProvider(widget.sessionId)), item),
+      ),
       ChangeCardRow(:final files) => ChangeCard(files: files),
       ArtifactCardRow(:final group) => ArtifactCard(sessionId: widget.sessionId, group: group),
       CommandNoticeRow(:final notice) => CommandRow(notice: notice),
