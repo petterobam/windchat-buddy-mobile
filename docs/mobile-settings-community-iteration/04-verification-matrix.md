@@ -21,7 +21,8 @@
 | iOS runtime | 内置图像/视频进入 composed runtime | `prepare-engine.sh` 产出 `ios-2d319c3019d939d27378e944`；Simulator/TestFlight payload 均通过 | 通过，16 个文件 |
 | iOS runtime | 缺 bundle 或 DSH dependency 时拒绝归档 | `python3 -B tooling/ios/test-engine-payload.py -v` | 通过，5 项 |
 | iOS TestFlight | 0.1.11 上传与测试组 | build `2030496621` 已加入 `Wind Buddy Internal`，状态 `VALID` | 通过 |
-| iOS 本机 UI | Simulator integration runner | `ios_local_ui_check.dart` 当前调试连接失败 | 未完成，不作为通过证据 |
+| iOS 本机启动 | 正常 Simulator Debug app | `app-check.mjs --mode launch`：30 秒后存活、startup trace 完成 | 通过 |
+| iOS 本机 UI | Simulator integration runner | `ios_local_ui_check.dart` 当前调试连接不稳定 | 未完成，不作为通过证据 |
 | Mobile | 自动配置状态与模型元数据 | `flutter test test/windchat/mobile_product_state_test.dart` | 通过，13 项 |
 | Mobile | Access token 到期刷新与 refresh token 失效分类 | `flutter test test/windchat/windchat_auth_test.dart` | 通过，9 项 |
 | Mobile | 有风账号失效卡与快速登录入口 | `flutter test test/windchat/windchat_account_card_test.dart` | 通过，1 项 |
