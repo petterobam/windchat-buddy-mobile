@@ -39,3 +39,14 @@
 - 修复 WebRTC capability 抖动。
 - 落地 SQLite 本地缓存和增量同步。
 - 真机回归同 Wi-Fi、蜂窝、网络切换和 Host 睡眠。
+
+## 2026-12-12：连接回退时延收敛
+
+- Buddy Remote 的 WebRTC fallback 预算从 12 秒降为 5 秒；无 TURN 的 direct-only 预算从 3 秒降为 2.5 秒。
+- Mobile 的 direct 失败 cooldown 从 45 秒降为 15 秒，TURN 失败 cooldown 降为 30 秒。
+- Buddy Remote 新增安全 connection lifecycle 日志：
+  - `ws_connect_requested`
+  - `ws_connect_accepted`
+  - `ws_secure_handshake`
+  - `ws_transport_selected`
+- 目标：直连失败时更快回到可用 Relay，同时保留后续重新尝试 LAN/P2P/TURN 的机会。

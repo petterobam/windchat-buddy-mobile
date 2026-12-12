@@ -450,6 +450,8 @@ class RemoteAccount {
   final Map<String, DateTime> _directCooldown = {};
   final Map<String, DateTime> _turnCooldown = {};
   final Map<String, String> _networkHints = {};
+  static const _directFailureCooldown = Duration(seconds: 15);
+  static const _turnFailureCooldown = Duration(seconds: 30);
   final StreamController<RemoteConnectionState> _connectionStates = StreamController.broadcast();
 
   String get _identityKey => 'dsh_remote.v1.$_scope.identity';
@@ -1330,13 +1332,13 @@ class RemoteAccount {
     unawaited(
       rpc.done.then((reason) {
         if (!reason.retryable || reason.code == 'CLIENT_CLOSED') return;
-        final until = DateTime.now().add(const Duration(seconds: 45));
+        final until = DateTime.now().add(_directFailureCooldown);
         switch (transport is WebRtcTransport ? transport.actualMode ?? transport.mode : transport.mode) {
           case RemoteTransportMode.lan || RemoteTransportMode.p2p:
             _directCooldown[host.id] = until;
           case RemoteTransportMode.turn:
-            _directCooldown[host.id] = until;
-            _turnCooldown[host.id] = until;
+            _directCooldown[host.id] = DateTime.now().add(_directFailureCooldown);
+            _turnCooldown[host.id] = DateTime.now().add(_turnFailureCooldown);
           case RemoteTransportMode.relay:
             break;
         }
@@ -1535,7 +1537,7 @@ class RemoteAccount {
           reason = error.timedOut
               ? RemoteNetworkFallbackReason.directTimeout
               : RemoteNetworkFallbackReason.directFailed;
-          _directCooldown[hostId] = DateTime.now().add(const Duration(seconds: 45));
+          _directCooldown[hostId] = DateTime.now().add(_directFailureCooldown);
           _notifyFallback(reason);
         }
       }
@@ -1571,7 +1573,7 @@ class RemoteAccount {
           } else {
             reason = error.timedOut ? RemoteNetworkFallbackReason.turnTimeout : RemoteNetworkFallbackReason.turnFailed;
           }
-          _turnCooldown[hostId] = DateTime.now().add(const Duration(seconds: 45));
+          _turnCooldown[hostId] = DateTime.now().add(_turnFailureCooldown);
           // Missing credentials should not duplicate the direct-stage reason.
           if (!error.turnUnavailable || !directFailed) {
             _notifyFallback(reason);
