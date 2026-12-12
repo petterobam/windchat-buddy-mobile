@@ -28,6 +28,19 @@ idle
 4. 只有在 direct DataChannel + Noise 握手 + 健康探针都成功后，才进入 `direct_active`。
 5. direct 路径连续失败或 RTT/丢包恶化时，立即回到 `relay_ready`，不重建整个业务连接。
 
+当前 Mobile 已接入 Host 的 `remote.transport.upgrade.v1`：
+
+```text
+Relay Control + Relay Data
+  -> 同一 Noise session 的 in-band WebRTC offer/activate
+  -> LAN / P2P / TURN DataChannel
+  -> 旧 Relay 帧与新 DataChannel 帧按 Noise counter 重排
+```
+
+切换使用两阶段 `activate` + `drain`，不重新握手、不重新打开业务 RPC；旧 Relay 在
+切换期间保留，避免迟到的密文帧被丢弃。Host 未声明 upgrade capability 时仍保持
+原来的 Relay 兼容路径。
+
 ## 3. 各阶段时限
 
 | 阶段 | 目标 | 最迟 |
@@ -55,10 +68,11 @@ idle
 
 ### Phase A：现有 WebRTC host candidate
 
-短期继续使用 WebRTC 的 host candidate，但：
+当前第一版使用同一 Noise session 的 in-band WebRTC DataChannel upgrade：
 
-- 首轮只使用 STUN/direct，不使用 TURN candidate。
-- 把 LAN 探测窗口缩短到 800–1500 ms。
+- Relay 先可用，后台再发起 direct upgrade；不阻塞首屏。
+- 首轮使用 STUN/direct candidate，TURN 作为下一层；Host 负责验证最终路径 tier。
+- LAN 探测不进入业务连接失败状态。
 - 若检测到相同私有网段，提高 host candidate 优先级。
 - 直连失败不进入 45 秒全局 cooldown，只记录该网络指纹的短期失败。
 
@@ -112,6 +126,7 @@ direct_active -> relay_ready
 ## 7. 重试与 cooldown
 
 - 删除全局 45 秒“跳过直连”逻辑。
+- 当前 direct 失败 cooldown 已降为 15 秒，TURN 为 30 秒；network hint 变化会清空。
 - 使用网络指纹：
 
 ```text
@@ -131,20 +146,20 @@ wifi SSID hash + local CIDR + host id + path
 
 ## 9. 关键改动点
 
-### Buddy Remote
+### Buddy Remote（已完成第一批）
 
 - 扩展安全日志：`frameType`、`issueCode`、`issuePath`。
 - 增加 connection lifecycle event 日志：connect.request / incoming / accepted / transport.selected / handshake / ready。
 - 对协议错误回报稳定的 error code，避免泛化成 `INVALID_MESSAGE`。
 
-### Host 插件
+### Host 插件（Host 已提供 upgrade capability）
 
 - 保持 Relay Control 长连接和 heartbeat。
 - 直连 DataChannel 与 Control 独立管理。
 - 增加 LAN endpoint 发布和增量同步能力。
 
-### Mobile
+### Mobile（已完成 Relay-first + in-band upgrade 第一批）
 
-- 修复 WebRTC capability 初始化时序，避免 backend 持有过期的 null connector。
-- 将 direct 探测变成后台升级。
+- 启动时预热 WebRTC factory，避免初始化耗时占用首次探测预算。
+- Relay 连接成功后后台调用 `remote.transport.upgrade.v1`。
 - 展示当前路径和 fallback reason，但不要用错误弹窗打断已可用 Relay。

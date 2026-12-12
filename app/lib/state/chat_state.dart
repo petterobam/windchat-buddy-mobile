@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../diagnostics/app_error_log.dart';
 import '../l10n/l10n.dart';
 import '../usage/usage_stats.dart';
+import '../remote/remote_chat_cache.dart';
 import 'attachments.dart';
 import 'chat_error_text.dart';
 import 'connection_state.dart';
@@ -470,6 +471,7 @@ class ChatController extends Notifier<ChatState> {
   StreamSubscription<DshEvent>? _sub;
   StreamSubscription<DshConnectionState>? _states;
   Timer? _flush;
+  Timer? _cacheSave;
   Timer? _stopTimeout;
   _ChatOperation? _stoppingOperation;
   bool _dirty = false;
@@ -508,6 +510,8 @@ class ChatController extends Notifier<ChatState> {
   MuxGeneration? _snapshotGeneration;
   bool _synchronized = false;
   bool _watchEnded = false;
+  String? _cacheHostId;
+  String? _cacheHydratedFor;
   Completer<bool> _syncReady = Completer<bool>();
   Future<bool>? _resyncFuture;
   Object? _resyncOwner;
@@ -572,6 +576,16 @@ class ChatController extends Notifier<ChatState> {
     // rebuild may reuse this Notifier for an identically named session there.
     // Reconnecting to the same Host keeps the existing conversation consent.
     final host = ref.watch(activeHostProvider);
+    final cacheHostId = host.kind == HostKind.relay ? host.id : null;
+    if (_cacheHostId != cacheHostId) {
+      _cacheHostId = cacheHostId;
+      _cacheHydratedFor = null;
+    }
+    final cacheKey = cacheHostId == null ? null : '$cacheHostId\u0000$sessionId';
+    if (cacheKey != null && _cacheHydratedFor != cacheKey) {
+      _cacheHydratedFor = cacheKey;
+      unawaited(_hydrateFromCache(cacheHostId!));
+    }
     if (_approvalHost != host) {
       // These requests belong to the previous Host, even if the new Host has
       // the same session id. A new watch replays its own mux's pending requests.
@@ -621,6 +635,8 @@ class ChatController extends Notifier<ChatState> {
       release?.cancel();
       _flush?.cancel();
       _flush = null;
+      _cacheSave?.cancel();
+      _cacheSave = null;
       _stopTimeout?.cancel();
       _awayTimer?.cancel();
       unawaited(_sub?.cancel());
@@ -651,6 +667,63 @@ class ChatController extends Notifier<ChatState> {
       }
     });
     return _retained(loading: _transcript.items.isEmpty);
+  }
+
+  Future<void> _hydrateFromCache(String hostId) async {
+    try {
+      final cache = await ref.read(remoteChatCacheProvider.future);
+      final snapshot = await cache.read(hostId, sessionId);
+      if (!ref.mounted || _cacheHostId != hostId || snapshot == null || _synchronized || _transcript.items.isNotEmpty) {
+        return;
+      }
+      final events = snapshot.decodeEvents().where((event) => event.seq >= 0).toList(growable: false)
+        ..sort((a, b) => a.seq.compareTo(b.seq));
+      if (events.isEmpty) return;
+      final header =
+          snapshot.decodeHeader() ??
+          SessionHeader(id: sessionId, version: 4, createdAt: snapshot.savedAt, isSeeded: false);
+      _transcript.apply(
+        SessionSnapshotEvent(
+          sessionId: sessionId,
+          header: header,
+          cursor: snapshot.cursor,
+          events: events,
+          hasMore: snapshot.hasMore,
+          projections: snapshot.decodeProjections(),
+          assistantRevision: null,
+        ),
+      );
+      if (ref.mounted && _cacheHostId == hostId) state = _retained(loading: false);
+    } on Object {
+      // Cache is an optimization. A bad file, missing key or unavailable
+      // application-support directory must never block the live connection.
+    }
+  }
+
+  void _scheduleCacheSave() {
+    final hostId = _cacheHostId;
+    if (hostId == null || _transcript.events.isEmpty) return;
+    _cacheSave?.cancel();
+    _cacheSave = Timer(const Duration(milliseconds: 350), () => unawaited(_saveCache(hostId)));
+  }
+
+  Future<void> _saveCache(String hostId) async {
+    if (!ref.mounted || _cacheHostId != hostId || _transcript.events.isEmpty) return;
+    try {
+      final snapshot = RemoteChatSnapshot.create(
+        hostId: hostId,
+        sessionId: sessionId,
+        cursor: _transcript.cursor,
+        hasMore: _transcript.hasMoreHistory,
+        events: _transcript.events,
+        projections: _transcript.projections,
+        header: _transcript.header,
+      );
+      final cache = await ref.read(remoteChatCacheProvider.future);
+      if (ref.mounted && _cacheHostId == hostId) await cache.write(snapshot);
+    } on Object {
+      // Retaining the live transcript is more important than cache I/O.
+    }
   }
 
   /// How long the app may be out of sight before a running conversation on a
@@ -912,9 +985,11 @@ class ChatController extends Notifier<ChatState> {
               _synchronized = true;
               // One publication: no ready state containing the old inbox.
               _publish(freshSnapshot: true);
+              _scheduleCacheSave();
               if (!_syncReady.isCompleted) _syncReady.complete(true);
               _activateInteraction();
             } else if (changed) {
+              if (event is SessionLogEvent) _scheduleCacheSave();
               _schedule();
             }
           },
@@ -1784,6 +1859,7 @@ class ChatController extends Notifier<ChatState> {
     void done() {
       if (!settled.isCompleted) settled.complete();
     }
+
     final unlisten = listenSelf((_, next) {
       if (!next.stopping) done();
     });
@@ -1842,6 +1918,7 @@ class ChatController extends Notifier<ChatState> {
       undispose();
       lease.close();
     }
+
     void check() {
       scheduled = false;
       if (closed) return;
@@ -1850,13 +1927,14 @@ class ChatController extends Notifier<ChatState> {
         return;
       }
       if (!state.controlReady) return;
-      final echo = events.whereType<UserMessageEvent>().where(
-        (e) => e.isHumanPrompt && !e.message.source.raw.containsKey('principal') && e.requestId == requestId,
-      ).firstOrNull;
+      final echo = events
+          .whereType<UserMessageEvent>()
+          .where((e) => e.isHumanPrompt && !e.message.source.raw.containsKey('principal') && e.requestId == requestId)
+          .firstOrNull;
       if (echo != null) {
-        final turn = state.turns.reversed.where(
-          (t) => t.startSeq <= echo.seq && (t.endSeq == null || echo.seq <= t.endSeq!),
-        ).firstOrNull;
+        final turn = state.turns.reversed
+            .where((t) => t.startSeq <= echo.seq && (t.endSeq == null || echo.seq <= t.endSeq!))
+            .firstOrNull;
         if (turn == null) return;
         if (turn.running && state.runningTurn?.turn == turn.turn && !state.stopping) {
           unawaited(_stop(_ChatOperation(owner, client, _syncScope), failure: appL10n.stateChatStopFailed));
@@ -1871,11 +1949,14 @@ class ChatController extends Notifier<ChatState> {
       }
       if (pending != null && pending.inboxId != null && pending.inboxId != lastSlot) {
         lastSlot = pending.inboxId;
-        unawaited(withdrawQueued(pending).then((ok) {
-          if (ok) close(); // A concurrent claim will instead arrive as an echo.
-        }));
+        unawaited(
+          withdrawQueued(pending).then((ok) {
+            if (ok) close(); // A concurrent claim will instead arrive as an echo.
+          }),
+        );
       }
     }
+
     unlisten = listenSelf((_, _) {
       if (!scheduled && !closed) {
         scheduled = true;
@@ -2257,6 +2338,7 @@ class ChatController extends Notifier<ChatState> {
       _historyRead = null;
       state = state.copyWith(loadingOlder: false);
       _publish();
+      _scheduleCacheSave();
     } catch (e) {
       if (!current()) return;
       _historyRead = null;

@@ -29,6 +29,7 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     remote.RemoteAccount? account,
     this.peerConnector,
     bool direct = true,
+    this.relayFirst = false,
     Future<RemoteNetworkRoute> Function()? resolveNetworkRoute,
     this._loadCompactHistory,
     this.pairingGrantProvider,
@@ -45,6 +46,7 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
              },
              platform: 'dsh-app-android',
              clientVersion: clientVersion,
+             relayFirst: relayFirst,
              onDirectFallback: (_) => debugPrint('[dsh-remote] automatic transport fallback'),
            ) {
     this.direct = direct;
@@ -62,6 +64,10 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
 
   /// The WebRTC stack [direct] connections use.
   final remote.RemotePeerConnector? peerConnector;
+
+  /// Return a usable Relay connection first, then let the Host's in-band
+  /// transport upgrade promote the same Noise session to LAN/P2P/TURN.
+  final bool relayFirst;
 
   /// Applies from the next (re)connect.
   set direct(bool enabled) => account.peerConnector = enabled ? peerConnector : null;
@@ -220,14 +226,10 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
   RelayPath? pathOf(DshClient client) {
     final session = client.remoteCarrier?.session;
     if (session == null || session.isClosed) return null;
+    final current = _path(session.transport);
+    if (current != null) return current;
     if (session.networkDiagnostics case final snapshot?) return _network(snapshot).path;
-    return switch (session.transport) {
-      'lan' => RelayPath.lan,
-      'p2p' => RelayPath.p2p,
-      'turn' => RelayPath.turn,
-      'relay' => RelayPath.relay,
-      _ => null,
-    };
+    return null;
   }
 
   @override
@@ -235,7 +237,7 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     final session = client.remoteCarrier?.session;
     final snapshot = session?.networkDiagnostics;
     if (session == null || session.isClosed || snapshot == null) return null;
-    final value = _network(snapshot);
+    final value = _network(snapshot, path: _path(session.transport));
     if (_loggedSessions[session] != true) {
       _loggedSessions[session] = true;
       _logNetwork(value);
@@ -265,34 +267,45 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     );
   }
 
-  static RemoteNetworkStatus _network(remote.RemoteNetworkDiagnostics snapshot) => RemoteNetworkStatus(
-    path: switch (snapshot.transportMode) {
-      remote.RemoteTransportMode.lan => RelayPath.lan,
-      remote.RemoteTransportMode.p2p => RelayPath.p2p,
-      remote.RemoteTransportMode.turn => RelayPath.turn,
-      remote.RemoteTransportMode.relay => RelayPath.relay,
-      null => null,
-    },
-    connectDuration: snapshot.connectionDuration,
-    roundTripTime: snapshot.roundTripTime,
-    fallbackReason: snapshot.fallbackReason?.name,
-    observedAt: snapshot.observedAt,
-    localIpVersion: switch (snapshot.peerNetwork?.localIpVersion) {
-      remote.RemoteIpVersion.ipv4 => NetworkIpVersion.ipv4,
-      remote.RemoteIpVersion.ipv6 => NetworkIpVersion.ipv6,
-      null => null,
-    },
-    remoteIpVersion: switch (snapshot.peerNetwork?.remoteIpVersion) {
-      remote.RemoteIpVersion.ipv4 => NetworkIpVersion.ipv4,
-      remote.RemoteIpVersion.ipv6 => NetworkIpVersion.ipv6,
-      null => null,
-    },
-    iceProtocol: switch (snapshot.peerNetwork?.protocol) {
-      remote.RemoteIceProtocol.udp => NetworkIceProtocol.udp,
-      remote.RemoteIceProtocol.tcp => NetworkIceProtocol.tcp,
-      null => null,
-    },
-  );
+  static RelayPath? _path(String transport) => switch (transport) {
+    'lan' => RelayPath.lan,
+    'p2p' => RelayPath.p2p,
+    'turn' => RelayPath.turn,
+    'relay' => RelayPath.relay,
+    _ => null,
+  };
+
+  static RemoteNetworkStatus _network(remote.RemoteNetworkDiagnostics snapshot, {RelayPath? path}) =>
+      RemoteNetworkStatus(
+        path:
+            path ??
+            switch (snapshot.transportMode) {
+              remote.RemoteTransportMode.lan => RelayPath.lan,
+              remote.RemoteTransportMode.p2p => RelayPath.p2p,
+              remote.RemoteTransportMode.turn => RelayPath.turn,
+              remote.RemoteTransportMode.relay => RelayPath.relay,
+              null => null,
+            },
+        connectDuration: snapshot.connectionDuration,
+        roundTripTime: snapshot.roundTripTime,
+        fallbackReason: snapshot.fallbackReason?.name,
+        observedAt: snapshot.observedAt,
+        localIpVersion: switch (snapshot.peerNetwork?.localIpVersion) {
+          remote.RemoteIpVersion.ipv4 => NetworkIpVersion.ipv4,
+          remote.RemoteIpVersion.ipv6 => NetworkIpVersion.ipv6,
+          null => null,
+        },
+        remoteIpVersion: switch (snapshot.peerNetwork?.remoteIpVersion) {
+          remote.RemoteIpVersion.ipv4 => NetworkIpVersion.ipv4,
+          remote.RemoteIpVersion.ipv6 => NetworkIpVersion.ipv6,
+          null => null,
+        },
+        iceProtocol: switch (snapshot.peerNetwork?.protocol) {
+          remote.RemoteIceProtocol.udp => NetworkIceProtocol.udp,
+          remote.RemoteIceProtocol.tcp => NetworkIceProtocol.tcp,
+          null => null,
+        },
+      );
 
   @override
   Future<DshClient> connectHost(RelayHost host, {RelayStateCallback? onState}) => _map(() async {

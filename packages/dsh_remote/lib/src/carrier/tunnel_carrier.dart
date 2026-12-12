@@ -15,6 +15,7 @@ import 'dart:typed_data';
 import 'package:dsh_client/dsh_client.dart';
 
 import '../channel/rpc_client.dart';
+import '../channel/transport_upgrade_client.dart';
 import '../state.dart';
 import '../transport/transport.dart';
 import '../util/bytes.dart';
@@ -147,10 +148,11 @@ class RemoteHostSession {
     required this.capabilities,
     this.workspaceTypes,
     this.harnessVersion,
-    this.transport = 'relay',
+    String transport = 'relay',
     this.networkDiagnostics,
     this.inspectNetwork,
-  });
+    this.upgrader,
+  }) : _initialTransport = transport;
 
   final RemoteRpcClient rpc;
 
@@ -162,19 +164,26 @@ class RemoteHostSession {
 
   /// Fresh authorized descriptor for this connection, never a cached listing.
   final String? harnessVersion;
-  final String transport;
+  final String _initialTransport;
+
+  /// Current data-plane label, including a live WebRTC upgrade.
+  String get transport => upgrader?.mode.name ?? _initialTransport;
 
   /// Initial payload-free snapshot; [inspectNetwork] refreshes native stats
   /// on demand without sending a health probe or starting a polling timer.
   final RemoteNetworkDiagnostics? networkDiagnostics;
   final Future<RemoteNetworkDiagnostics> Function()? inspectNetwork;
+  final RemoteTransportUpgrader? upgrader;
 
   bool get supportsTransfer => capabilities.contains('harness.remote.transfer.v1');
   bool get supportsStreamTransfer => capabilities.contains('harness.remote.stream.transfer.v1');
 
   bool get isClosed => rpc.isClosed;
 
-  Future<void> close() => rpc.close();
+  Future<void> close() async {
+    await upgrader?.close();
+    await rpc.close();
+  }
 }
 
 /// Opens a [RemoteHostSession]; throws [RemoteConnectException].

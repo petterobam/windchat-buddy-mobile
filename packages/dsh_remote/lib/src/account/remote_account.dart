@@ -14,6 +14,7 @@ import 'package:dsh_client/dsh_client.dart';
 import '../carrier/tunnel_carrier.dart';
 import '../channel/rpc_client.dart';
 import '../channel/secure_channel.dart';
+import '../channel/transport_upgrade_client.dart';
 import '../crypto/noise_ik.dart';
 import '../protocol/control.dart' show maxRemoteCapabilityEntries;
 import '../pairing/device_pairing.dart';
@@ -382,6 +383,9 @@ class RemoteAccount {
     this.compactHistory = false,
     this.directTimeout = const Duration(seconds: 8),
     this.iceServersTimeout = const Duration(seconds: 10),
+    this.relayFirst = false,
+    this.upgradeDirect = true,
+    this.directUpgradeDelay = const Duration(milliseconds: 900),
   }) : serverUrl = normalizeServerUrl(serverUrl ?? defaultRemoteServer),
        _secrets = secrets,
        _socketConnector = socketConnector {
@@ -432,6 +436,18 @@ class RemoteAccount {
   /// Budget for each connection's fresh STUN/TURN credential request,
   /// separate from the DataChannel negotiation deadline.
   final Duration iceServersTimeout;
+
+  /// Start a connection on Relay without waiting for a direct ICE probe. The
+  /// live transport upgrader then promotes the same Noise session to LAN/P2P/
+  /// TURN without reopening business streams.
+  final bool relayFirst;
+
+  /// Allow a Relay connection to be promoted in-band after it is usable.
+  final bool upgradeDirect;
+
+  /// Give the UI a short moment to render the Relay-ready state before the
+  /// background direct upgrade starts.
+  final Duration directUpgradeDelay;
   late final RemoteServerApi api;
   final SecretStore _secrets;
   final ControlSocketConnector? _socketConnector;
@@ -1196,10 +1212,12 @@ class RemoteAccount {
     final previous = _active;
     _active = null;
     await previous?.close();
+    final policy = _TransportPolicy(relayFirst);
     late final RemoteTunnelCarrier carrier;
     carrier = RemoteTunnelCarrier(
       hostId: host.id,
-      open: (last) => _openHostSession(host, last, confirmNewHost, historyMode, () => carrier.isClosed, carrier.states),
+      open: (last) =>
+          _openHostSession(host, last, confirmNewHost, historyMode, policy, () => carrier.isClosed, carrier.states),
       healthInterval: healthInterval,
       healthTimeout: healthTimeout,
       tracer: tracer,
@@ -1224,6 +1242,7 @@ class RemoteAccount {
     try {
       final outcome = await Future.any<Object?>([ready, failFast.future]);
       if (outcome is RemoteFailure) throw RemoteConnectException(outcome);
+      _scheduleDirectUpgrade(active, policy);
       return client;
     } on Object catch (error) {
       ready.ignore();
@@ -1242,16 +1261,27 @@ class RemoteAccount {
     }
   }
 
+  void _scheduleDirectUpgrade(_ActiveConnection active, _TransportPolicy policy) {
+    if (!upgradeDirect || peerConnector == null || !policy.relayFirst) return;
+    Future<void>.delayed(directUpgradeDelay, () async {
+      if (!identical(_active, active) || active.carrier.isClosed) return;
+      final session = active.carrier.session;
+      if (session == null || session.isClosed || session.transport != 'relay') return;
+      await session.upgrader?.upgrade();
+    });
+  }
+
   Future<RemoteHostSession> _openHostSession(
     RemoteHost host,
     RemoteFailure? previous,
     HostTrustPrompt? confirm,
     _HistoryMode historyMode,
+    _TransportPolicy policy,
     bool Function() isCancelled,
     Stream<RemoteConnectionState> ownerStates,
   ) async {
     try {
-      return await _openHostSessionOnce(host, previous, confirm, historyMode, isCancelled, ownerStates);
+      return await _openHostSessionOnce(host, previous, confirm, historyMode, policy, isCancelled, ownerStates);
     } on RemoteConnectException {
       rethrow;
     } on Object catch (error) {
@@ -1264,6 +1294,7 @@ class RemoteAccount {
     RemoteFailure? previous,
     HostTrustPrompt? confirm,
     _HistoryMode historyMode,
+    _TransportPolicy policy,
     bool Function() isCancelled,
     Stream<RemoteConnectionState> ownerStates,
   ) async {
@@ -1299,13 +1330,14 @@ class RemoteAccount {
 
     // 2. Data plane: direct when enabled and negotiated, else the Relay
     // (refresh once when the token is refused).
+    final useRelayFirst = policy.consumeRelayFirst();
     _TransportSelection selection;
     try {
-      selection = await _connectTransport(token, host.id, isCancelled);
+      selection = await _connectTransport(token, host.id, isCancelled, relayFirst: useRelayFirst);
     } on RemoteTransportException catch (error) {
       if (error.code != 'AUTH_INVALID' && error.code != 'TOKEN_EXPIRED') rethrow;
       token = await accessToken(forceRefresh: true);
-      selection = await _connectTransport(token, host.id, isCancelled);
+      selection = await _connectTransport(token, host.id, isCancelled, relayFirst: useRelayFirst);
     }
     final transport = selection.transport;
     if (isCancelled()) {
@@ -1333,7 +1365,7 @@ class RemoteAccount {
       rpc.done.then((reason) {
         if (!reason.retryable || reason.code == 'CLIENT_CLOSED') return;
         final until = DateTime.now().add(_directFailureCooldown);
-        switch (transport is WebRtcTransport ? transport.actualMode ?? transport.mode : transport.mode) {
+        switch (channel.mode) {
           case RemoteTransportMode.lan || RemoteTransportMode.p2p:
             _directCooldown[host.id] = until;
           case RemoteTransportMode.turn:
@@ -1419,9 +1451,29 @@ class RemoteAccount {
         }
       }
       historyMode.negotiated = compact;
+      final upgrade =
+          transport.mode == RemoteTransportMode.relay &&
+              peerConnector != null &&
+              capabilities.contains('remote.transport.upgrade.v1')
+          ? RemoteTransportUpgrader(
+              rpc: rpc,
+              channel: channel,
+              connector: peerConnector!,
+              connectionId: channel.info.connectionId,
+              fetchIceServers: () async {
+                try {
+                  return await api.turnCredentials(token, channel.info.connectionId);
+                } on RemoteApiException catch (error) {
+                  if (!error.isAuthFailure) rethrow;
+                  token = await accessToken(forceRefresh: true);
+                  return api.turnCredentials(token, channel.info.connectionId);
+                }
+              },
+            )
+          : null;
       setup.stop();
       RemoteNetworkDiagnostics snapshot() => RemoteNetworkDiagnostics(
-        transportMode: transport is WebRtcTransport ? transport.actualMode : transport.mode,
+        transportMode: upgrade?.mode ?? (transport is WebRtcTransport ? transport.actualMode : transport.mode),
         connectionDuration: setup.elapsed,
         roundTripTime: transport is WebRtcTransport ? transport.roundTripTime : null,
         peerNetwork: transport is WebRtcTransport ? transport.peerNetwork : null,
@@ -1445,6 +1497,7 @@ class RemoteAccount {
           if (transport is WebRtcTransport) await transport.inspectNetwork();
           return snapshot();
         },
+        upgrader: upgrade,
       );
     } on RemoteRpcException catch (error) {
       final closed = channel.closedReason;
@@ -1475,8 +1528,13 @@ class RemoteAccount {
   /// Tries LAN/P2P, then TURN on a fresh tunnel (the Host accepts one offer per
   /// tunnel). An unopened RTC failure can select Relay on that same tunnel.
   /// Noise starts only after selection. Recent failures skip the bad path
-  /// for 45 seconds; a changed native network hint clears that cooldown.
-  Future<_TransportSelection> _connectTransport(String token, String hostId, bool Function() isCancelled) async {
+  /// for 15 seconds; a changed native network hint clears that cooldown.
+  Future<_TransportSelection> _connectTransport(
+    String token,
+    String hostId,
+    bool Function() isCancelled, {
+    bool relayFirst = false,
+  }) async {
     final connector = peerConnector;
     if (connector == null) {
       return _TransportSelection(
@@ -1508,6 +1566,15 @@ class RemoteAccount {
     // TURN refetches credentials for its new connectionId; a failed direct
     // lookup must not suppress that separately authorized attempt.
     Future<List<RemoteIceServer>> fetchIce(String id) => api.turnCredentials(token, id);
+
+    if (relayFirst) {
+      final control = await _connectRelay(token, hostId, direct: true, preferred: preferred, isCancelled: isCancelled);
+      // Keeping direct capabilities in connect.request authorizes the Host's
+      // in-band upgrade and the TURN credential request, while selecting Relay
+      // immediately makes the connection usable without waiting for ICE.
+      if (control.directTransports.isNotEmpty) await control.selectRelay();
+      return _TransportSelection(control, null);
+    }
 
     if (!wantDirect && !wantTurn) {
       return _TransportSelection(await _connectRelay(token, hostId, isCancelled: isCancelled), reason);
@@ -1732,6 +1799,19 @@ class _HistoryMode {
 
   final bool requested;
   bool? negotiated;
+}
+
+class _TransportPolicy {
+  _TransportPolicy(this.relayFirst);
+
+  final bool relayFirst;
+  bool _used = false;
+
+  bool consumeRelayFirst() {
+    if (_used) return false;
+    _used = true;
+    return relayFirst;
+  }
 }
 
 class _ActiveConnection {

@@ -11,6 +11,7 @@ import '../crypto/noise_ik.dart';
 import '../protocol/control.dart';
 import '../protocol/messages.dart';
 import '../transport/transport.dart';
+import '../transport/upgrade_sequence.dart';
 
 /// Why a secure channel ended.
 class SecureChannelClosed {
@@ -47,7 +48,16 @@ class SecureChannelException implements Exception {
 ///   any duplicate, gap, reorder, forgery or framing error closes the
 ///   channel (fail closed). There is no rekey (upstream roadmap).
 class SecureChannel {
-  SecureChannel._(this._transport, this._noise);
+  SecureChannel._(this._inner, this._noise) {
+    _reorder = SequencedCiphertextReorderBuffer(
+      onGapTimeout: (missingCounter) => _fail(
+        SecureChannelClosed(
+          'SECURE_CHANNEL_FAILED',
+          'Secure channel reorder gap timed out at counter $missingCounter.',
+        ),
+      ),
+    );
+  }
 
   static Future<SecureChannel> establish({
     required SecureHandshakeTransport transport,
@@ -85,8 +95,11 @@ class SecureChannel {
     return channel;
   }
 
-  final SecureHandshakeTransport _transport;
+  final SecureHandshakeTransport _inner;
   final NoiseIkSession _noise;
+  late final SequencedCiphertextReorderBuffer _reorder;
+  final Set<SequencedOutboundTransport> _upgradeLegs = {};
+  SequencedOutboundTransport? _activeOutbound;
   final SecureMessageCodec _incoming = SecureMessageCodec();
   final SecureMessageCodec _outgoing = SecureMessageCodec();
   Completer<void>? _handshakeDone;
@@ -97,9 +110,13 @@ class SecureChannel {
   bool _closed = false;
   Future<void> _sendTail = Future.value();
 
-  RemoteTransportMode get mode => _transport.mode;
+  RemoteTransportMode get mode => _activeOutbound?.mode ?? _inner.mode;
 
-  RemoteConnectionInfo get info => _transport.info;
+  RemoteConnectionInfo get info => _inner.info;
+
+  /// Next Noise sending counter. The transport upgrader reads this at the
+  /// atomic outbound-leg switchover.
+  int get outboundCounter => _noise.sendingCounter;
 
   bool get isClosed => _closed;
 
@@ -107,7 +124,7 @@ class SecureChannel {
 
   /// Checks Control liveness without replacing this channel or its RPCs.
   void checkControlHealth() {
-    final transport = _transport;
+    final transport = _inner;
     if (!_closed && transport is LeaseAwareTransport) transport.checkControlHealth();
   }
 
@@ -115,10 +132,10 @@ class SecureChannel {
     final done = _handshakeDone = Completer<void>();
     // listen may synchronously replay closure before the awaited send starts.
     done.future.ignore();
-    _transport.listen(onData: _onData, onHandshake: _onHandshakeMessage, onClosed: _onTransportClosed);
+    _inner.listen(onData: _onData, onHandshake: _onHandshakeMessage, onClosed: _onTransportClosed);
     if (done.isCompleted) return done.future;
     try {
-      await _transport.sendHandshake(1, _noise.writeHandshake());
+      await _inner.sendHandshake(1, _noise.writeHandshake());
       await done.future.timeout(timeout);
     } on TimeoutException {
       _fail(const SecureChannelClosed('SECURE_CHANNEL_FAILED', 'Noise IK handshake timed out.'));
@@ -164,20 +181,62 @@ class SecureChannel {
       if (!_noise.complete) {
         throw const ProtocolError('Ciphertext arrived before the Noise handshake completed.');
       }
-      if (counter != null && counter != _noise.receivingCounter) {
-        throw const ProtocolError('Relay counter is duplicated or out of order.');
+      if (counter != null && counter < _noise.receivingCounter) {
+        throw const ProtocolError('Ciphertext counter is duplicated or out of order.');
       }
-      final message = _incoming.decode(_noise.decrypt(ciphertext));
-      if (message == null) return;
-      final handler = _onMessage;
-      if (handler == null) {
-        _backlog.add(message);
-      } else {
-        handler(message);
+      if (counter != null && counter > _noise.receivingCounter) {
+        _reorder.push(counter, _noise.receivingCounter, ciphertext);
+        return;
+      }
+      _decryptAndDeliver(ciphertext);
+      while (!_closed) {
+        final buffered = _reorder.takeNext(_noise.receivingCounter);
+        if (buffered == null) break;
+        _decryptAndDeliver(buffered);
       }
     } on Object catch (error) {
       _fail(SecureChannelClosed('SECURE_CHANNEL_FAILED', 'Secure channel input rejected: $error'));
     }
+  }
+
+  void _decryptAndDeliver(Uint8List ciphertext) {
+    final message = _incoming.decode(_noise.decrypt(ciphertext));
+    _reorder.onExpectedAdvanced(_noise.receivingCounter);
+    if (message == null) return;
+    final handler = _onMessage;
+    if (handler == null) {
+      _backlog.add(message);
+    } else {
+      handler(message);
+    }
+  }
+
+  /// Attach a new DataChannel leg before the Host activates it. The leg uses
+  /// the same Noise keys; its frames carry an explicit counter for reordering.
+  void attachIncomingLeg(SequencedOutboundTransport leg) {
+    if (_closed || !_upgradeLegs.add(leg)) return;
+    leg.onSequencedMessage((counter, ciphertext) => _onData(ciphertext, counter));
+    leg.onClosed((reason) {
+      if (_activeOutbound == leg) _onTransportClosed(reason);
+    });
+  }
+
+  void detachIncomingLeg(SequencedOutboundTransport leg) {
+    _upgradeLegs.remove(leg);
+  }
+
+  /// Atomically switches outbound writes to [leg] after all queued writes on
+  /// the previous leg have completed. Returns the final previous-leg counter.
+  Future<int> switchOutboundLeg(SequencedOutboundTransport leg) {
+    final run = _sendTail.then<int>((_) {
+      if (_closed) {
+        throw SecureChannelException(_closedReason?.code ?? 'SECURE_CHANNEL_FAILED', 'The secure channel is closed.');
+      }
+      _activeOutbound = leg;
+      return _noise.sendingCounter;
+    });
+    _sendTail = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
   }
 
   void _onTransportClosed(RemoteTransportClosed reason) {
@@ -222,7 +281,13 @@ class SecureChannel {
     try {
       for (final fragment in _outgoing.encode(message)) {
         final counter = _noise.sendingCounter;
-        await _transport.send(_noise.encrypt(fragment), counter: counter);
+        final ciphertext = _noise.encrypt(fragment);
+        final target = _activeOutbound;
+        if (target != null) {
+          await target.sendSequenced(counter, ciphertext);
+        } else {
+          await _inner.send(ciphertext, counter: counter);
+        }
       }
     } on ProtocolError catch (error) {
       // Oversized message: the channel is still intact, refuse just this one.
@@ -240,10 +305,16 @@ class SecureChannel {
     if (_closed) return;
     _closed = true;
     _closedReason = reason;
+    _reorder.clear();
     _noise.destroy();
     _incoming.reset();
     _outgoing.reset();
-    unawaited(_transport.close());
+    for (final leg in _upgradeLegs) {
+      unawaited(leg.close());
+    }
+    _upgradeLegs.clear();
+    _activeOutbound = null;
+    unawaited(_inner.close());
     _onClosed?.call(reason);
   }
 

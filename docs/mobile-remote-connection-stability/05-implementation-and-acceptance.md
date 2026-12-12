@@ -34,12 +34,12 @@
 
 ### Phase 2：Relay 先可用 + 后台直连升级
 
-- [ ] 修复 WebRTC capability 初始化时序，避免 relay-only/直连能力来回抖动
-- [ ] 将直连探测移到 Relay 可用之后
-- [ ] direct 探测不阻塞消息和首屏
+- [x] 修复 WebRTC capability 初始化时序，启动时预热 native factory
+- [x] 将直连探测移到 Relay 可用之后，使用 `remote.transport.upgrade.v1` in-band upgrade
+- [x] direct 探测不阻塞消息和首屏
 - [ ] 增加网络指纹 cooldown，删除全局 45s 跳过
-- [ ] direct 失败只降级路径，不重连整个 DshClient
-- [ ] 新增路径状态 UI：LAN/P2P/TURN/Relay + fallback reason
+- [x] direct 失败只降级路径，不重连整个 DshClient
+- [x] 新增路径状态 UI：LAN/P2P/TURN/Relay + fallback reason
 
 验收：
 
@@ -50,11 +50,11 @@
 
 ### Phase 3：本地缓存与增量同步
 
-- [ ] SQLite host/session/message/projection/sync_state 表
-- [ ] 冷启动立即展示缓存
+- [x] Mobile 加密 host/session durable transcript snapshot（4 MiB / 240 events）
+- [x] 冷启动立即展示缓存
 - [ ] Host `sync.describe/events/snapshot` 协议
 - [ ] 删除 tombstone 和 cursor 增量
-- [ ] 缓存大小/LRU/退出登录清理
+- [x] 缓存大小/LRU/退出登录/删除配对清理
 - [ ] 离线发送幂等 mutation 状态
 
 验收：

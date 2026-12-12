@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, Platform;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -13,6 +14,7 @@ import 'android_features.dart';
 import 'app_info.dart';
 import '../remote/relay/relay_backend.dart';
 import '../remote/relay/webrtc_peer.dart';
+import '../remote/remote_chat_cache.dart';
 import '../remote/buddy_remote_grant.dart';
 import '../remote/secret_store.dart';
 import '../remote/ssh/ssh_host_config.dart';
@@ -99,6 +101,14 @@ String _short(String name) {
 final secretStoreProvider = Provider<SecretStore>((ref) {
   final user = ref.watch(windChatAuthProvider).value?.user;
   return AccountScopedSecretStore(inner: SecureSecretStore(), accountId: user?.id ?? 'guest');
+});
+
+/// Encrypted remote transcript cache. The provider opens lazily so startup
+/// does not touch the filesystem before the first remote chat.
+final remoteChatCacheProvider = FutureProvider<RemoteChatCache>((ref) async {
+  if (Platform.environment.containsKey('FLUTTER_TEST')) return RemoteChatCache.disabled();
+  final root = await getApplicationSupportDirectory();
+  return RemoteChatCache.open(Directory('${root.path}/remote-chat-cache'), ref.watch(secretStoreProvider));
 });
 
 // ── Saved SSH hosts ──────────────────────────────────────────────────────────
@@ -505,6 +515,7 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
     secrets: ref.watch(secretStoreProvider),
     serverUrl: ref.watch(relayServerProvider) ?? defaultRelayServer,
     clientVersion: AppInfo.version.split('+').first,
+    relayFirst: supportsDirect,
     // flutter_webrtc has no HarmonyOS implementation: straight to the relay,
     // not two handshakes that fail on the way there.
     peerConnector: supportsDirect ? flutterPeerConnector : null,
@@ -747,6 +758,7 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     final epoch = _epoch;
     ref.read(readListCredentialEpochProvider.notifier).advance();
     await backend.logout();
+    unawaited(_clearRemoteChatCache());
     if (!_isCurrent(epoch, backend)) return;
     unawaited(ref.read(activeHostProvider.notifier).forget((h) => h.kind == HostKind.relay));
     await _signedOut(epoch, backend);
@@ -794,6 +806,28 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     state = AsyncData(
       _now.copyWith(hosts: _now.hosts.where((h) => h.id != host.id).toList(growable: false), error: () => null),
     );
+    unawaited(_clearHostCache(host.id));
+  }
+
+  Future<void> _clearRemoteChatCache() async {
+    final cache = ref.read(remoteChatCacheProvider).value;
+    if (cache == null) return;
+    try {
+      await cache.clearAll();
+    } catch (_) {
+      // Cache cleanup is best effort; credentials and server state remain authoritative.
+    }
+  }
+
+  Future<void> _clearHostCache(String hostId) async {
+    final cache = ref.read(remoteChatCacheProvider).value;
+    if (cache == null) return;
+    try {
+      await cache.clearHost(hostId);
+    } catch (_) {
+      // A successful server-side unpair must not be presented as failed because
+      // local encrypted cache cleanup was unavailable.
+    }
   }
 }
 

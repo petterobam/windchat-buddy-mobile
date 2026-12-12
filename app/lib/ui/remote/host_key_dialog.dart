@@ -151,6 +151,13 @@ Future<bool> activateHost(BuildContext context, WidgetRef ref, HostRef host) asy
       final backend = ref.read(relayBackendProvider);
       if (changed) {
         await backend.forgetHost(target);
+        try {
+          final cache = await ref.read(remoteChatCacheProvider.future);
+          await cache.clearHost(target.id);
+        } catch (_) {
+          // A key change must fail closed for the live pin even if the local
+          // cache store is temporarily unavailable.
+        }
       } else {
         backend.approveHost(target);
       }

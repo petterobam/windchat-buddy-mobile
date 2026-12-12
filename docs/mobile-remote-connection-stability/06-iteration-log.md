@@ -65,3 +65,18 @@
 - `pnpm --filter @buddy-remote/control check` 通过。
 - `pnpm --filter @buddy-remote/control test`：12 个测试通过。
 - 生产 `https://chat.huacemedia.com/remote/healthz` 与 `/ready` 均为 200。
+
+## 2026-12-12：Relay-first 与 in-band 直连升级
+
+- Mobile 连接策略增加 `relayFirst`：先完成 Relay Control/Data 可用，再在 900ms 后尝试 Host 的 `remote.transport.upgrade.v1`。
+- Dart 侧新增 upgrade sequence codec、跨路径 reorder buffer、升级 DataChannel leg 和 SecureChannel outbound/inbound leg 切换。
+- 升级不重新 handshake、不更换 Noise key、不重开业务 RPC；旧 Relay 保留到 drain，避免切换期间丢帧。
+- 修复 native WebRTC 冷启动预热，并保留 Host 不支持 upgrade capability 时的 Relay 兼容路径。
+- Mobile 新增加密、按 Host/session 隔离的 durable transcript snapshot：4 MiB / 240 events / 256 files，日志事件恢复后再由 Host follow snapshot 覆盖。
+- 删除配对、退出登录、Host key 变化会清理对应缓存；缓存只保存 durable 历史，不保存 streaming draft、审批、token 或附件二进制。
+
+验证：
+
+- Flutter analyze 通过。
+- `transport_upgrade_sequence_test.dart` 3 项、`remote_chat_cache_test.dart` 3 项、`hosts_state_test.dart` 34 项、`remote_widgets_test.dart` 16 项通过。
+- 下一轮仍需用新版 APK 做同 Wi-Fi、蜂窝、TURN、网络切换和 Host 睡眠真机矩阵。

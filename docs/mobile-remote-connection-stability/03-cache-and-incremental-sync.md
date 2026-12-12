@@ -19,15 +19,20 @@
 
 ## 2. 三层缓存
 
-### 2.1 Mobile SQLite Cache
+当前已落地 Mobile 第一层的最小闭环：每个 Remote Host/session 保存一份加密、
+有界的 durable transcript snapshot。冷启动或切换网络时先恢复该 snapshot，再让
+Host 的 follow snapshot 覆盖它；缓存不会保存 streaming draft、待发送 prompt、
+审批状态或 token。
 
-使用现有 `sqlite3` 依赖，按以下 key 隔离：
+### 2.1 Mobile Encrypted Session Cache
+
+当前实现按以下 key 隔离：
 
 ```text
-accountId + serverUrl + hostDeviceId + hostIdentityFingerprint
+remote-chat-cache/<sha256(hostId + sessionId)>.enc
 ```
 
-建议表：
+后续 SQLite 迁移建议表：
 
 ```sql
 host_profile(host_id, name, fingerprint, last_connected_at, last_path)
@@ -40,9 +45,9 @@ pending_mutation(id, host_id, session_id, method, payload_hash, state)
 
 内容限制：
 
-- 默认只缓存最近 30 天/每会话 200 条消息；
-- 单会话最大 20 MB，总缓存最大 256 MB；
-- LRU 淘汰非当前会话；
+- 当前单 session 最多 240 条 durable event、4 MiB payload；
+- 应用私有目录 + AES-GCM，密钥只存在平台 SecureStore；
+- 最多保留 256 个 session 文件，LRU 淘汰非当前会话；
 - 工具输出/附件只缓存摘要和可重新获取的引用，不默认缓存大二进制；
 - 退出登录、删除配对、Host 指纹变化时清除对应缓存。
 
@@ -56,7 +61,13 @@ Host 端维护：
 - `sync.describe(cursor)` 和 `sync.events(afterCursor)`；
 - 快照 revision + tombstone。
 
-推荐同步协议：
+已存在的基础能力：
+
+- Host 的 `session/follow` snapshot + `session/page` 分页；
+- `remote.history.compact.v1` 可选精简历史；
+- Mobile 的 `ChatTranscript` 已经按 seq 合并增量事件。
+
+下一阶段仍需要 Host 侧有界 outbox。推荐同步协议：
 
 ```text
 GET session.list?changedAfter=<cursor>
@@ -87,7 +98,7 @@ Relay 不应保存业务明文。允许的缓存只有：
 
 ```text
 App launch
-  -> load SQLite snapshot
+  -> load encrypted snapshot
   -> render host/session/message cache immediately
   -> restore Relay Control
   -> fetch sync.describe(cursor)
@@ -120,7 +131,7 @@ App launch
 
 ## 6. 安全
 
-- 缓存内容使用 App sandbox + SQLite 文件权限保护。
+- 缓存内容使用 App sandbox + AES-GCM 加密，密钥在 SecureStore。
 - 设备 token 不进缓存数据库，仍走 Keychain/Keystore。
 - Host identity 变化时，缓存必须 fail closed，不能复用旧 Host 内容。
 - 删除配对时删除对应 Host 缓存。
