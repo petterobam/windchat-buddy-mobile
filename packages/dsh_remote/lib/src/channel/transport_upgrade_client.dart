@@ -228,6 +228,7 @@ class RemoteTransportUpgrader {
     // Host's switch is not discarded as an unknown leg.
     channel.attachIncomingLeg(leg);
     _attemptAttached = true;
+    if (_closed || channel.isClosed) throw const RemoteTransportException('CLIENT_CLOSED', 'Upgrade owner closed.');
     final activation = await rpc.call('remote.transport.upgrade.activate', {
       'attemptId': attemptId,
     }, timeout: const Duration(seconds: 8));
