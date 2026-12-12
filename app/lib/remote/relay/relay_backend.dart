@@ -55,6 +55,7 @@ class RelayHost {
     this.platform,
     this.harnessVersion,
     this.fingerprint,
+    this.membershipId,
     this.trust = RelayTrust.pinned,
   });
 
@@ -70,6 +71,7 @@ class RelayHost {
 
   /// `ABCD EF01 2345` of the Host's identity key, to compare with the Host.
   final String? fingerprint;
+  final String? membershipId;
   final RelayTrust trust;
 
   /// "macOS · Harness 0.2.1-rc.2".
@@ -150,6 +152,10 @@ abstract class RelayBackend {
   /// confirmed the Host was reinstalled).
   Future<void> forgetHost(RelayHost host);
 
+  /// Removes this phone's pairing with [host]. The Host device remains
+  /// registered for other clients.
+  Future<void> removePairing(RelayHost host);
+
   /// Restarts [client]'s connection after a terminal failure the person has
   /// dealt with (a stopped relay client never retries by itself). False when
   /// [client] isn't a relay client.
@@ -211,6 +217,9 @@ class UnavailableRelayBackend implements RelayBackend {
 
   @override
   Future<void> forgetHost(RelayHost host) async {}
+
+  @override
+  Future<void> removePairing(RelayHost host) => Future.error(_error);
 
   @override
   bool reconnect(DshClient client) => false;

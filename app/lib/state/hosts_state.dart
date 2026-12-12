@@ -780,6 +780,19 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
       if (_isCurrent(epoch, backend)) state = AsyncData(_now.copyWith(refreshing: false, hostsFailed: true));
     }
   }
+
+  /// Removes this phone's pairing with [host]. The Host stays registered.
+  Future<void> removePairing(RelayHost host) async {
+    final backend = _backend;
+    final epoch = _epoch;
+    await backend.removePairing(host);
+    if (!_isCurrent(epoch, backend)) return;
+    await ref.read(activeHostProvider.notifier).forget((h) => h.kind == HostKind.relay && h.id == host.id);
+    if (!_isCurrent(epoch, backend)) return;
+    state = AsyncData(
+      _now.copyWith(hosts: _now.hosts.where((h) => h.id != host.id).toList(growable: false), error: () => null),
+    );
+  }
 }
 
 final relayAccountProvider = AsyncNotifierProvider<RelayAccountController, RelayAccountState>(

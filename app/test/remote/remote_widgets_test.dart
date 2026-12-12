@@ -143,6 +143,26 @@ void main() {
     expect(find.text('信任这台主机？'), findsOneWidget);
   });
 
+  testWidgets('a paired relay host can be removed after confirmation', (tester) async {
+    relay.hosts = [
+      const RelayHost(id: 'mac', name: '家里的 Mac', online: true, platform: 'darwin', membershipId: 'membership-mac'),
+    ];
+    await pump(tester, const RemoteScreen());
+    await frames(tester, 3);
+
+    await tester.tap(find.byTooltip('删除配对'));
+    await frames(tester);
+    await tester.tap(find.text('删除配对').last);
+    await frames(tester);
+    expect(find.text('删除这台电脑的配对？'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, '删除配对'));
+    await frames(tester);
+    expect(relay.removedPairings, ['mac']);
+    expect(find.text('家里的 Mac'), findsNothing);
+    expect(find.text('配对已删除'), findsOneWidget);
+  });
+
   testWidgets('host switcher exposes the active row as selected', (tester) async {
     final semantics = tester.ensureSemantics();
     await pump(tester, const _Launcher());

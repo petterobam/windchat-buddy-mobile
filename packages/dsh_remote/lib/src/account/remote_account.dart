@@ -1103,6 +1103,14 @@ class RemoteAccount {
     if (pins.remove(hostId) != null) await _savePins(pins);
   }
 
+  /// Removes one Host pairing for this client. The Host device itself stays
+  /// registered; the local pin is removed only after the Server accepted it.
+  Future<void> revokeMembership(String membershipId) async {
+    await _withToken((token) async {
+      await api.revokeMembership(token, membershipId);
+    });
+  }
+
   Future<Map<String, _Pin>> _loadPins() async {
     final cached = _pins;
     if (cached != null) return cached;

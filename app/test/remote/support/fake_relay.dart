@@ -27,6 +27,7 @@ class FakeRelayBackend implements RelayBackend {
   Object? listError;
   final Set<String> approved = {};
   final List<String> forgotten = [];
+  final List<String> removedPairings = [];
 
   @override
   String get serverLabel => 'dsh.r2049.cn';
@@ -69,6 +70,12 @@ class FakeRelayBackend implements RelayBackend {
   Future<void> forgetHost(RelayHost host) async {
     forgotten.add(host.id);
     approved.add(host.id);
+  }
+
+  @override
+  Future<void> removePairing(RelayHost host) async {
+    removedPairings.add(host.id);
+    hosts = hosts.where((h) => h.id != host.id).toList();
   }
 
   /// Password logins seen (self-hosted server flow).
@@ -129,6 +136,7 @@ const sampleRelayHosts = [
     platform: 'darwin',
     harnessVersion: '0.2.1-rc.2',
     fingerprint: '3F2A 9C41 07BE',
+    membershipId: 'membership-mac',
   ),
   RelayHost(
     id: 'nas',

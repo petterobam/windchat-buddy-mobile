@@ -433,6 +433,19 @@ void main() {
       expect(account.hosts, isEmpty);
     });
 
+    test('removePairing revokes the membership and clears the active host', () async {
+      final relay = FakeRelayBackend(user: sampleRelayUser);
+      final c = container(relay: relay);
+      await c.read(relayAccountProvider.future);
+      c.read(activeHostProvider.notifier).select(const HostRef.relay('mac', name: '家里的 Mac'));
+
+      await c.read(relayAccountProvider.notifier).removePairing(sampleRelayHosts.first);
+
+      expect(relay.removedPairings, ['mac']);
+      expect(c.read(relayAccountProvider).value!.hosts.map((h) => h.id), isNot(contains('mac')));
+      expect(c.read(activeHostProvider), HostRef.local);
+    });
+
     test('unavailable backend: not signed in, login disabled', () async {
       final c = ProviderContainer(
         overrides: [

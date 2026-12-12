@@ -190,6 +190,17 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     approveHost(host);
   }
 
+  @override
+  Future<void> removePairing(RelayHost host) => _map(() async {
+    final membershipId = host.membershipId;
+    if (membershipId == null || membershipId.isEmpty) {
+      throw HostLinkError(HostLinkErrorKind.other, appL10n.remotePairRemoveFailed);
+    }
+    await account.revokeMembership(membershipId);
+    await account.forgetHost(host.id);
+    _hosts.remove(host.id);
+  }, hostName: host.name);
+
   /// Whether a first connect may pin [fingerprint] for [hostId]: only the
   /// exact key the person confirmed.
   bool approves(String hostId, String? fingerprint) => fingerprint != null && _approved[hostId] == fingerprint;
@@ -432,6 +443,7 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     platform: h.platform,
     harnessVersion: h.harnessVersion,
     fingerprint: h.fingerprint,
+    membershipId: h.membershipId,
     trust: switch (h.trust) {
       remote.RemoteHostTrust.pinned => RelayTrust.pinned,
       remote.RemoteHostTrust.unpinned => RelayTrust.unpinned,

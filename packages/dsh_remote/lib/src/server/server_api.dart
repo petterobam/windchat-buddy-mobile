@@ -725,6 +725,12 @@ class RemoteServerApi {
   Future<void> revokeSelf(String accessToken) =>
       _request('DELETE', '/api/v1/devices/self', bearer: accessToken);
 
+  /// `DELETE /api/v1/memberships/{id}`: removes one Host pairing for this
+  /// client device without revoking either device.
+  Future<void> revokeMembership(String accessToken, String membershipId) =>
+      _request('DELETE', '/api/v1/memberships/${Uri.encodeComponent(membershipId)}',
+          bearer: accessToken);
+
   /// `GET /api/v1/turn/credentials?connection_id=`: STUN / TURN servers for
   /// one authorized connection (TURN credentials are short-lived). Entries
   /// without usable `urls` are skipped.

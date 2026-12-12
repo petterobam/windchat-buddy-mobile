@@ -51,5 +51,18 @@
   "remotePairSwitchFailedTitle": "Paired with {name}",
   "remotePairSwitchFailedBody": "But switching to it didn’t work. Try again, or pick it under Remote hosts.",
   "remotePairDone": "Done",
-  "remotePairErrPinSave": "Paired, but this phone couldn’t store the computer’s fingerprint. Show a new pairing code on the computer and scan it again."
+  "remotePairErrPinSave": "Paired, but this phone couldn’t store the computer’s fingerprint. Show a new pairing code on the computer and scan it again.",
+  "remotePairRemove": "Remove pairing",
+  "remotePairRemoveTitle": "Remove this computer?",
+  "remotePairRemoveBody": "This phone will need a new code from {name} before it can connect again. The computer and its data stay unchanged.",
+  "@remotePairRemoveBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "remotePairRemoveConfirm": "Remove pairing",
+  "remotePairRemoveFailed": "Couldn’t remove the pairing. Check your network and try again.",
+  "remotePairRemoved": "Pairing removed"
 }

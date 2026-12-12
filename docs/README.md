@@ -127,6 +127,7 @@
 | [brand/README.md](brand/README.md) | 花小呆品牌标记、华策虚化印章、图标变体、开场动画与资源再生成规范 |
 | [mobile-settings-community-iteration/](mobile-settings-community-iteration/README.md) | 2026-12-09 移动设置、联网搜索、图像与视频、插件市场、社区与关于页迭代 |
 | [design/mobile-runtime-packaging/README.md](design/mobile-runtime-packaging/README.md) | iOS/Android 本机模式运行时准备、Release 硬门禁、IPA/APK 载荷校验和新包发布契约 |
+| [mobile-remote-connection-stability/](mobile-remote-connection-stability/README.md) | 2026-12-12 移动端连接电脑稳定性、LAN/P2P/TURN/Relay、本地缓存、增量同步和删除配对专项 |
 
 ## 3. 建议的下一步
 

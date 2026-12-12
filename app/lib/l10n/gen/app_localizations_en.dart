@@ -13461,16 +13461,16 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get mediaDesktopMissing => 'This host has no built-in image/video settings.';
+  String get mediaDesktopMissing => 'This host has no built-in desktop image/video settings.';
 
   @override
   String get mediaDesktopWaitingForModels => 'Waiting for the WindChat account image and video model list.';
 
   @override
-  String get mediaDesktopImageHint => 'Use the built-in Wind Buddy image generator. It stays off until enabled here.';
+  String get mediaDesktopImageHint => 'Use the desktop built-in image generator. It stays off until enabled here.';
 
   @override
-  String get mediaDesktopVideoHint => 'Use the built-in Wind Buddy video generator. It stays off until enabled here.';
+  String get mediaDesktopVideoHint => 'Use the desktop built-in video generator. It stays off until enabled here.';
 
   @override
   String get mediaDesktopEnable => 'Enable generation';
@@ -20289,6 +20289,26 @@ class L10nEn extends L10n {
   @override
   String get remotePairErrPinSave =>
       'Paired, but this phone couldn’t store the computer’s fingerprint. Show a new pairing code on the computer and scan it again.';
+
+  @override
+  String get remotePairRemove => 'Remove pairing';
+
+  @override
+  String get remotePairRemoveTitle => 'Remove this computer?';
+
+  @override
+  String remotePairRemoveBody(String name) {
+    return 'This phone will need a new code from $name before it can connect again. The computer and its data stay unchanged.';
+  }
+
+  @override
+  String get remotePairRemoveConfirm => 'Remove pairing';
+
+  @override
+  String get remotePairRemoveFailed => 'Couldn’t remove the pairing. Check your network and try again.';
+
+  @override
+  String get remotePairRemoved => 'Pairing removed';
 
   @override
   String get stateWorkspaceFilesHint => 'Files uploaded to the current workspace:';

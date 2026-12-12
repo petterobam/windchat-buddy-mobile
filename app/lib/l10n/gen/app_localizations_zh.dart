@@ -12738,16 +12738,16 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get mediaDesktopMissing => '这台主机没有可用的内置图像/视频设置。';
+  String get mediaDesktopMissing => '这台主机没有可用的桌面内置图像/视频设置。';
 
   @override
   String get mediaDesktopWaitingForModels => '正在等待有风账号的图片和视频模型清单。';
 
   @override
-  String get mediaDesktopImageHint => '使用有风 Buddy 内置图片生成；默认关闭，打开后才会向 Agent 注册生成工具。';
+  String get mediaDesktopImageHint => '使用电脑端内置图片生成；默认关闭，打开后才会注册生成工具。';
 
   @override
-  String get mediaDesktopVideoHint => '使用有风 Buddy 内置视频生成；默认关闭，打开后才会向 Agent 注册生成工具。';
+  String get mediaDesktopVideoHint => '使用电脑端内置视频生成；默认关闭，打开后才会注册生成工具。';
 
   @override
   String get mediaDesktopEnable => '启用生成';
@@ -19234,6 +19234,26 @@ class L10nZh extends L10n {
 
   @override
   String get remotePairErrPinSave => '已经配对，但没能在手机上保存这台电脑的指纹。请在电脑上重新生成二维码，再扫一次';
+
+  @override
+  String get remotePairRemove => '删除配对';
+
+  @override
+  String get remotePairRemoveTitle => '删除这台电脑的配对？';
+
+  @override
+  String remotePairRemoveBody(String name) {
+    return '删除后，这台手机需要重新扫描 $name 的二维码才能连接。电脑本身和电脑上的数据不会删除。';
+  }
+
+  @override
+  String get remotePairRemoveConfirm => '删除配对';
+
+  @override
+  String get remotePairRemoveFailed => '删除配对失败，请检查网络后重试';
+
+  @override
+  String get remotePairRemoved => '配对已删除';
 
   @override
   String get stateWorkspaceFilesHint => '已上传到当前工作区的文件：';

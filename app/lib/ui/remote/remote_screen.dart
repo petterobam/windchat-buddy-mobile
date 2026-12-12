@@ -102,7 +102,8 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final active = ref.watch(activeHostProvider);
-    final windChatSignedIn = (ref.watch(windChatAuthProvider).value?.signedIn ?? false) || BuddyRemoteGrantConfig.devToken.isNotEmpty;
+    final windChatSignedIn =
+        (ref.watch(windChatAuthProvider).value?.signedIn ?? false) || BuddyRemoteGrantConfig.devToken.isNotEmpty;
     final hasLegacyRemote = ref.watch(legacyHostedRemoteAuthorizationProvider).value ?? false;
     final (signedIn, refreshing) = ref.watch(
       relayAccountProvider.select((a) => (a.value?.signedIn ?? false, a.value?.refreshing ?? false)),
@@ -387,6 +388,7 @@ class _RelayHostsSection extends ConsumerWidget {
               onTap: h.online || active == HostRef.relay(h.id)
                   ? () => onUse(HostRef.relay(h.id, name: h.name))
                   : () => onOffline(h),
+              onRemove: () => _removePairing(context, ref, h),
             ),
         if (ref.watch(relayPairingSupportProvider).value ?? false)
           SettingsTile(
@@ -398,14 +400,49 @@ class _RelayHostsSection extends ConsumerWidget {
       ],
     );
   }
+
+  Future<void> _removePairing(BuildContext context, WidgetRef ref, RelayHost host) async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.remotePairRemoveTitle),
+        content: Text(l10n.remotePairRemoveBody(host.name)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(l10n.commonCancel)),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.remotePairRemoveConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref.read(relayAccountProvider.notifier).removePairing(host);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.remotePairRemoved)));
+      }
+    } on HostLinkError catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.remotePairRemoveFailed)));
+      }
+    }
+  }
 }
 
 class _RelayRow extends ConsumerWidget {
-  const _RelayRow({required this.host, required this.active, required this.onTap});
+  const _RelayRow({required this.host, required this.active, required this.onTap, required this.onRemove});
 
   final RelayHost host;
   final bool active;
   final VoidCallback? onTap;
+  final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -437,7 +474,17 @@ class _RelayRow extends ConsumerWidget {
                 )
               : _HostState(view),
         ),
-        trailing: active ? Icon(AppIcons.selected, size: 20, color: scheme.primary) : const SizedBox(width: 20),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(width: 20, child: active ? Icon(AppIcons.selected, size: 20, color: scheme.primary) : null),
+            PopupMenuButton<String>(
+              tooltip: context.l10n.remotePairRemove,
+              onSelected: (_) => onRemove(),
+              itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(context.l10n.remotePairRemove))],
+            ),
+          ],
+        ),
         chevron: false,
       ),
     );

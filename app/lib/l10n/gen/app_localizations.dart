@@ -23673,7 +23673,7 @@ abstract class L10n {
   /// No description provided for @mediaDesktopMissing.
   ///
   /// In zh, this message translates to:
-  /// **'这台主机没有可用的内置图像/视频设置。'**
+  /// **'这台主机没有可用的桌面内置图像/视频设置。'**
   String get mediaDesktopMissing;
 
   /// No description provided for @mediaDesktopWaitingForModels.
@@ -23685,13 +23685,13 @@ abstract class L10n {
   /// No description provided for @mediaDesktopImageHint.
   ///
   /// In zh, this message translates to:
-  /// **'使用有风 Buddy 内置图片生成；默认关闭，打开后才会向 Agent 注册生成工具。'**
+  /// **'使用电脑端内置图片生成；默认关闭，打开后才会注册生成工具。'**
   String get mediaDesktopImageHint;
 
   /// No description provided for @mediaDesktopVideoHint.
   ///
   /// In zh, this message translates to:
-  /// **'使用有风 Buddy 内置视频生成；默认关闭，打开后才会向 Agent 注册生成工具。'**
+  /// **'使用电脑端内置视频生成；默认关闭，打开后才会注册生成工具。'**
   String get mediaDesktopVideoHint;
 
   /// No description provided for @mediaDesktopEnable.
@@ -35333,6 +35333,42 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'已经配对，但没能在手机上保存这台电脑的指纹。请在电脑上重新生成二维码，再扫一次'**
   String get remotePairErrPinSave;
+
+  /// No description provided for @remotePairRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除配对'**
+  String get remotePairRemove;
+
+  /// No description provided for @remotePairRemoveTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除这台电脑的配对？'**
+  String get remotePairRemoveTitle;
+
+  /// No description provided for @remotePairRemoveBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除后，这台手机需要重新扫描 {name} 的二维码才能连接。电脑本身和电脑上的数据不会删除。'**
+  String remotePairRemoveBody(String name);
+
+  /// No description provided for @remotePairRemoveConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除配对'**
+  String get remotePairRemoveConfirm;
+
+  /// No description provided for @remotePairRemoveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除配对失败，请检查网络后重试'**
+  String get remotePairRemoveFailed;
+
+  /// No description provided for @remotePairRemoved.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对已删除'**
+  String get remotePairRemoved;
 
   /// No description provided for @stateWorkspaceFilesHint.
   ///
