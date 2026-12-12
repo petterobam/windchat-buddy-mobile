@@ -48,7 +48,7 @@ class SecureChannelException implements Exception {
 /// * Receiving: the Relay `counter` must equal the next Noise receive nonce;
 ///   any duplicate, gap, reorder, forgery or framing error closes the
 ///   channel (fail closed). There is no rekey (upstream roadmap).
-class SecureChannel {
+class SecureChannel implements UpgradeableSecureChannel {
   SecureChannel._(this._inner, this._noise) {
     _reorder = SequencedCiphertextReorderBuffer(
       onGapTimeout: (missingCounter) => _fail(

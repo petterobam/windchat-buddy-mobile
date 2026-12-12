@@ -44,6 +44,13 @@ class RemoteEvent {
   final int? seq;
 }
 
+/// Minimal RPC surface used by the live transport upgrader.
+abstract interface class RemoteRpc {
+  Stream<RemoteEvent> get events;
+
+  Future<Object?> call(String method, Object? params, {Duration? timeout});
+}
+
 class _Pending {
   _Pending(this.method, this.completer, this.timer);
   final String method;
@@ -53,7 +60,7 @@ class _Pending {
 
 /// Request/response correlation by message id, events fan-out, deadlines.
 /// Every request gets exactly one outcome; late responses are dropped.
-class RemoteRpcClient {
+class RemoteRpcClient implements RemoteRpc {
   RemoteRpcClient(this._channel, {this.defaultTimeout = const Duration(seconds: 35)}) {
     _channel.listen(onMessage: _onMessage, onClosed: _onClosed);
   }

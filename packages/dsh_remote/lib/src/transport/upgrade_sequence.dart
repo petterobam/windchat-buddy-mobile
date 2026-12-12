@@ -19,6 +19,19 @@ abstract interface class SequencedOutboundTransport {
   Future<void> close();
 }
 
+/// The secure-channel operations needed to activate a live upgraded leg.
+abstract interface class UpgradeableSecureChannel {
+  bool get isClosed;
+
+  RemoteTransportMode get mode;
+
+  void attachIncomingLeg(SequencedOutboundTransport leg);
+
+  void detachIncomingLeg(SequencedOutboundTransport leg);
+
+  Future<int> switchOutboundLeg(SequencedOutboundTransport leg);
+}
+
 const int upgradedFrameHeaderBytes = 12;
 const int maxReorderBufferedFrames = 256;
 const int maxReorderBufferedBytes = 4 * 1024 * 1024;

@@ -88,8 +88,8 @@ class RemoteTransportUpgrader {
     this.negotiateTimeout = const Duration(seconds: 12),
   });
 
-  final RemoteRpcClient rpc;
-  final SecureChannel channel;
+  final RemoteRpc rpc;
+  final UpgradeableSecureChannel channel;
   final RemotePeerConnector connector;
   final Future<List<RemoteIceServer>> Function() fetchIceServers;
   final String connectionId;
