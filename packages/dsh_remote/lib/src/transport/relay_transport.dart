@@ -223,6 +223,7 @@ class RelayTransport implements LeaseAwareTransport {
   // Only matching relay.ready sets data readiness. Data loss invalidates the
   // whole tunnel; the carrier obtains a fresh assignment and Noise session.
   bool _dataReady = false;
+  bool _dataDraining = false;
   Completer<void>? _dataOpening;
   Completer<void>? _ready;
   int _heartbeatMs = 25000;
@@ -531,6 +532,13 @@ class RelayTransport implements LeaseAwareTransport {
 
   bool get canUseRelay => _negotiated.contains('transport.relay');
 
+  /// The authenticated Noise session has moved to an upgraded DataChannel.
+  /// A later Relay data-socket close is expected and must not fail the shared
+  /// secure channel; the Control socket still owns recovery/heartbeat.
+  void markRelayDataSocketDraining() {
+    _dataDraining = true;
+  }
+
   /// Select Relay on this already-authorized tunnel after a provisional RTC
   /// attempt fails. No Noise state exists yet; no new Control tunnel is needed.
   Future<void> selectRelay() async {
@@ -582,12 +590,12 @@ class RelayTransport implements LeaseAwareTransport {
         if (identical(_data, socket)) _onDataMessage(raw);
       },
       onError: (Object _) {
-        if (identical(_data, socket)) {
+        if (identical(_data, socket) && !_dataDraining) {
           _fail(const RemoteTransportClosed('CONNECTION_FAILED', 'Relay data socket failed.'));
         }
       },
       onDone: () {
-        if (identical(_data, socket)) {
+        if (identical(_data, socket) && !_dataDraining) {
           _fail(RemoteTransportClosed('CONNECTION_FAILED', 'Relay data socket closed.', closeCode: socket.closeCode));
         }
       },
@@ -642,6 +650,7 @@ class RelayTransport implements LeaseAwareTransport {
         final opening = _dataOpening;
         if (opening != null && !opening.isCompleted) opening.complete();
       case 'relay.detach':
+        if (_dataDraining) return;
         _fail(const RemoteTransportClosed('CONNECTION_FAILED', 'The Host detached from the Relay node.'));
       case 'ping':
         _sendData('pong', p);

@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import '../crypto/noise_ik.dart';
 import '../protocol/control.dart';
 import '../protocol/messages.dart';
+import '../transport/relay_transport.dart';
 import '../transport/transport.dart';
 import '../transport/upgrade_sequence.dart';
 
@@ -233,6 +234,8 @@ class SecureChannel {
         throw SecureChannelException(_closedReason?.code ?? 'SECURE_CHANNEL_FAILED', 'The secure channel is closed.');
       }
       _activeOutbound = leg;
+      final inner = _inner;
+      if (inner is RelayTransport) inner.markRelayDataSocketDraining();
       return _noise.sendingCounter;
     });
     _sendTail = run.then<void>((_) {}, onError: (Object _) {});
