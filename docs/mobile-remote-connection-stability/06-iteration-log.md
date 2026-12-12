@@ -80,3 +80,10 @@
 - Flutter analyze 通过。
 - `transport_upgrade_sequence_test.dart` 3 项、`remote_chat_cache_test.dart` 3 项、`hosts_state_test.dart` 34 项、`remote_widgets_test.dart` 16 项通过。
 - 下一轮仍需用新版 APK 做同 Wi-Fi、蜂窝、TURN、网络切换和 Host 睡眠真机矩阵。
+
+## 2026-12-12：离线 Host 目录与最终测试
+
+- 新增 Relay Host 目录缓存，按 server/account 隔离；冷启动 host-list 失败时展示离线 Host，成功列表覆盖。
+- 删除配对、退出登录和账号失效时清理对应目录缓存。
+- 新增 live upgrade fake RPC/peer/channel 测试，覆盖 offer、ICE、activate、drain 和 outbound leg switch。
+- 最终测试：Flutter analyze 无问题，transport upgrade、cache、host cache、host state、remote widgets 共 59 项通过。

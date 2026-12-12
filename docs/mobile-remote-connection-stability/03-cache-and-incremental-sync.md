@@ -24,6 +24,9 @@
 Host 的 follow snapshot 覆盖它；缓存不会保存 streaming draft、待发送 prompt、
 审批状态或 token。
 
+Host 目录也有独立的最后成功快照：账号冷启动且服务端 host-list 失败时，先显示
+缓存 Host（统一标记离线），用户可直接重试连接；在线列表成功返回后覆盖缓存。
+
 ### 2.1 Mobile Encrypted Session Cache
 
 当前实现按以下 key 隔离：
