@@ -13,6 +13,7 @@ import '../remote/relay/dsh_remote_backend.dart';
 import 'android_features.dart';
 import 'app_info.dart';
 import '../remote/relay/relay_backend.dart';
+import '../remote/relay/relay_host_cache.dart';
 import '../remote/relay/webrtc_peer.dart';
 import '../remote/remote_chat_cache.dart';
 import '../remote/buddy_remote_grant.dart';
@@ -663,9 +664,12 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     }
     if (user == null) return base.copyWith(providers: await _loginProviders(backend));
     try {
-      return base.copyWith(user: () => user, hosts: await backend.listHosts());
+      final hosts = await backend.listHosts();
+      unawaited(RelayHostCache.write(backend.serverLabel, user.id, hosts));
+      return base.copyWith(user: () => user, hosts: hosts);
     } catch (_) {
-      return base.copyWith(user: () => user, hostsFailed: true);
+      final cached = await RelayHostCache.read(backend.serverLabel, user.id) ?? const <RelayHost>[];
+      return base.copyWith(user: () => user, hosts: cached, hostsFailed: true);
     }
   }
 
@@ -681,6 +685,8 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
   }
 
   Future<void> _signedOut(int epoch, RelayBackend backend) async {
+    final user = _now.user;
+    if (user != null) unawaited(RelayHostCache.clear(backend.serverLabel, user.id));
     state = AsyncData(
       _now.copyWith(user: () => null, hosts: const [], loggingIn: false, loginUrl: () => null, refreshing: false),
     );
@@ -730,8 +736,18 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
         return const <RelayHost>[];
       });
       if (!_isCurrent(epoch, backend)) return;
+      final visibleHosts = failed
+          ? await RelayHostCache.read(backend.serverLabel, user.id) ?? const <RelayHost>[]
+          : hosts;
+      if (!failed) unawaited(RelayHostCache.write(backend.serverLabel, user.id, hosts));
       state = AsyncData(
-        _now.copyWith(user: () => user, hosts: hosts, hostsFailed: failed, loggingIn: false, loginUrl: () => null),
+        _now.copyWith(
+          user: () => user,
+          hosts: visibleHosts,
+          hostsFailed: failed,
+          loggingIn: false,
+          loginUrl: () => null,
+        ),
       );
     } catch (e) {
       if (!_isCurrent(epoch, backend)) return;
@@ -787,6 +803,7 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     try {
       final hosts = await backend.listHosts(refresh: true);
       if (!_isCurrent(epoch, backend)) return;
+      unawaited(RelayHostCache.write(backend.serverLabel, _now.user!.id, hosts));
       state = AsyncData(_now.copyWith(hosts: hosts, hostsFailed: false, refreshing: false, error: () => null));
     } catch (_) {
       if (!_isCurrent(epoch, backend)) return;
@@ -806,6 +823,8 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     state = AsyncData(
       _now.copyWith(hosts: _now.hosts.where((h) => h.id != host.id).toList(growable: false), error: () => null),
     );
+    final user = _now.user;
+    if (user != null) unawaited(RelayHostCache.write(backend.serverLabel, user.id, _now.hosts));
     unawaited(_clearHostCache(host.id));
   }
 
