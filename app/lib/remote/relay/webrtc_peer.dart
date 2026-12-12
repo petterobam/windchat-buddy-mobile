@@ -24,6 +24,11 @@ Future<remote.RemotePeerConnection> flutterPeerConnector(
 
 Future<void>? _webRtcInitialization;
 
+/// Starts the native WebRTC factory before the first remote connection. This
+/// removes plugin initialization from the LAN/Direct negotiation deadline,
+/// which is especially important on a cold app start.
+Future<void> warmUpWebRtc() => _webRtcInitialization ??= _initializeWebRtc();
+
 Future<void> _initializeWebRtc() async {
   try {
     // The factory keeps the first configuration for the process. Even a data-only

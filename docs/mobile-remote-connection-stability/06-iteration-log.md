@@ -50,3 +50,18 @@
   - `ws_secure_handshake`
   - `ws_transport_selected`
 - 目标：直连失败时更快回到可用 Relay，同时保留后续重新尝试 LAN/P2P/TURN 的机会。
+
+## 2026-12-12：删除配对真实链路修复
+
+- 发现 `/api/v1/devices` 返回的 `membershipId` 是 `account:<hash>` 合成值，移动端删除配对在真实环境会得到 `MEMBERSHIP_NOT_FOUND`。
+- Buddy Remote 改为从 `memberships` 表返回 active 的真实 `id`，Host 列表只展示当前 client 尚未删除的配对。
+- `/api/v1/devices/{id}` 和 WebSocket `connect.request` 增加 active membership 校验，删除后不能用旧 Host ID 绕过列表直接连接。
+- 删除配对只关闭该 Host/client 的逻辑 link，不再断开当前手机的其他 Host 连接。
+- Mobile 在 Remote backend 创建时预热 flutter_webrtc，避免冷启动首次直连把 native 初始化耗时算进 5 秒 ICE 预算。
+- 增加回归测试：列表返回真实 ID、descriptor 返回真实 ID、删除后列表为空、descriptor 拒绝、撤销后 connect.request 返回 `MEMBERSHIP_REQUIRED`。
+
+验证：
+
+- `pnpm --filter @buddy-remote/control check` 通过。
+- `pnpm --filter @buddy-remote/control test`：12 个测试通过。
+- 生产 `https://chat.huacemedia.com/remote/healthz` 与 `/ready` 均为 200。

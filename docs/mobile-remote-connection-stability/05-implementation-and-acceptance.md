@@ -5,7 +5,7 @@
 ### Phase 0：可观测性（进行中）
 
 - [x] Buddy Remote 增加安全 frame 诊断：`frameType`、`issueCode`、`issuePath`
-- [ ] 增加 connection lifecycle 日志和稳定 correlation ID
+- [x] 增加 connection lifecycle 日志和稳定 correlation ID
 - [ ] 手机端保存最近 20 次连接失败的安全诊断
 - [ ] 导出一个可脱敏的诊断包
 
@@ -18,6 +18,8 @@
 
 - [x] Buddy Remote 增加 `DELETE /api/v1/memberships/{id}`
 - [x] 增加鉴权、审计、membership sync 和活动 link 关闭
+- [x] `/api/v1/devices` 只返回 active membership，并返回真实 `membershipId`
+- [x] `/api/v1/devices/{id}` 与 WebSocket `connect.request` 校验 active membership
 - [x] Mobile ServerApi 增加 revokeMembership
 - [x] RemoteAccount 增加 revokeMembership + pin 清理
 - [x] Host 列表增加删除入口和确认框
