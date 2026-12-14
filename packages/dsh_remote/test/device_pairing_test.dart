@@ -175,6 +175,21 @@ void main() {
       expect(refused(sessionJson(expiresAt: 9007199254740991)).code, 'PAIRING_SCAN_INVALID', reason: 'past DateTime');
     });
 
+    test('Host Share sessions retain their mode, share id and access version', () {
+      final shared = {...sessionJson(), 'mode': 'host_share', 'shareId': 'share-01', 'accessVersion': 2};
+      final offer = PairingOffer.parse(shared, origin: origin, ticket: ticket, now: now);
+      expect((offer.mode, offer.shareId, offer.accessVersion), (PairingMode.hostShare, 'share-01', 2));
+      expect(
+        () => PairingOffer.parse(
+          {...sessionJson(), 'mode': 'host_share', 'shareId': 'share-01'},
+          origin: origin,
+          ticket: ticket,
+          now: now,
+        ),
+        throwsA(isA<PairingException>().having((e) => e.code, 'code', 'PAIRING_SCAN_INVALID')),
+      );
+    });
+
     test('the claim body is serialized once, in a fixed order', () {
       expect(
         pairingClaimBody(scanSecret: ticket, device: phone, deepseekUserId: 'u-1'),
@@ -267,6 +282,21 @@ void main() {
           throwsA(isA<PairingException>()),
         );
       }
+    });
+
+    test('Host Share status must keep the resolved share and access version', () {
+      final sharedOffer = PairingOffer.parse(
+        {...sessionJson(), 'mode': 'host_share', 'shareId': 'share-01', 'accessVersion': 2},
+        origin: origin,
+        ticket: ticket,
+        now: now,
+      );
+      final shared = {...status('claimed'), 'mode': 'host_share', 'shareId': 'share-01', 'accessVersion': 2};
+      expect(PairingStatus.parse(shared, offer: sharedOffer, mobile: phone).state, PairingState.claimed);
+      expect(
+        () => PairingStatus.parse({...shared, 'accessVersion': 3}, offer: sharedOffer, mobile: phone),
+        throwsA(isA<PairingException>().having((e) => e.code, 'code', 'PAIRING_IDENTITY_MISMATCH')),
+      );
     });
   });
 }

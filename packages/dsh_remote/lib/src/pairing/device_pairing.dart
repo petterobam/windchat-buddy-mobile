@@ -264,6 +264,23 @@ String pairingFingerprint(String identityKey) => hashes.sha256.convert(fromBase6
 String formatPairingFingerprint(String fingerprint) =>
     RegExp(r'.{1,4}').allMatches(fingerprint).map((m) => m.group(0)).join(' ');
 
+/// How a pairing session authorizes the phone after the Host confirms it.
+enum PairingMode {
+  ownerBind,
+  hostShare;
+
+  String get wire => switch (this) {
+    PairingMode.ownerBind => 'owner_bind',
+    PairingMode.hostShare => 'host_share',
+  };
+
+  static PairingMode? fromWire(Object? value) => switch (value) {
+    'owner_bind' => ownerBind,
+    'host_share' => hostShare,
+    _ => null,
+  };
+}
+
 final RegExp _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 
 /// A resolved pairing session, pinned for its whole life: later status and
@@ -276,6 +293,9 @@ class PairingOffer {
     required this.serverPublicKey,
     required this.scanSecret,
     required this.host,
+    this.mode = PairingMode.ownerBind,
+    this.shareId,
+    this.accessVersion,
   });
 
   final Uri origin;
@@ -286,6 +306,9 @@ class PairingOffer {
   /// Secret: never log it.
   final String scanSecret;
   final PairingDevice host;
+  final PairingMode mode;
+  final String? shareId;
+  final int? accessVersion;
 
   /// Tolerated clock difference between the phone and the Server.
   static const clockSkew = Duration(minutes: 2);
@@ -299,6 +322,9 @@ class PairingOffer {
     final serverKey = asString(map?['serverPublicKey']);
     final scanSecret = asString(map?['scanSecret']);
     final host = PairingDevice.fromJson(map?['host']);
+    final mode = PairingMode.fromWire(map?['mode'] ?? 'owner_bind');
+    final shareId = asString(map?['shareId']);
+    final accessVersion = asInt(map?['accessVersion']);
     final clock = now ?? DateTime.now();
     if (map == null ||
         map['v'] != 1 ||
@@ -308,9 +334,17 @@ class PairingOffer {
         !_isKey32(serverKey) ||
         !_isKey32(scanSecret) ||
         (ticket != null && scanSecret != ticket) ||
+        mode == null ||
         host == null ||
         host.role != 'host' ||
-        host.identityKey == serverKey) {
+        host.identityKey == serverKey ||
+        (mode == PairingMode.hostShare &&
+            (shareId == null ||
+                shareId.isEmpty ||
+                shareId.length > 64 ||
+                accessVersion == null ||
+                accessVersion <= 0)) ||
+        (mode == PairingMode.ownerBind && (shareId != null || accessVersion != null))) {
       throw const PairingException('PAIRING_SCAN_INVALID', 'The Server returned an invalid pairing session.');
     }
     final expires = _date(expiresAt)!;
@@ -325,6 +359,9 @@ class PairingOffer {
       serverPublicKey: serverKey!,
       scanSecret: scanSecret!,
       host: host,
+      mode: mode,
+      shareId: shareId,
+      accessVersion: accessVersion,
     );
   }
 
@@ -491,7 +528,13 @@ class PairingStatus {
     if (map == null || map['v'] != 1 || state == null) {
       throw const PairingException('PAIRING_FAILED', 'The Server returned an invalid pairing status.');
     }
+    final mode = PairingMode.fromWire(map['mode'] ?? offer.mode.wire);
+    final shareId = asString(map['shareId']);
+    final accessVersion = asInt(map['accessVersion']);
     if (map['sessionId'] != offer.sessionId ||
+        mode != offer.mode ||
+        shareId != offer.shareId ||
+        accessVersion != offer.accessVersion ||
         host == null ||
         !host.sameIdentity(offer.host) ||
         phone == null ||

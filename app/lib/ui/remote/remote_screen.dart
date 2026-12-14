@@ -520,7 +520,7 @@ class _RelayRow extends ConsumerWidget {
         icon: hostKindIcon(HostKind.relay),
         tinted: false,
         title: host.name,
-        subtitle: host.subtitle,
+        subtitle: host.sharedWithMe ? '${context.l10n.commonShare} · ${host.subtitle}' : host.subtitle,
         onTap: onTap,
         value: KeyedSubtree(
           key: ValueKey('remote-status-${host.id}'),

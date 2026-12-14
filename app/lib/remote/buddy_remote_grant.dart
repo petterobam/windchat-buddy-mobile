@@ -66,6 +66,9 @@ class BuddyRemoteGrantApi {
     String? clientVersion,
     String? harnessVersion,
     String? remoteUrl,
+    String? shareId,
+    String? hostDeviceId,
+    int? accessVersion,
   }) async {
     final bearer = accessToken.isNotEmpty
         ? accessToken
@@ -87,6 +90,9 @@ class BuddyRemoteGrantApi {
         'clientVersion': ?clientVersion,
         'harnessVersion': ?harnessVersion,
         'remoteUrl': ?remoteUrl,
+        'shareId': ?shareId,
+        'hostDeviceId': ?hostDeviceId,
+        'accessVersion': ?accessVersion,
       }),
     );
     Object? decoded;

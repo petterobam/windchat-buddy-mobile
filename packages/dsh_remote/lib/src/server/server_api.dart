@@ -318,6 +318,9 @@ class ServerHostListing {
     this.clientVersion,
     this.harnessVersion,
     this.lastSeenAt,
+    this.sharedWithMe = false,
+    this.shareId,
+    this.accessVersion,
   });
 
   final String deviceId;
@@ -328,6 +331,9 @@ class ServerHostListing {
   final String? clientVersion;
   final String? harnessVersion;
   final DateTime? lastSeenAt;
+  final bool sharedWithMe;
+  final String? shareId;
+  final int? accessVersion;
 }
 
 /// `GET /api/v1/devices/{id}`: the authorized peer descriptor, including
@@ -571,6 +577,9 @@ class RemoteServerApi {
           clientVersion: asString(item['clientVersion']),
           harnessVersion: asString(item['harnessVersion']),
           lastSeenAt: lastSeen == null || lastSeen <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(lastSeen),
+          sharedWithMe: item['authorization'] == 'host_share',
+          shareId: asString(item['shareId']),
+          accessVersion: asInt(item['accessVersion']),
         ),
       );
     }

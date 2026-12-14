@@ -431,6 +431,14 @@ class DshRemoteRelayBackend
               deviceId: mobile.deviceId,
               identityKey: mobile.identityKey,
               remoteUrl: account.serverUrl.toString(),
+              intent: token.mode == remote.PairingMode.hostShare
+                  ? 'host_share_claim'
+                  : 'pair_claim',
+              shareId: token.shareId,
+              hostDeviceId: token.mode == remote.PairingMode.hostShare
+                  ? token.host.deviceId
+                  : null,
+              accessVersion: token.accessVersion,
             ),
     );
     return RelayPairingSession(
@@ -581,6 +589,9 @@ class DshRemoteRelayBackend
     harnessVersion: h.harnessVersion,
     fingerprint: h.fingerprint,
     membershipId: h.membershipId,
+    sharedWithMe: h.sharedWithMe,
+    shareId: h.shareId,
+    accessVersion: h.accessVersion,
     trust: switch (h.trust) {
       remote.RemoteHostTrust.pinned => RelayTrust.pinned,
       remote.RemoteHostTrust.unpinned => RelayTrust.unpinned,

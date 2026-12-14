@@ -141,7 +141,9 @@ class HostSheet extends ConsumerWidget {
                     _HostRow(
                       host: HostRef.relay(h.id, name: h.name),
                       title: h.name,
-                      subtitle: h.platform == null
+                      subtitle: h.sharedWithMe
+                          ? '${l10n.commonShare} · ${h.platform == null ? l10n.remoteRemoteLabel : l10n.remoteRemotePlatform(RelayHost.platformLabel(h.platform!))}'
+                          : h.platform == null
                           ? l10n.remoteRemoteLabel
                           : l10n.remoteRemotePlatform(RelayHost.platformLabel(h.platform!)),
                       active: active == HostRef.relay(h.id),

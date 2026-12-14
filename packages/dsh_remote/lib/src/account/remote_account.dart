@@ -148,6 +148,9 @@ class RemoteHost {
     this.identityKey,
     this.pinnedIdentityKey,
     this.membershipId,
+    this.sharedWithMe = false,
+    this.shareId,
+    this.accessVersion,
   });
 
   /// Host device id.
@@ -174,6 +177,9 @@ class RemoteHost {
   final String? pinnedIdentityKey;
   final RemoteHostTrust trust;
   final String? membershipId;
+  final bool sharedWithMe;
+  final String? shareId;
+  final int? accessVersion;
 
   /// `ABCD EF01 2345` of [identityKey] (compare with the Host's display).
   String? get fingerprint => identityKey == null ? null : formatFingerprint(identityFingerprint(identityKey!));
@@ -1384,6 +1390,9 @@ class RemoteAccount {
           identityKey: key,
           pinnedIdentityKey: pin?.identityKey,
           membershipId: listing.membershipId,
+          sharedWithMe: listing.sharedWithMe,
+          shareId: listing.shareId,
+          accessVersion: listing.accessVersion,
         );
       }),
     );
@@ -2002,6 +2011,9 @@ class RemoteAccount {
         lastSeenAt: peer.lastSeenAt,
         identityKey: peer.identityKey,
         membershipId: peer.membershipId,
+        sharedWithMe: host.sharedWithMe,
+        shareId: host.shareId,
+        accessVersion: host.accessVersion,
       );
       if (!await confirm(candidate)) {
         throw const RemoteConnectException(

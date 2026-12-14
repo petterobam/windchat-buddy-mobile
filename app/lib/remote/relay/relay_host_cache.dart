@@ -63,6 +63,9 @@ class RelayHostCache {
     'harnessVersion': host.harnessVersion,
     'fingerprint': host.fingerprint,
     'membershipId': host.membershipId,
+    'sharedWithMe': host.sharedWithMe,
+    'shareId': host.shareId,
+    'accessVersion': host.accessVersion,
     'trust': host.trust.name,
   };
 
@@ -87,6 +90,9 @@ class RelayHostCache {
       harnessVersion: json['harnessVersion'] as String?,
       fingerprint: json['fingerprint'] as String?,
       membershipId: json['membershipId'] as String?,
+      sharedWithMe: json['sharedWithMe'] == true,
+      shareId: json['shareId'] as String?,
+      accessVersion: json['accessVersion'] as int?,
       trust: trust,
     );
   }

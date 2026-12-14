@@ -84,6 +84,9 @@ class RelayHost {
     this.harnessVersion,
     this.fingerprint,
     this.membershipId,
+    this.sharedWithMe = false,
+    this.shareId,
+    this.accessVersion,
     this.trust = RelayTrust.pinned,
   });
 
@@ -100,6 +103,9 @@ class RelayHost {
   /// `ABCD EF01 2345` of the Host's identity key, to compare with the Host.
   final String? fingerprint;
   final String? membershipId;
+  final bool sharedWithMe;
+  final String? shareId;
+  final int? accessVersion;
   final RelayTrust trust;
 
   /// "macOS · Harness 0.2.1-rc.2".
@@ -721,6 +727,10 @@ typedef PairingGrantProvider = Future<String?> Function({
   required String deviceId,
   required String identityKey,
   required String remoteUrl,
+  required String intent,
+  String? shareId,
+  String? hostDeviceId,
+  int? accessVersion,
 });
 
 /// Scan-to-pair, implemented by `DshRemoteRelayBackend`; a backend without it

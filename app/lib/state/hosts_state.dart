@@ -552,7 +552,15 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
       await history.ready;
       return ref.read(remoteCompactHistoryProvider);
     },
-    pairingGrantProvider: ({required deviceId, required identityKey, required remoteUrl}) async {
+    pairingGrantProvider: ({
+      required deviceId,
+      required identityKey,
+      required remoteUrl,
+      required intent,
+      shareId,
+      hostDeviceId,
+      accessVersion,
+    }) async {
       final token = await ref.read(windChatAuthProvider.notifier).validAccessToken();
       if ((token == null || token.isEmpty) && BuddyRemoteGrantConfig.devToken.isEmpty) {
         throw StateError('请先登录有风 Buddy 账号');
@@ -561,13 +569,16 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
           .read(buddyRemoteGrantApiProvider)
           .issue(
             accessToken: token ?? '',
-            intent: 'pair_claim',
+            intent: intent,
             deviceId: deviceId,
             role: 'client',
             identityKey: identityKey,
             platform: Platform.operatingSystem,
             clientVersion: AppInfo.version.split('+').first,
             remoteUrl: remoteUrl,
+            shareId: shareId,
+            hostDeviceId: hostDeviceId,
+            accessVersion: accessVersion,
           );
       if (Uri.parse(grant.remoteUrl).origin != Uri.parse(remoteUrl).origin) {
         throw StateError('Remote 授权服务返回了不同的服务器');
