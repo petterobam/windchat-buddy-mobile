@@ -286,6 +286,26 @@ class RemoteCollaborationClient {
     'payload': payload,
     'collaborationLease': {'leaseId': lease.leaseId, 'generation': lease.generation},
   }, timeout: timeout);
+
+  Future<Object?> callCodexWithLease(
+    String method,
+    Object? params,
+    RemoteCollaborationLease lease, {
+    Duration timeout = const Duration(seconds: 60),
+  }) => _session.rpc.call('codex.app.call', _agentCall(method, params, lease), timeout: timeout);
+
+  Future<Object?> callAcpWithLease(
+    String method,
+    Object? params,
+    RemoteCollaborationLease lease, {
+    Duration timeout = const Duration(seconds: 60),
+  }) => _session.rpc.call('agent.acp.call', _agentCall(method, params, lease), timeout: timeout);
+
+  Map<String, Object?> _agentCall(String method, Object? params, RemoteCollaborationLease lease) => {
+    'method': method,
+    'params': params,
+    'collaborationLease': {'leaseId': lease.leaseId, 'generation': lease.generation},
+  };
 }
 
 extension RemoteCollaborationDshClient on DshClient {
