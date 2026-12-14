@@ -114,6 +114,7 @@ import 'trajectory_sheet.dart';
 import 'usage_sheet.dart';
 import 'voice/voice_controller.dart';
 import 'widgets/activity_strip.dart';
+import 'widgets/shared_interaction_banner.dart';
 import 'widgets/attachments.dart';
 import 'widgets/notice_row.dart';
 import 'widgets/permission_pill.dart';
@@ -2295,6 +2296,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                         if (sessionId != null) ...[
                                           TodoDockSlot(sessionId: sessionId),
                                           GoalDockSlot(sessionId: sessionId),
+                                          if (ownerOnly) SharedInteractionBanner(sessionId: sessionId),
                                           ActivityStripSlot(
                                             sessionId: sessionId,
                                             ownerOnly: ownerOnly,

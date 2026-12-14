@@ -281,6 +281,39 @@ void main() {
     expect(active, isNull);
     expect(methods, ['collaboration.describe', 'collaboration.lease.acquire', 'collaboration.lease.release']);
   });
+
+  test('reads only the bounded guest interaction summaries', () async {
+    host.capabilities = [
+      'transport.relay',
+      'harness.remote.v3',
+      remoteCollaborationCapability,
+      remoteCollaborationInteractionsCapability,
+    ];
+    host.collaboration = (method, _) async {
+      if (method == 'collaboration.interactions') {
+        return {
+          'version': 1,
+          'revision': 7,
+          'interactions': [
+            {'sessionId': 'session-1', 'kind': 'approval', 'updatedAt': 1000},
+            {'sessionId': 'session-2', 'kind': 'question', 'updatedAt': 900},
+          ],
+        };
+      }
+      throw StateError('unexpected $method');
+    };
+
+    await account.loginWithPassword(FakeRemoteServer.account, FakeRemoteServer.password);
+    final client = await account.connectHost((await account.listHosts()).single);
+    final collaboration = client.remoteCollaboration!;
+    expect(collaboration.interactionsSupported, isTrue);
+    final result = await collaboration.interactions();
+    expect(result.revision, 7);
+    expect(result.interactions.map((item) => (item.sessionId, item.kind)), [
+      ('session-1', 'approval'),
+      ('session-2', 'question'),
+    ]);
+  });
 }
 
 extension on RemoteCollaborationLease {

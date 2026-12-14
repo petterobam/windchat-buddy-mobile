@@ -7,6 +7,7 @@ import '../carrier/tunnel_carrier.dart';
 import '../util/bytes.dart';
 
 const remoteCollaborationCapability = 'remote.collaboration.v1';
+const remoteCollaborationInteractionsCapability = 'remote.collaboration.interactions.v1';
 const _collaborationTimeout = Duration(seconds: 10);
 
 enum RemoteCollaborationLeaseResource { sessionTurn, terminalInput }
@@ -186,6 +187,52 @@ class RemoteCollaborationEvent {
   }
 }
 
+class RemoteCollaborationInteraction {
+  const RemoteCollaborationInteraction({required this.sessionId, required this.kind, required this.updatedAt});
+
+  final String sessionId;
+
+  /// `approval` or `question`; the Host never sends the original payload.
+  final String kind;
+  final DateTime updatedAt;
+
+  factory RemoteCollaborationInteraction.parse(Object? input) {
+    final map = asMap(input);
+    final sessionId = asString(map?['sessionId']);
+    final rawKind = asString(map?['kind']);
+    final kind = rawKind == 'approval' || rawKind == 'question' ? rawKind : null;
+    final updatedAt = asInt(map?['updatedAt']);
+    if (sessionId == null || kind == null || updatedAt == null || updatedAt < 0) {
+      throw const DshProtocolException('Invalid collaboration interaction.');
+    }
+    return RemoteCollaborationInteraction(
+      sessionId: sessionId,
+      kind: kind,
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(updatedAt),
+    );
+  }
+}
+
+class RemoteCollaborationInteractions {
+  const RemoteCollaborationInteractions({required this.revision, required this.interactions});
+
+  final int revision;
+  final List<RemoteCollaborationInteraction> interactions;
+
+  factory RemoteCollaborationInteractions.parse(Object? input) {
+    final map = asMap(input);
+    final revision = asInt(map?['revision']);
+    final raw = map?['interactions'];
+    if (map?['version'] != 1 || revision == null || revision < 0 || raw is! List) {
+      throw const DshProtocolException('Invalid collaboration interactions.');
+    }
+    return RemoteCollaborationInteractions(
+      revision: revision,
+      interactions: [for (final item in raw) RemoteCollaborationInteraction.parse(item)],
+    );
+  }
+}
+
 class RemoteCollaborationResourceState {
   const RemoteCollaborationResourceState({required this.resource, required this.resourceId, required this.generation});
 
@@ -213,12 +260,18 @@ class RemoteCollaborationClient {
 
   bool get supported => _session.capabilities.contains(remoteCollaborationCapability);
 
+  bool get interactionsSupported => _session.capabilities.contains(remoteCollaborationInteractionsCapability);
+
   Stream<RemoteCollaborationEvent> get events => _session.rpc.events
       .where((event) => event.event == 'collaboration.event')
       .map((event) => RemoteCollaborationEvent.parse(event.data));
 
   Future<RemoteCollaborationDescription> describe() async => RemoteCollaborationDescription.parse(
     await _session.rpc.call('collaboration.describe', const <String, Object?>{}, timeout: _collaborationTimeout),
+  );
+
+  Future<RemoteCollaborationInteractions> interactions() async => RemoteCollaborationInteractions.parse(
+    await _session.rpc.call('collaboration.interactions', const <String, Object?>{}, timeout: _collaborationTimeout),
   );
 
   Future<RemoteCollaborationFollow> follow() async {

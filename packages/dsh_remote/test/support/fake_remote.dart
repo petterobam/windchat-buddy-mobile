@@ -1241,6 +1241,7 @@ class FakeRemoteHost {
         if (configure == null) return reject('METHOD_NOT_FOUND', 'Unknown history configuration method.');
         respond(await configure(params));
       case 'collaboration.describe' ||
+          'collaboration.interactions' ||
           'collaboration.lease.acquire' ||
           'collaboration.lease.renew' ||
           'collaboration.lease.release' ||
