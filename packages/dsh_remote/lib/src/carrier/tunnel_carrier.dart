@@ -16,6 +16,7 @@ import 'package:dsh_client/dsh_client.dart';
 
 import '../channel/rpc_client.dart';
 import '../channel/transport_upgrade_client.dart';
+import '../collaboration/collaboration_client.dart';
 import '../state.dart';
 import '../transport/transport.dart';
 import '../util/bytes.dart';
@@ -242,6 +243,7 @@ class RemoteTunnelCarrier extends DshCarrier implements WorkspaceUploadCarrier {
   RemoteFailure? _lastFailure;
   final StreamController<RemoteFailure> _failures = StreamController.broadcast();
   final StreamController<RemoteHostSession> _sessions = StreamController.broadcast();
+  final Map<String, RemoteCollaborationLease> _collaborationLeases = {};
 
   @override
   String get kind => 'remote-relay';
@@ -468,15 +470,18 @@ class RemoteTunnelCarrier extends DshCarrier implements WorkspaceUploadCarrier {
       );
     }
     final session = await _ensureSession();
-    final request = <String, Object?>{
-      'endpoint': endpoint,
-      'payload': {'args': args},
-    };
-    _tracer?.call(DshTraceEntry('out', 'rpc', {'endpoint': endpoint, 'args': args}));
-    final encoded = utf8.encode(jsonEncode(request));
-    final isDsBotCall = endpoint == DsBotRpcTransport.callEndpoint;
+    RemoteCollaborationLease? turnLease;
     Object? response;
     try {
+      turnLease = await _collaborationLeaseFor(session, endpoint, args);
+      final request = <String, Object?>{
+        'endpoint': endpoint,
+        'payload': {'args': args},
+        if (turnLease != null) 'collaborationLease': {'leaseId': turnLease.leaseId, 'generation': turnLease.generation},
+      };
+      _tracer?.call(DshTraceEntry('out', 'rpc', {'endpoint': endpoint, 'args': args}));
+      final encoded = utf8.encode(jsonEncode(request));
+      final isDsBotCall = endpoint == DsBotRpcTransport.callEndpoint;
       // The team snapshot can be large, but reading it can also bootstrap a Bot.
       // Transfer it from the start rather than re-dispatching it on overflow.
       if (encoded.length > directRemoteCallBytes ||
@@ -506,8 +511,57 @@ class RemoteTunnelCarrier extends DshCarrier implements WorkspaceUploadCarrier {
       return result;
     }
     final result = _parseResult(endpoint, response);
+    if (turnLease != null && endpoint == 'session/prompt') {
+      _collaborationLeases.remove(turnLease.resourceId);
+      unawaited(RemoteCollaborationClient(session).release(turnLease).catchError((Object _) {}));
+    }
     _tracer?.call(DshTraceEntry('in', 'rpc', {'endpoint': endpoint, 'body': response}));
     return result;
+  }
+
+  Future<RemoteCollaborationLease?> _collaborationLeaseFor(
+    RemoteHostSession session,
+    String endpoint,
+    Map<String, Object?> args,
+  ) async {
+    if (!session.capabilities.contains(remoteCollaborationCapability)) return null;
+    if (endpoint != 'session/prompt' && endpoint != 'session/cancel') return null;
+    final sessionId = _sessionIdFromArgs(args);
+    if (sessionId == null) return null;
+    final existing = _collaborationLeases[sessionId];
+    if (existing != null) {
+      if (endpoint == 'session/cancel' || existing.expiresAt.isAfter(DateTime.now())) return existing;
+      _collaborationLeases.remove(sessionId);
+    }
+    final client = RemoteCollaborationClient(session);
+    final description = await client.describe();
+    final own = description.leases
+        .where(
+          (lease) =>
+              lease.resource == 'session-turn' &&
+              lease.resourceId == sessionId &&
+              lease.holder.connectionId == description.self.connectionId &&
+              lease.holder.deviceId == description.self.deviceId,
+        )
+        .firstOrNull;
+    if (own != null) {
+      _collaborationLeases[sessionId] = own;
+      return own;
+    }
+    if (endpoint == 'session/cancel') return null;
+    final generation =
+        description.resources
+            .where((resource) => resource.resource == 'session-turn' && resource.resourceId == sessionId)
+            .firstOrNull
+            ?.generation ??
+        0;
+    final lease = await client.acquire(
+      resource: RemoteCollaborationLeaseResource.sessionTurn,
+      resourceId: sessionId,
+      expectedGeneration: generation,
+    );
+    _collaborationLeases[sessionId] = lease;
+    return lease;
   }
 
   /// Host refusals become `{ok: false}`; local deadline/loss become
@@ -791,6 +845,17 @@ extension RemoteDshClient on DshClient {
 
   /// Connection states of a remote client (`null` for a local one).
   Stream<RemoteConnectionState>? get remoteStates => remoteCarrier?.states;
+}
+
+String? _sessionIdFromArgs(Map<String, Object?> args) {
+  final direct = asString(args['sessionId']);
+  if (direct != null && direct.isNotEmpty) return direct;
+  final request = asMap(args['request']) ?? asMap(args['_request']);
+  final requestId = asString(request?['sessionId']);
+  if (requestId != null && requestId.isNotEmpty) return requestId;
+  final address = asMap(request?['address']);
+  final addressId = asString(address?['sessionId']);
+  return address?['kind'] == 'session' && addressId != null && addressId.isNotEmpty ? addressId : null;
 }
 
 /// One secure connection seen as a mux link.

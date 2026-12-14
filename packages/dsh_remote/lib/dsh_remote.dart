@@ -36,6 +36,7 @@ export 'src/account/remote_account.dart'
 export 'src/account/app_instance_identity.dart';
 export 'src/account/secret_store.dart';
 export 'src/carrier/tunnel_carrier.dart';
+export 'src/collaboration/collaboration_client.dart';
 export 'src/channel/rpc_client.dart';
 export 'src/dsh_web.dart';
 export 'src/session_transfer.dart';

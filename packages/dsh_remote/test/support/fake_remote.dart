@@ -961,6 +961,7 @@ class FakeRemoteHost {
 
   /// Independent top-level workspace upload RPCs (plugin 0.6.2).
   Future<Object?> Function(String method, Map<String, Object?> params)? workspaceUpload;
+  Future<Object?> Function(String method, Map<String, Object?> params)? collaboration;
 
   /// Optional connection-scoped history configuration and its exact requests.
   Future<Object?> Function(Map<String, Object?> params)? configureHistory;
@@ -1239,6 +1240,13 @@ class FakeRemoteHost {
         final configure = configureHistory;
         if (configure == null) return reject('METHOD_NOT_FOUND', 'Unknown history configuration method.');
         respond(await configure(params));
+      case 'collaboration.describe' ||
+          'collaboration.lease.acquire' ||
+          'collaboration.lease.renew' ||
+          'collaboration.lease.release':
+        final handler = collaboration;
+        if (handler == null) return reject('CAPABILITY_NOT_SUPPORTED', 'No collaboration handler.');
+        respond(await handler(method, params));
       case 'workspace.upload.open' || 'workspace.upload.chunk' || 'workspace.upload.commit' || 'workspace.upload.abort':
         final upload = workspaceUpload;
         if (upload == null) return reject('FEATURE_NOT_SUPPORTED', 'No workspace upload handler.');

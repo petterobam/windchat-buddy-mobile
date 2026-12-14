@@ -170,10 +170,16 @@ class RelayTransport implements LeaseAwareTransport {
     }
   }
 
-  static const List<String> _relayOffered = [relayResumeCapability, 'transport.relay', 'transport.relay.attach'];
+  static const List<String> _relayOffered = [
+    relayResumeCapability,
+    remoteCollaborationCapability,
+    'transport.relay',
+    'transport.relay.attach',
+  ];
   static const List<String> _directOffered = [
     webRtcResumeCapability,
     relayResumeCapability,
+    remoteCollaborationCapability,
     'transport.lan',
     'transport.p2p',
     'transport.turn',

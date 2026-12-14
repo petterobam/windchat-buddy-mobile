@@ -248,6 +248,7 @@ void main() {
       expect(server.peers[await clientId()]!.capabilities, [
         'transport.webrtc.resume.v1',
         'transport.relay.resume.v1',
+        'remote.collaboration.v1',
         'transport.lan',
         'transport.p2p',
         'transport.turn',
@@ -889,6 +890,7 @@ void main() {
       expect(await client.listSessions(), isEmpty);
       expect(server.peers[await clientId()]!.capabilities, [
         'transport.relay.resume.v1',
+        'remote.collaboration.v1',
         'transport.relay',
         'transport.relay.attach',
       ]);

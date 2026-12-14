@@ -13,6 +13,7 @@ const int protocolVersion = 1;
 
 const String webRtcResumeCapability = 'transport.webrtc.resume.v1';
 const String relayResumeCapability = 'transport.relay.resume.v1';
+const String remoteCollaborationCapability = 'remote.collaboration.v1';
 const int controlLeaseMs = 300000;
 
 /// UTF-8 JSON limit for non-relay Control frames.
