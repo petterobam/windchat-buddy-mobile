@@ -113,6 +113,7 @@ class RemoteCollaborationLease {
 
 class RemoteCollaborationDescription {
   const RemoteCollaborationDescription({
+    required this.revision,
     required this.self,
     required this.maxWritersPerSession,
     required this.maxActiveLeases,
@@ -121,6 +122,7 @@ class RemoteCollaborationDescription {
   });
 
   final RemoteCollaborationHolder self;
+  final int revision;
   final int maxWritersPerSession;
   final int maxActiveLeases;
   final List<RemoteCollaborationLease> leases;
@@ -134,17 +136,48 @@ class RemoteCollaborationDescription {
     if (map?['version'] != 1 || limits == null || rawLeases is! List || rawResources is! List) {
       throw const DshProtocolException('Invalid collaboration description.');
     }
+    final revision = asInt(map?['revision']);
     final maxWriters = asInt(limits['maxWritersPerSession']);
     final maxActive = asInt(limits['maxActiveLeases']);
-    if (maxWriters == null || maxActive == null) {
+    if (revision == null || revision < 0 || maxWriters == null || maxActive == null) {
       throw const DshProtocolException('Invalid collaboration limits.');
     }
     return RemoteCollaborationDescription(
       self: RemoteCollaborationHolder.parse(map?['self']),
+      revision: revision,
       maxWritersPerSession: maxWriters,
       maxActiveLeases: maxActive,
       leases: [for (final lease in rawLeases) RemoteCollaborationLease.parse(lease)],
       resources: [for (final resource in rawResources) RemoteCollaborationResourceState.parse(resource)],
+    );
+  }
+}
+
+class RemoteCollaborationFollow {
+  const RemoteCollaborationFollow({required this.streamId, required this.description});
+
+  final String streamId;
+  final RemoteCollaborationDescription description;
+}
+
+class RemoteCollaborationEvent {
+  const RemoteCollaborationEvent({required this.revision, required this.type, required this.lease});
+
+  final int revision;
+  final String type;
+  final RemoteCollaborationLease lease;
+
+  factory RemoteCollaborationEvent.parse(Object? input) {
+    final map = asMap(input);
+    final revision = asInt(map?['revision']);
+    final type = asString(map?['type']);
+    if (revision == null || revision < 1 || type == null) {
+      throw const DshProtocolException('Invalid collaboration event.');
+    }
+    return RemoteCollaborationEvent(
+      revision: revision,
+      type: type,
+      lease: RemoteCollaborationLease.parse(map?['lease']),
     );
   }
 }
@@ -176,9 +209,33 @@ class RemoteCollaborationClient {
 
   bool get supported => _session.capabilities.contains(remoteCollaborationCapability);
 
+  Stream<RemoteCollaborationEvent> get events => _session.rpc.events
+      .where((event) => event.event == 'collaboration.event')
+      .map((event) => RemoteCollaborationEvent.parse(event.data));
+
   Future<RemoteCollaborationDescription> describe() async => RemoteCollaborationDescription.parse(
     await _session.rpc.call('collaboration.describe', const <String, Object?>{}, timeout: _collaborationTimeout),
   );
+
+  Future<RemoteCollaborationFollow> follow() async {
+    final result = asMap(
+      await _session.rpc.call('collaboration.follow', const <String, Object?>{}, timeout: _collaborationTimeout),
+    );
+    final streamId = asString(result?['streamId']);
+    if (streamId == null || streamId.isEmpty) {
+      throw const DshProtocolException('Invalid collaboration follow result.');
+    }
+    return RemoteCollaborationFollow(streamId: streamId, description: RemoteCollaborationDescription.parse(result));
+  }
+
+  Future<void> unfollow() async {
+    final result = asMap(
+      await _session.rpc.call('collaboration.unfollow', const <String, Object?>{}, timeout: _collaborationTimeout),
+    );
+    if (result?['following'] != false) {
+      throw const DshProtocolException('Invalid collaboration unfollow result.');
+    }
+  }
 
   Future<RemoteCollaborationLease> acquire({
     required RemoteCollaborationLeaseResource resource,

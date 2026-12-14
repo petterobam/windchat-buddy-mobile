@@ -1243,7 +1243,9 @@ class FakeRemoteHost {
       case 'collaboration.describe' ||
           'collaboration.lease.acquire' ||
           'collaboration.lease.renew' ||
-          'collaboration.lease.release':
+          'collaboration.lease.release' ||
+          'collaboration.follow' ||
+          'collaboration.unfollow':
         final handler = collaboration;
         if (handler == null) return reject('CAPABILITY_NOT_SUPPORTED', 'No collaboration handler.');
         respond(await handler(method, params));

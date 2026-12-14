@@ -31,6 +31,7 @@ void main() {
         case 'collaboration.describe':
           return {
             'version': 1,
+            'revision': active == null ? 0 : 1,
             'self': holder,
             'limits': {'maxWritersPerSession': 1, 'maxActiveLeases': 64},
             'leases': active == null ? <Object?>[] : [active!.toJson()],
@@ -116,6 +117,7 @@ void main() {
         case 'collaboration.describe':
           return {
             'version': 1,
+            'revision': active == null ? 0 : 1,
             'self': holder,
             'limits': {'maxWritersPerSession': 1, 'maxActiveLeases': 64},
             'leases': active == null ? <Object?>[] : [active!.toJson()],
@@ -158,6 +160,60 @@ void main() {
     expect(methods, ['collaboration.describe', 'collaboration.lease.acquire', 'collaboration.lease.release']);
     expect(active, isNull);
     expect(host.calls.where((call) => call.$1 == 'session/prompt'), hasLength(1));
+  });
+
+  test('follows collaboration revisions and exposes lease events', () async {
+    const holder = {'connectionId': 'connection-follow', 'deviceId': 'phone-follow'};
+    host.collaboration = (method, _) async {
+      switch (method) {
+        case 'collaboration.follow':
+          return {
+            'version': 1,
+            'revision': 3,
+            'self': holder,
+            'limits': {'maxWritersPerSession': 1, 'maxActiveLeases': 64},
+            'leases': <Object?>[],
+            'resources': <Object?>[],
+            'streamId': 'collaboration-stream',
+          };
+        case 'collaboration.unfollow':
+          return {'following': false};
+      }
+      throw StateError('unexpected $method');
+    };
+    await account.loginWithPassword(FakeRemoteServer.account, FakeRemoteServer.password);
+    final client = await account.connectHost((await account.listHosts()).single);
+    final collaboration = client.remoteCollaboration!;
+    final followed = await collaboration.follow();
+    expect(followed.streamId, 'collaboration-stream');
+    expect(followed.description.revision, 3);
+
+    final events = <RemoteCollaborationEvent>[];
+    final subscription = collaboration.events.listen(events.add);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    host.connections.values.single.event('collaboration.event', {
+      'revision': 4,
+      'type': 'lease.released',
+      'lease': {
+        'leaseId': 'lease-follow',
+        'generation': 2,
+        'resource': 'session-turn',
+        'resourceId': 'session-1',
+        'holder': holder,
+        'state': 'released',
+        'acquiredAt': now,
+        'expiresAt': now + 1000,
+        'renewable': true,
+      },
+    });
+    final deadline = DateTime.now().add(const Duration(seconds: 2));
+    while (events.isEmpty && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(events, hasLength(1));
+    expect(events.single, isA<RemoteCollaborationEvent>().having((event) => event.type, 'type', 'lease.released'));
+    await subscription.cancel();
+    await collaboration.unfollow();
   });
 }
 
