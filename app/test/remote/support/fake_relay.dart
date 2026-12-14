@@ -9,6 +9,15 @@ class FakeRelayBackend implements RelayBackend {
   FakeRelayBackend({this.user, List<RelayHost>? hosts, this.available = true}) : hosts = hosts ?? sampleRelayHosts;
 
   RelayUser? user;
+  RelayDeviceProfile? device = const RelayDeviceProfile(
+    deviceId: 'phone-u1',
+    name: '有风 Buddy · Test iPhone',
+    nameVersion: 1,
+    productId: 'windchat-buddy',
+    appId: 'com.huace.windchatbuddy.mobile',
+    appVariant: 'stable',
+    installationId: 'install-test',
+  );
   List<RelayHost> hosts;
   @override
   final bool available;
@@ -37,6 +46,26 @@ class FakeRelayBackend implements RelayBackend {
 
   @override
   Future<RelayUser?> currentUser() async => user;
+
+  @override
+  Future<RelayDeviceProfile?> currentDevice() async => user == null ? null : device;
+
+  @override
+  Future<RelayDeviceProfile> renameSelf(String name, {int? expectedNameVersion}) async {
+    final current = device!;
+    if (expectedNameVersion != null && expectedNameVersion != current.nameVersion) {
+      throw StateError('NAME_VERSION_CONFLICT');
+    }
+    return device = RelayDeviceProfile(
+      deviceId: current.deviceId,
+      name: name,
+      nameVersion: current.nameVersion + 1,
+      productId: current.productId,
+      appId: current.appId,
+      appVariant: current.appVariant,
+      installationId: current.installationId,
+    );
+  }
 
   @override
   Future<List<RelayAuthProvider>> loginProviders() async => providers;

@@ -127,6 +127,13 @@ for f in "${flavors[@]}"; do
     --build-name "$name" --build-number "$code" "--dart-define=DSH_APP_VERSION=$name+$code")
   [[ -n $target ]] && cmd+=(-t "$target")
   ((beta)) && cmd+=("--dart-define-from-file=$beta_json")
+  if ((beta)); then
+    cmd+=("--dart-define=DSH_APP_VARIANT=beta")
+  elif ((side)); then
+    cmd+=("--dart-define=DSH_APP_VARIANT=dev")
+  else
+    cmd+=("--dart-define=DSH_APP_VARIANT=stable")
+  fi
   cmd+=(${extra[@]+"${extra[@]}"})
   commands+=("$(printf '%q ' "${cmd[@]}")")
 done
@@ -136,8 +143,13 @@ done
 if ((side)); then
   [[ $mode == release ]] || die "--side is for release builds"
   export DSH_SIDE_BUILD=1
+  export DSH_APP_VARIANT=dev
+elif ((beta)); then
+  unset DSH_SIDE_BUILD
+  export DSH_APP_VARIANT=beta
 else
   unset DSH_SIDE_BUILD
+  export DSH_APP_VARIANT=stable
 fi
 echo "dsh-go $name ($code, $when) · $mode · ${flavors[*]}$( ((beta)) && echo ' · beta channel')$( ((side)) && echo ' · side (dsh_app.test)')"
 if ((dry)); then

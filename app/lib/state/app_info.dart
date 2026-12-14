@@ -6,7 +6,47 @@ import '../l10n/l10n.dart';
 /// constant kept in sync with `pubspec.yaml` (checked by tooling tests). Release builds can
 /// override it with `--dart-define=DSH_APP_VERSION=1.2.0+7`.
 abstract final class AppInfo {
-  static const version = String.fromEnvironment('DSH_APP_VERSION', defaultValue: '0.1.12+2030497596');
+  static const version = String.fromEnvironment(
+    'DSH_APP_VERSION',
+    defaultValue: '0.1.12+2030497596',
+  );
+
+  /// Product-instance metadata shared with Buddy Remote.
+  static const remoteVariant = String.fromEnvironment(
+    'DSH_APP_VARIANT',
+    defaultValue: 'stable',
+  );
+  static const _remoteAppIdOverride = String.fromEnvironment('DSH_APP_ID');
+  static const _remoteProductIdOverride = String.fromEnvironment(
+    'DSH_PRODUCT_ID',
+  );
+
+  static String get remoteAppId {
+    if (_remoteAppIdOverride.isNotEmpty) return _remoteAppIdOverride;
+    return switch (remoteVariant) {
+      'beta' => 'com.huace.windchatbuddy.mobile.beta',
+      'dev' => 'com.huace.windchatbuddy.mobile.test',
+      _ => 'com.huace.windchatbuddy.mobile',
+    };
+  }
+
+  static String get remoteProductId {
+    if (_remoteProductIdOverride.isNotEmpty) return _remoteProductIdOverride;
+    return switch (remoteVariant) {
+      'beta' => 'windchat-buddy-beta',
+      'dev' => 'windchat-buddy-dev',
+      _ => 'windchat-buddy',
+    };
+  }
+
+  static String get remoteChannel => switch (remoteVariant) {
+    'beta' => 'beta',
+    'dev' => 'dev',
+    _ => 'stable',
+  };
+
+  static String get buildNumber =>
+      version.contains('+') ? version.split('+').last : '1';
 
   /// The DSH Go compatibility line this Mobile fork implements. Product
   /// releases use their own [version] (0.x), while official marketplace and

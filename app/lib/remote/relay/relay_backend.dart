@@ -30,6 +30,34 @@ class RelayUser {
   final String? provider;
 }
 
+class RelayDeviceProfile {
+  const RelayDeviceProfile({
+    required this.deviceId,
+    required this.name,
+    required this.nameVersion,
+    this.productId,
+    this.appId,
+    this.appVariant,
+    this.channel,
+    this.installationId,
+    this.deviceModel,
+    this.osVersion,
+    this.buildNumber,
+  });
+
+  final String deviceId;
+  final String name;
+  final int nameVersion;
+  final String? productId;
+  final String? appId;
+  final String? appVariant;
+  final String? channel;
+  final String? installationId;
+  final String? deviceModel;
+  final String? osVersion;
+  final String? buildNumber;
+}
+
 /// Whether this phone already trusts a Host's identity key.
 enum RelayTrust {
   /// Pinned and unchanged.
@@ -80,7 +108,9 @@ class RelayHost {
       if (platform case final p? when p.isNotEmpty) platformLabel(p),
       if (harnessVersion case final v? when v.isNotEmpty) 'Harness $v',
     ];
-    return parts.isEmpty ? (online ? appL10n.remoteOnline : appL10n.remoteOffline) : parts.join(' · ');
+    return parts.isEmpty
+        ? (online ? appL10n.remoteOnline : appL10n.remoteOffline)
+        : parts.join(' · ');
   }
 
   static String platformLabel(String raw) => switch (raw.toLowerCase()) {
@@ -93,7 +123,11 @@ class RelayHost {
 
 /// A browser login in flight: open [loginUrl], then wait for [completed].
 class RelayLoginSession {
-  RelayLoginSession({required this.loginUrl, required this.completed, this._onCancel});
+  RelayLoginSession({
+    required this.loginUrl,
+    required this.completed,
+    this._onCancel,
+  });
 
   final Uri loginUrl;
 
@@ -107,9 +141,19 @@ class RelayLoginSession {
 /// Connection progress reported by the relay transport. The client
 /// reconnects by itself after drops; [failed] means it stopped and needs the
 /// person (the error says why).
-enum RelayConnectionState { connecting, handshaking, connected, reconnecting, failed, disconnected }
+enum RelayConnectionState {
+  connecting,
+  handshaking,
+  connected,
+  reconnecting,
+  failed,
+  disconnected,
+}
 
-typedef RelayStateCallback = void Function(RelayConnectionState state, HostLinkError? error);
+typedef RelayStateCallback = void Function(
+  RelayConnectionState state,
+  HostLinkError? error,
+);
 
 /// What dsh-app needs from `packages/dsh_remote` (李国宝's ds-harness-remote
 /// protocol), implemented by `DshRemoteRelayBackend`. [UnavailableRelayBackend]
@@ -122,6 +166,15 @@ abstract class RelayBackend {
   String get serverLabel;
 
   Future<RelayUser?> currentUser();
+
+  /// This phone's versioned Remote device profile.
+  Future<RelayDeviceProfile?> currentDevice();
+
+  /// Renames this phone with optimistic concurrency.
+  Future<RelayDeviceProfile> renameSelf(
+    String name, {
+    int? expectedNameVersion,
+  });
 
   /// True when the old hosted DSH authorization is still present but the
   /// private Remote origin is now selected.
@@ -183,7 +236,8 @@ abstract interface class RelayNetworkBackend {
 class UnavailableRelayBackend implements RelayBackend {
   const UnavailableRelayBackend();
 
-  static HostLinkError get _error => HostLinkError(HostLinkErrorKind.unavailable, appL10n.remoteUnavailable);
+  static HostLinkError get _error =>
+      HostLinkError(HostLinkErrorKind.unavailable, appL10n.remoteUnavailable);
 
   @override
   bool get available => false;
@@ -195,6 +249,15 @@ class UnavailableRelayBackend implements RelayBackend {
   Future<RelayUser?> currentUser() async => null;
 
   @override
+  Future<RelayDeviceProfile?> currentDevice() async => null;
+
+  @override
+  Future<RelayDeviceProfile> renameSelf(
+    String name, {
+    int? expectedNameVersion,
+  }) => Future.error(_error);
+
+  @override
   Future<bool> hasLegacyHostedAuthorization() async => false;
 
   @override
@@ -204,7 +267,8 @@ class UnavailableRelayBackend implements RelayBackend {
   Future<RelayLoginSession> login({String? providerId}) => Future.error(_error);
 
   @override
-  Future<RelayUser> loginWithPassword(String email, String password) => Future.error(_error);
+  Future<RelayUser> loginWithPassword(String email, String password) =>
+      Future.error(_error);
 
   @override
   Future<void> logout() async {}
@@ -231,7 +295,10 @@ class UnavailableRelayBackend implements RelayBackend {
   RelayPath? pathOf(DshClient client) => null;
 
   @override
-  Future<DshClient> connectHost(RelayHost host, {RelayStateCallback? onState}) => Future.error(_error);
+  Future<DshClient> connectHost(
+    RelayHost host, {
+    RelayStateCallback? onState,
+  }) => Future.error(_error);
 }
 
 /// [HostLink] over a [RelayBackend] connection.
@@ -296,14 +363,23 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
 
   Future<DshClient> _run() async {
     _backoff.reset();
-    var last = HostLinkError(HostLinkErrorKind.other, appL10n.commonConnectionFailed, retryable: true);
+    var last = HostLinkError(
+      HostLinkErrorKind.other,
+      appL10n.commonConnectionFailed,
+      retryable: true,
+    );
     while (!_closed) {
       try {
         return await _connectOnce();
       } on HostLinkError catch (e) {
         last = e;
       } catch (e) {
-        last = HostLinkError(HostLinkErrorKind.other, appL10n.commonConnectionFailed, detail: '$e', retryable: true);
+        last = HostLinkError(
+          HostLinkErrorKind.other,
+          appL10n.commonConnectionFailed,
+          detail: '$e',
+          retryable: true,
+        );
       }
       if (_closed || !last.retryable || _backoff.exhausted) break;
       final delay = _backoff.next();
@@ -324,16 +400,26 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
   Future<DshClient> _connectOnce() async {
     final attempt = ++_attempt;
     if (!backend.available) {
-      throw HostLinkError(HostLinkErrorKind.unavailable, appL10n.remoteUnavailable);
+      throw HostLinkError(
+        HostLinkErrorKind.unavailable,
+        appL10n.remoteUnavailable,
+      );
     }
     _emit(_status.withStep(HostLinkStep.connect));
     final host = await resolveHost();
     if (_closed) throw StateError('link closed');
     if (host == null) {
-      throw HostLinkError(HostLinkErrorKind.notLoggedIn, appL10n.remoteErrHostNotFound);
+      throw HostLinkError(
+        HostLinkErrorKind.notLoggedIn,
+        appL10n.remoteErrHostNotFound,
+      );
     }
     if (!host.online) {
-      throw HostLinkError(HostLinkErrorKind.hostOffline, appL10n.remoteErrHostOffline, retryable: true);
+      throw HostLinkError(
+        HostLinkErrorKind.hostOffline,
+        appL10n.remoteErrHostOffline,
+        retryable: true,
+      );
     }
     final previous = _client;
     _client = null;
@@ -382,14 +468,25 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
       case RelayConnectionState.reconnecting:
         if (opened) {
           _reconnects++;
-          _emit(HostLinkStatus(HostLinkPhase.reconnecting, attempt: _reconnects, error: error));
+          _emit(
+            HostLinkStatus(
+              HostLinkPhase.reconnecting,
+              attempt: _reconnects,
+              error: error,
+            ),
+          );
         }
       case RelayConnectionState.failed:
         if (opened) {
           _emit(
             HostLinkStatus(
               HostLinkPhase.failed,
-              error: error ?? HostLinkError(HostLinkErrorKind.other, appL10n.remoteConnectionStopped),
+              error:
+                  error ??
+                  HostLinkError(
+                    HostLinkErrorKind.other,
+                    appL10n.remoteConnectionStopped,
+                  ),
             ),
           );
         }
@@ -403,7 +500,9 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
   int _reconnects = 0;
 
   HostLinkStatus _connected(DshClient client) {
-    final network = backend is RelayNetworkBackend ? (backend as RelayNetworkBackend).networkOf(client) : null;
+    final network = backend is RelayNetworkBackend
+        ? (backend as RelayNetworkBackend).networkOf(client)
+        : null;
     return HostLinkStatus(
       HostLinkPhase.connected,
       completed: HostLinkStep.values.toSet(),
@@ -416,18 +515,28 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
   Future<RemoteNetworkStatus?> inspectNetwork() {
     final client = currentClient;
     final inspector = backend;
-    if (_closed || client == null || inspector is! RelayNetworkBackend) return Future.value(null);
+    if (_closed || client == null || inspector is! RelayNetworkBackend)
+      return Future.value(null);
     return _networkInspection ??= _inspectNetwork(
       client,
       inspector as RelayNetworkBackend,
     ).whenComplete(() => _networkInspection = null);
   }
 
-  Future<RemoteNetworkStatus?> _inspectNetwork(DshClient client, RelayNetworkBackend inspector) async {
+  Future<RemoteNetworkStatus?> _inspectNetwork(
+    DshClient client,
+    RelayNetworkBackend inspector,
+  ) async {
     final epoch = _networkEpoch;
     try {
-      final value = await inspector.inspectNetwork(client).timeout(const Duration(seconds: 3), onTimeout: () => null);
-      if (_closed || epoch != _networkEpoch || currentClient != client || value == null) return null;
+      final value = await inspector
+          .inspectNetwork(client)
+          .timeout(const Duration(seconds: 3), onTimeout: () => null);
+      if (_closed ||
+          epoch != _networkEpoch ||
+          currentClient != client ||
+          value == null)
+        return null;
       _emit(_status.withNetwork(value));
       return value;
     } catch (_) {
@@ -441,7 +550,8 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
     if (_status.phase == HostLinkPhase.connected) {
       // The tunnel's health check would notice a dead network only later.
       final client = _client;
-      if (client != null) unawaited(backend.probe(client).then((_) {}, onError: (_) {}));
+      if (client != null)
+        unawaited(backend.probe(client).then((_) {}, onError: (_) {}));
     } else if (_status.phase == HostLinkPhase.reconnecting) {
       // Cut the wait short: our retry loop's, the relay client's own, or
       // connect afresh when that client is gone.
@@ -453,7 +563,8 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
       final client = _client;
       if (client != null && backend.reconnect(client)) return;
       unawaited(open().then((_) {}, onError: (_) {}));
-    } else if (_status.phase == HostLinkPhase.failed && (_status.error?.retryable ?? false)) {
+    } else if (_status.phase == HostLinkPhase.failed &&
+        (_status.error?.retryable ?? false)) {
       retry();
     }
   }
@@ -469,7 +580,9 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
     }
     if (_status.isBusy) return;
     final client = _client;
-    if (_status.phase == HostLinkPhase.failed && client != null && backend.reconnect(client)) {
+    if (_status.phase == HostLinkPhase.failed &&
+        client != null &&
+        backend.reconnect(client)) {
       _emit(const HostLinkStatus(HostLinkPhase.reconnecting, attempt: 1));
       return;
     }
@@ -599,7 +712,8 @@ class RelayPairingError implements Exception {
       kind == RelayPairingErrorKind.identityMismatch;
 
   @override
-  String toString() => 'RelayPairingError($kind${detail == null ? '' : ', $detail'})';
+  String toString() =>
+      'RelayPairingError($kind${detail == null ? '' : ', $detail'})';
 }
 
 /// Requests a short-lived Buddy Remote grant for the phone identity being paired.

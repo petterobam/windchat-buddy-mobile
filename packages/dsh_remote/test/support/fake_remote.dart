@@ -305,6 +305,26 @@ class FakeRemoteServer {
       source.revoked = true;
       return json(200, {'status': 'revoked'});
     }
+    if (request.method == 'POST' && path == '/api/v1/devices/self/name') {
+      final b = await body();
+      final name = b['name'] as String?;
+      if (name == null || name.trim().isEmpty || name.length > 128) return error(400, 'INVALID_MESSAGE');
+      final currentVersion = (source.descriptor['nameVersion'] as int?) ?? 1;
+      final expected = b['expectedNameVersion'] as int?;
+      if (expected != null && expected != currentVersion) {
+        return json(409, {
+          'error': {
+            'code': 'NAME_VERSION_CONFLICT',
+            'message': 'NAME_VERSION_CONFLICT',
+            'requestId': 'r',
+            'retryable': false,
+          },
+          ..._descriptor(source),
+        });
+      }
+      source.descriptor = {...source.descriptor, 'name': name.trim(), 'nameVersion': currentVersion + 1};
+      return json(200, _descriptor(source));
+    }
     if (request.method == 'GET' && path == '/api/v1/devices') {
       if (source.role != 'client') return error(403, 'MEMBERSHIP_REQUIRED');
       return json(200, {

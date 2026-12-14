@@ -24,50 +24,29 @@ Uri normalizeServerUrl(Object input) {
     text = text.substring(0, text.length - 1);
   }
   if (text.isEmpty) throw ArgumentError.value(input, 'serverUrl', 'is empty');
-  if (!RegExp(r'^[a-z][a-z\d+.-]*://', caseSensitive: false).hasMatch(text))
-    text = 'https://$text';
+  if (!RegExp(r'^[a-z][a-z\d+.-]*://', caseSensitive: false).hasMatch(text)) text = 'https://$text';
   final uri = Uri.parse(text);
   final path = uri.path.replaceFirst(RegExp(r'/+$'), '');
   if (uri.userInfo.isNotEmpty ||
       uri.hasQuery ||
       uri.hasFragment ||
-      (path.isNotEmpty &&
-          !RegExp(r'^/[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*$')
-              .hasMatch(path))) {
-    throw ArgumentError.value(
-      input,
-      'serverUrl',
-      'must use only simple path segments',
-    );
+      (path.isNotEmpty && !RegExp(r'^/[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*$').hasMatch(path))) {
+    throw ArgumentError.value(input, 'serverUrl', 'must use only simple path segments');
   }
   final scheme = uri.scheme.toLowerCase();
   if (scheme != 'https' && !(scheme == 'http' && _isPrivateHost(uri.host))) {
-    throw ArgumentError.value(
-      input,
-      'serverUrl',
-      'must use HTTPS (HTTP only for local/private hosts)',
-    );
+    throw ArgumentError.value(input, 'serverUrl', 'must use HTTPS (HTTP only for local/private hosts)');
   }
-  return Uri(
-    scheme: scheme,
-    host: uri.host,
-    port: uri.hasPort ? uri.port : null,
-    path: path,
-  );
+  return Uri(scheme: scheme, host: uri.host, port: uri.hasPort ? uri.port : null, path: path);
 }
 
 bool _isPrivateHost(String host) {
   // Uri.host keeps brackets around IPv6 literals; parse bytes rather than
   // prefixes so expanded, compressed and uppercase spellings agree.
-  final literal = host.startsWith('[') && host.endsWith(']')
-      ? host.substring(1, host.length - 1)
-      : host;
+  final literal = host.startsWith('[') && host.endsWith(']') ? host.substring(1, host.length - 1) : host;
   final address = InternetAddress.tryParse(literal);
   if (address == null) {
-    return host == 'localhost' ||
-        host.endsWith('.local') ||
-        host.endsWith('.test') ||
-        host.endsWith('.localhost');
+    return host == 'localhost' || host.endsWith('.local') || host.endsWith('.test') || host.endsWith('.localhost');
   }
   final bytes = address.rawAddress;
   if (address.type == InternetAddressType.IPv6) {
@@ -86,22 +65,15 @@ bool _isPrivateHost(String host) {
 }
 
 /// `wss://<host><basePath>/ws/v1/connect` for [server].
-Uri controlSocketUrl(Uri server) => server.replace(
-  scheme: server.scheme == 'https' ? 'wss' : 'ws',
-  path: '${server.path}/ws/v1/connect',
-);
+Uri controlSocketUrl(Uri server) =>
+    server.replace(scheme: server.scheme == 'https' ? 'wss' : 'ws', path: '${server.path}/ws/v1/connect');
 
 /// Joins an absolute API path to the Server's optional reverse-proxy base path.
 Uri serverApiUrl(Uri server, String path) {
-  if (!path.startsWith('/'))
-    throw ArgumentError.value(path, 'path', 'must be absolute');
+  if (!path.startsWith('/')) throw ArgumentError.value(path, 'path', 'must be absolute');
   final relative = Uri.parse(path);
-  if (relative.hasFragment)
-    throw ArgumentError.value(path, 'path', 'must not contain a fragment');
-  return server.replace(
-    path: '${server.path}${relative.path}',
-    query: relative.hasQuery ? relative.query : null,
-  );
+  if (relative.hasFragment) throw ArgumentError.value(path, 'path', 'must not contain a fragment');
+  return server.replace(path: '${server.path}${relative.path}', query: relative.hasQuery ? relative.query : null);
 }
 
 /// A Server REST failure, from the `{error: {code, message, retryable}}`
@@ -110,12 +82,7 @@ Uri serverApiUrl(Uri server, String path) {
 /// `MEMBERSHIP_REQUIRED`, `PEER_IDENTITY_MISMATCH`, `RATE_LIMITED`,
 /// `CONNECTION_FAILED` (network), `INVALID_MESSAGE` (bad response), ...
 class RemoteApiException implements Exception {
-  const RemoteApiException(
-    this.code,
-    this.message, {
-    this.status,
-    this.retryable = false,
-  });
+  const RemoteApiException(this.code, this.message, {this.status, this.retryable = false});
 
   final String code;
   final String message;
@@ -123,24 +90,15 @@ class RemoteApiException implements Exception {
   final bool retryable;
 
   bool get isAuthFailure =>
-      code == 'AUTH_INVALID' ||
-      code == 'TOKEN_EXPIRED' ||
-      code == 'AUTH_REQUIRED' ||
-      code == 'ACCOUNT_AUTH_REQUIRED';
+      code == 'AUTH_INVALID' || code == 'TOKEN_EXPIRED' || code == 'AUTH_REQUIRED' || code == 'ACCOUNT_AUTH_REQUIRED';
 
   @override
-  String toString() =>
-      'RemoteApiException($code${status == null ? '' : ', HTTP $status'}): $message';
+  String toString() => 'RemoteApiException($code${status == null ? '' : ', HTTP $status'}): $message';
 }
 
 /// Server-owned OAuth provider (ids are opaque).
 class OAuthProvider {
-  const OAuthProvider({
-    required this.id,
-    required this.displayName,
-    required this.startUrl,
-    this.qrStartUrl,
-  });
+  const OAuthProvider({required this.id, required this.displayName, required this.startUrl, this.qrStartUrl});
 
   final String id;
   final String displayName;
@@ -154,12 +112,7 @@ class OAuthProvider {
 
 /// A started QR sign-in session.
 class QrLoginSession {
-  const QrLoginSession({
-    required this.qrId,
-    required this.scanUrl,
-    required this.expiresIn,
-    this.provider,
-  });
+  const QrLoginSession({required this.qrId, required this.scanUrl, required this.expiresIn, this.provider});
 
   final String qrId;
 
@@ -189,11 +142,7 @@ final class QrComplete extends QrPollResult {
 }
 
 class AccountLogin {
-  const AccountLogin({
-    required this.token,
-    required this.account,
-    this.expiresAt,
-  });
+  const AccountLogin({required this.token, required this.account, this.expiresAt});
 
   final String token;
   final String account;
@@ -210,6 +159,14 @@ class DeviceDescriptor {
     required this.platform,
     required this.identityKey,
     required this.clientVersion,
+    this.productId,
+    this.appId,
+    this.appVariant,
+    this.channel,
+    this.installationId,
+    this.deviceModel,
+    this.osVersion,
+    this.buildNumber,
   });
 
   final String deviceId;
@@ -218,6 +175,14 @@ class DeviceDescriptor {
   final String platform;
   final String identityKey;
   final String clientVersion;
+  final String? productId;
+  final String? appId;
+  final String? appVariant;
+  final String? channel;
+  final String? installationId;
+  final String? deviceModel;
+  final String? osVersion;
+  final String? buildNumber;
 
   JsonMap toJson() => {
     'deviceId': deviceId,
@@ -226,6 +191,14 @@ class DeviceDescriptor {
     'platform': platform,
     'identityKey': identityKey,
     'clientVersion': clientVersion,
+    'productId': ?productId,
+    'appId': ?appId,
+    'appVariant': ?appVariant,
+    'channel': ?channel,
+    'installationId': ?installationId,
+    'deviceModel': ?deviceModel,
+    'osVersion': ?osVersion,
+    'buildNumber': ?buildNumber,
   };
 
   /// Throws [ArgumentError] unless the descriptor is valid for registration.
@@ -240,21 +213,11 @@ class DeviceDescriptor {
     }
     final nameBytes = utf8.encode(name).length;
     if (name.trim().isEmpty || nameBytes > 128) {
-      throw ArgumentError.value(
-        name,
-        'name',
-        'must be 1..128 bytes of visible text',
-      );
+      throw ArgumentError.value(name, 'name', 'must be 1..128 bytes of visible text');
     }
-    if (role != 'client' && role != 'host')
-      throw ArgumentError.value(role, 'role');
-    if (platform.length > 64 ||
-        !RegExp(r'^[a-z0-9][a-z0-9._-]*$').hasMatch(platform)) {
-      throw ArgumentError.value(
-        platform,
-        'platform',
-        'must match [a-z0-9][a-z0-9._-]* (≤ 64)',
-      );
+    if (role != 'client' && role != 'host') throw ArgumentError.value(role, 'role');
+    if (platform.length > 64 || !RegExp(r'^[a-z0-9][a-z0-9._-]*$').hasMatch(platform)) {
+      throw ArgumentError.value(platform, 'platform', 'must match [a-z0-9][a-z0-9._-]* (≤ 64)');
     }
     if (!identityKeyPattern.hasMatch(identityKey)) {
       throw ArgumentError.value(identityKey, 'identityKey');
@@ -263,6 +226,45 @@ class DeviceDescriptor {
     if (versionBytes < 1 || versionBytes > 64) {
       throw ArgumentError.value(clientVersion, 'clientVersion');
     }
+    void optional(String? value, String field, int max) {
+      if (value == null) return;
+      final bytes = utf8.encode(value).length;
+      if (value.trim().isEmpty || bytes > max) throw ArgumentError.value(value, field, 'must be 1..$max bytes');
+    }
+
+    optional(productId, 'productId', 128);
+    optional(appId, 'appId', 256);
+    if (appVariant != null && !const {'stable', 'beta', 'dev'}.contains(appVariant)) {
+      throw ArgumentError.value(appVariant, 'appVariant');
+    }
+    optional(channel, 'channel', 64);
+    optional(installationId, 'installationId', 128);
+    if (installationId != null && !RegExp(r'^[A-Za-z0-9._:-]{8,128}$').hasMatch(installationId!)) {
+      throw ArgumentError.value(installationId, 'installationId');
+    }
+    optional(deviceModel, 'deviceModel', 160);
+    optional(osVersion, 'osVersion', 160);
+    optional(buildNumber, 'buildNumber', 64);
+  }
+}
+
+/// Result of a versioned device rename.
+class DeviceNameUpdate {
+  const DeviceNameUpdate({required this.deviceId, required this.name, required this.nameVersion});
+
+  final String deviceId;
+  final String name;
+  final int nameVersion;
+
+  factory DeviceNameUpdate.parse(Object? input) {
+    final map = asMap(input);
+    final deviceId = asString(map?['deviceId']);
+    final name = asString(map?['name']);
+    final version = asInt(map?['nameVersion']);
+    if (deviceId == null || deviceId.isEmpty || name == null || name.trim().isEmpty || version == null || version < 1) {
+      throw const RemoteApiException('INVALID_MESSAGE', 'The server returned an invalid device rename result.');
+    }
+    return DeviceNameUpdate(deviceId: deviceId, name: name, nameVersion: version);
   }
 }
 
@@ -279,41 +281,23 @@ class DeviceTokenPair {
   factory DeviceTokenPair.parse(Object? input) {
     final map = asMap(input);
     if (map == null) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'The server returned invalid device credentials.',
-      );
+      throw const RemoteApiException('INVALID_MESSAGE', 'The server returned invalid device credentials.');
     }
-    const allowed = {
-      'accessToken',
-      'accessTokenExpiresAt',
-      'refreshToken',
-      'refreshTokenExpiresAt',
-    };
-    bool token(Object? v) =>
-        v is String &&
-        utf8.encode(v).length >= 16 &&
-        utf8.encode(v).length <= 8192;
+    const allowed = {'accessToken', 'accessTokenExpiresAt', 'refreshToken', 'refreshTokenExpiresAt'};
+    bool token(Object? v) => v is String && utf8.encode(v).length >= 16 && utf8.encode(v).length <= 8192;
     bool expiry(Object? v) => v is int && v > 0 && v <= maxSafeInteger;
     if (map.keys.any((k) => !allowed.contains(k)) ||
         !token(map['accessToken']) ||
         !token(map['refreshToken']) ||
         !expiry(map['accessTokenExpiresAt']) ||
         !expiry(map['refreshTokenExpiresAt'])) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'The server returned invalid device credentials.',
-      );
+      throw const RemoteApiException('INVALID_MESSAGE', 'The server returned invalid device credentials.');
     }
     return DeviceTokenPair(
       accessToken: map['accessToken']! as String,
-      accessTokenExpiresAt: DateTime.fromMillisecondsSinceEpoch(
-        map['accessTokenExpiresAt']! as int,
-      ),
+      accessTokenExpiresAt: DateTime.fromMillisecondsSinceEpoch(map['accessTokenExpiresAt']! as int),
       refreshToken: map['refreshToken']! as String,
-      refreshTokenExpiresAt: DateTime.fromMillisecondsSinceEpoch(
-        map['refreshTokenExpiresAt']! as int,
-      ),
+      refreshTokenExpiresAt: DateTime.fromMillisecondsSinceEpoch(map['refreshTokenExpiresAt']! as int),
     );
   }
 
@@ -388,13 +372,10 @@ class RemoteServerCapabilities {
 /// Thin, validating REST client. Bearer tokens are passed per call and
 /// never logged or put in URLs.
 class RemoteServerApi {
-  RemoteServerApi(
-    Object serverUrl, {
-    HttpClient? httpClient,
-    this.timeout = const Duration(seconds: 10),
-  }) : serverUrl = normalizeServerUrl(serverUrl),
-       _http = httpClient ?? (HttpClient()..connectionTimeout = timeout),
-       _ownsClient = httpClient == null;
+  RemoteServerApi(Object serverUrl, {HttpClient? httpClient, this.timeout = const Duration(seconds: 10)})
+    : serverUrl = normalizeServerUrl(serverUrl),
+      _http = httpClient ?? (HttpClient()..connectionTimeout = timeout),
+      _ownsClient = httpClient == null;
 
   final Uri serverUrl;
   final Duration timeout;
@@ -404,10 +385,7 @@ class RemoteServerApi {
   Future<void> health() async {
     final body = asMap(await _request('GET', '/health'));
     if (body?['status'] != 'ok') {
-      throw const RemoteApiException(
-        'CONNECTION_FAILED',
-        'The server health check failed.',
-      );
+      throw const RemoteApiException('CONNECTION_FAILED', 'The server health check failed.');
     }
   }
 
@@ -421,22 +399,11 @@ class RemoteServerApi {
       if (error.status != 404) rethrow;
       final legacy = <OAuthProvider>[];
       for (final (id, name, status, start) in const [
-        (
-          'zhihu',
-          '知乎',
-          '/api/v1/auth/oauth/status',
-          '/api/v1/auth/oauth/start',
-        ),
-        (
-          'github',
-          'GitHub',
-          '/api/v1/auth/oauth/github/status',
-          '/api/v1/auth/oauth/github/start',
-        ),
+        ('zhihu', '知乎', '/api/v1/auth/oauth/status', '/api/v1/auth/oauth/start'),
+        ('github', 'GitHub', '/api/v1/auth/oauth/github/status', '/api/v1/auth/oauth/github/start'),
       ]) {
         try {
-          final configured =
-              asMap(await _request('GET', status))?['configured'] == true;
+          final configured = asMap(await _request('GET', status))?['configured'] == true;
           if (configured) {
             legacy.add(
               OAuthProvider(
@@ -456,10 +423,7 @@ class RemoteServerApi {
     }
     final items = asMap(body)?['items'];
     if (items is! List) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'The server returned invalid OAuth providers.',
-      );
+      throw const RemoteApiException('INVALID_MESSAGE', 'The server returned invalid OAuth providers.');
     }
     final ids = <String>{};
     return items.map((raw) {
@@ -476,17 +440,9 @@ class RemoteServerApi {
           name.length > 128 ||
           !_isAuthEntryPath(start) ||
           (qr != null && !_isAuthEntryPath(qr))) {
-        throw const RemoteApiException(
-          'INVALID_MESSAGE',
-          'The server returned invalid OAuth providers.',
-        );
+        throw const RemoteApiException('INVALID_MESSAGE', 'The server returned invalid OAuth providers.');
       }
-      return OAuthProvider(
-        id: id,
-        displayName: name,
-        startUrl: start! as String,
-        qrStartUrl: qr as String?,
-      );
+      return OAuthProvider(id: id, displayName: name, startUrl: start! as String, qrStartUrl: qr as String?);
     }).toList();
   }
 
@@ -494,14 +450,9 @@ class RemoteServerApi {
   Future<QrLoginSession> startQrLogin(OAuthProvider provider) async {
     final path = provider.qrStartUrl;
     if (path == null) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'This provider does not support QR sign-in.',
-      );
+      throw const RemoteApiException('INVALID_MESSAGE', 'This provider does not support QR sign-in.');
     }
-    final body = asMap(
-      await _request('POST', path, body: const <String, Object?>{}),
-    );
+    final body = asMap(await _request('POST', path, body: const <String, Object?>{}));
     final qrId = asString(body?['qrId']);
     final expiresIn = asInt(body?['expiresIn']);
     final scanUrl = _sameOriginScanUrl(body?['scanUrl']);
@@ -511,10 +462,7 @@ class RemoteServerApi {
         expiresIn <= 0 ||
         scanUrl == null ||
         (body!['provider'] != null && body['provider'] != provider.id)) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'The server returned an invalid QR sign-in session.',
-      );
+      throw const RemoteApiException('INVALID_MESSAGE', 'The server returned an invalid QR sign-in session.');
     }
     return QrLoginSession(
       qrId: qrId,
@@ -526,12 +474,7 @@ class RemoteServerApi {
 
   /// `GET /api/v1/auth/oauth/qr/{qrId}`: the token is returned exactly once.
   Future<QrPollResult> pollQrLogin(String qrId) async {
-    final body = asMap(
-      await _request(
-        'GET',
-        '/api/v1/auth/oauth/qr/${Uri.encodeComponent(qrId)}',
-      ),
-    );
+    final body = asMap(await _request('GET', '/api/v1/auth/oauth/qr/${Uri.encodeComponent(qrId)}'));
     switch (body?['status']) {
       case 'pending':
         return const QrPending();
@@ -541,63 +484,38 @@ class RemoteServerApi {
         final token = asString(body!['token']);
         if (token != null && token.length >= 16) return QrComplete(token);
     }
-    throw const RemoteApiException(
-      'INVALID_MESSAGE',
-      'The server returned an invalid QR sign-in status.',
-    );
+    throw const RemoteApiException('INVALID_MESSAGE', 'The server returned an invalid QR sign-in status.');
   }
 
   /// Email/password sign-in (self-hosted Server; also the hosted one).
   Future<AccountLogin> loginWithPassword(String email, String password) async {
     final body = asMap(
-      await _request(
-        'POST',
-        '/api/v1/auth/login',
-        body: {'email': email.trim(), 'password': password},
-      ),
+      await _request('POST', '/api/v1/auth/login', body: {'email': email.trim(), 'password': password}),
     );
     final token = asString(body?['token']);
     final account = asString(body?['account']);
-    if (token == null ||
-        token.length < 16 ||
-        account == null ||
-        account.isEmpty) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'The server returned an invalid account login.',
-      );
+    if (token == null || token.length < 16 || account == null || account.isEmpty) {
+      throw const RemoteApiException('INVALID_MESSAGE', 'The server returned an invalid account login.');
     }
     final expiresAt = asInt(body!['expiresAt']);
     return AccountLogin(
       token: token,
       account: account,
-      expiresAt: expiresAt == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(expiresAt),
+      expiresAt: expiresAt == null ? null : DateTime.fromMillisecondsSinceEpoch(expiresAt),
     );
   }
 
   /// `GET /api/v1/auth/me` with an account (web) token → account name.
   Future<String> accountMe(String accountToken) async {
-    final account = asString(
-      asMap(
-        await _request('GET', '/api/v1/auth/me', bearer: accountToken),
-      )?['account'],
-    );
+    final account = asString(asMap(await _request('GET', '/api/v1/auth/me', bearer: accountToken))?['account']);
     if (account == null || account.isEmpty) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'The server returned an invalid account profile.',
-      );
+      throw const RemoteApiException('INVALID_MESSAGE', 'The server returned an invalid account profile.');
     }
     return account;
   }
 
   /// `POST /api/v1/devices/register` under an account token.
-  Future<DeviceTokenPair> registerDevice(
-    DeviceDescriptor device,
-    String accountToken,
-  ) async {
+  Future<DeviceTokenPair> registerDevice(DeviceDescriptor device, String accountToken) async {
     device.validate();
     return DeviceTokenPair.parse(
       await _request(
@@ -609,26 +527,27 @@ class RemoteServerApi {
     );
   }
 
-  /// `POST /api/v1/auth/refresh` (rotates the refresh token).
-  Future<DeviceTokenPair> refresh(String deviceId, String refreshToken) async =>
-      DeviceTokenPair.parse(
+  /// `POST /api/v1/devices/self/name` with optimistic name-version checking.
+  Future<DeviceNameUpdate> renameSelf(String accessToken, String name, {int? expectedNameVersion}) async =>
+      DeviceNameUpdate.parse(
         await _request(
           'POST',
-          '/api/v1/auth/refresh',
-          body: {'deviceId': deviceId, 'refreshToken': refreshToken},
+          '/api/v1/devices/self/name',
+          bearer: accessToken,
+          body: {'name': name, 'expectedNameVersion': ?expectedNameVersion},
         ),
       );
 
+  /// `POST /api/v1/auth/refresh` (rotates the refresh token).
+  Future<DeviceTokenPair> refresh(String deviceId, String refreshToken) async => DeviceTokenPair.parse(
+    await _request('POST', '/api/v1/auth/refresh', body: {'deviceId': deviceId, 'refreshToken': refreshToken}),
+  );
+
   /// Hosts this client may reach (same-account membership).
   Future<List<ServerHostListing>> listHosts(String accessToken) async {
-    final items = asMap(
-      await _request('GET', '/api/v1/devices', bearer: accessToken),
-    )?['items'];
+    final items = asMap(await _request('GET', '/api/v1/devices', bearer: accessToken))?['items'];
     if (items is! List) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'The server returned an invalid device list.',
-      );
+      throw const RemoteApiException('INVALID_MESSAGE', 'The server returned an invalid device list.');
     }
     final hosts = <ServerHostListing>[];
     for (final raw in items) {
@@ -651,9 +570,7 @@ class RemoteServerApi {
           online: item['online'] == true,
           clientVersion: asString(item['clientVersion']),
           harnessVersion: asString(item['harnessVersion']),
-          lastSeenAt: lastSeen == null || lastSeen <= 0
-              ? null
-              : DateTime.fromMillisecondsSinceEpoch(lastSeen),
+          lastSeenAt: lastSeen == null || lastSeen <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(lastSeen),
         ),
       );
     }
@@ -662,13 +579,7 @@ class RemoteServerApi {
 
   /// `GET /api/v1/devices/{id}`: descriptor with the identity key.
   Future<AuthorizedPeer> device(String accessToken, String deviceId) async {
-    final item = asMap(
-      await _request(
-        'GET',
-        '/api/v1/devices/${Uri.encodeComponent(deviceId)}',
-        bearer: accessToken,
-      ),
-    );
+    final item = asMap(await _request('GET', '/api/v1/devices/${Uri.encodeComponent(deviceId)}', bearer: accessToken));
     final role = item?['role'];
     if (item == null ||
         (role != 'host' && role != 'client') ||
@@ -677,10 +588,7 @@ class RemoteServerApi {
         asString(item['platform']) == null ||
         (asString(item['identityKey']) ?? '').isEmpty ||
         (asString(item['membershipId']) ?? '').isEmpty) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'The server returned an invalid peer descriptor.',
-      );
+      throw const RemoteApiException('INVALID_MESSAGE', 'The server returned an invalid peer descriptor.');
     }
     // Older deployments inline presence; newer Servers expose it separately.
     // Absence is not an offline verdict. Never downgrade authentication or
@@ -688,19 +596,10 @@ class RemoteServerApi {
     Map<String, Object?> presence = item;
     if (item['online'] is! bool) {
       final value = asMap(
-        await _request(
-          'GET',
-          '/api/v1/devices/${Uri.encodeComponent(deviceId)}/presence',
-          bearer: accessToken,
-        ),
+        await _request('GET', '/api/v1/devices/${Uri.encodeComponent(deviceId)}/presence', bearer: accessToken),
       );
-      if (value == null ||
-          value['online'] is! bool ||
-          (value['deviceId'] != null && value['deviceId'] != deviceId)) {
-        throw const RemoteApiException(
-          'INVALID_MESSAGE',
-          'The server returned invalid device presence.',
-        );
+      if (value == null || value['online'] is! bool || (value['deviceId'] != null && value['deviceId'] != deviceId)) {
+        throw const RemoteApiException('INVALID_MESSAGE', 'The server returned invalid device presence.');
       }
       presence = value;
     }
@@ -713,31 +612,24 @@ class RemoteServerApi {
       identityKey: item['identityKey']! as String,
       membershipId: item['membershipId']! as String,
       online: presence['online']! as bool,
-      lastSeenAt: lastSeen == null || lastSeen <= 0
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(lastSeen),
+      lastSeenAt: lastSeen == null || lastSeen <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(lastSeen),
       clientVersion: asString(item['clientVersion']),
       harnessVersion: asString(item['harnessVersion']),
     );
   }
 
   /// `DELETE /api/v1/devices/self`: revokes this device on the Server.
-  Future<void> revokeSelf(String accessToken) =>
-      _request('DELETE', '/api/v1/devices/self', bearer: accessToken);
+  Future<void> revokeSelf(String accessToken) => _request('DELETE', '/api/v1/devices/self', bearer: accessToken);
 
   /// `DELETE /api/v1/memberships/{id}`: removes one Host pairing for this
   /// client device without revoking either device.
   Future<void> revokeMembership(String accessToken, String membershipId) =>
-      _request('DELETE', '/api/v1/memberships/${Uri.encodeComponent(membershipId)}',
-          bearer: accessToken);
+      _request('DELETE', '/api/v1/memberships/${Uri.encodeComponent(membershipId)}', bearer: accessToken);
 
   /// `GET /api/v1/turn/credentials?connection_id=`: STUN / TURN servers for
   /// one authorized connection (TURN credentials are short-lived). Entries
   /// without usable `urls` are skipped.
-  Future<List<RemoteIceServer>> turnCredentials(
-    String accessToken,
-    String connectionId,
-  ) async {
+  Future<List<RemoteIceServer>> turnCredentials(String accessToken, String connectionId) async {
     final body = asMap(
       await _request(
         'GET',
@@ -752,18 +644,12 @@ class RemoteServerApi {
       final server = asMap(raw);
       final urls = switch (server?['urls']) {
         final String url => [url],
-        final List<Object?> list
-            when list.isNotEmpty && list.every((u) => u is String) =>
-          list.cast<String>(),
+        final List<Object?> list when list.isNotEmpty && list.every((u) => u is String) => list.cast<String>(),
         _ => null,
       };
       if (server == null || urls == null) continue;
       result.add(
-        RemoteIceServer(
-          urls,
-          username: asString(server['username']),
-          credential: asString(server['credential']),
-        ),
+        RemoteIceServer(urls, username: asString(server['username']), credential: asString(server['credential'])),
       );
     }
     return result;
@@ -786,13 +672,8 @@ class RemoteServerApi {
     final map = asMap(body);
     final raw = map?['capabilities'];
     final capabilities = asMap(raw);
-    if (map == null ||
-        map['items'] is! List ||
-        (raw != null && capabilities == null)) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'The server returned invalid sign-in capabilities.',
-      );
+    if (map == null || map['items'] is! List || (raw != null && capabilities == null)) {
+      throw const RemoteApiException('INVALID_MESSAGE', 'The server returned invalid sign-in capabilities.');
     }
     return RemoteServerCapabilities(
       devicePairing: asString(capabilities?['devicePairing']),
@@ -803,24 +684,15 @@ class RemoteServerApi {
   /// `POST /api/v1/device-pairing/resolve`: the session behind a short code.
   /// Read-only on the Server (it does not use up the claim), so a lost
   /// response may be asked again with the same ticket.
-  Future<Object?> resolvePairing(String ticket) => _request(
-    'POST',
-    '/api/v1/device-pairing/resolve',
-    rawJson: jsonEncode({'ticket': ticket}),
-  );
+  Future<Object?> resolvePairing(String ticket) =>
+      _request('POST', '/api/v1/device-pairing/resolve', rawJson: jsonEncode({'ticket': ticket}));
 
   /// One proof-carrying pairing POST; [rawJson] is sent byte for byte.
   Future<Object?> pairingPost(String path, String rawJson, String proof) {
-    if (!RegExp(r'^/api/v1/device-pairing/sessions/[0-9a-fA-F-]{36}/[a-z/]+$')
-        .hasMatch(path)) {
+    if (!RegExp(r'^/api/v1/device-pairing/sessions/[0-9a-fA-F-]{36}/[a-z/]+$').hasMatch(path)) {
       throw ArgumentError.value(path, 'path');
     }
-    return _request(
-      'POST',
-      path,
-      rawJson: rawJson,
-      headers: {'X-DSH-Pairing-Proof': proof},
-    );
+    return _request('POST', path, rawJson: rawJson, headers: {'X-DSH-Pairing-Proof': proof});
   }
 
   void close() {
@@ -839,10 +711,7 @@ class RemoteServerApi {
   }) async {
     final uri = serverApiUrl(serverUrl, path);
     if (uri.origin != serverUrl.origin) {
-      throw const RemoteApiException(
-        'INVALID_MESSAGE',
-        'Refusing a cross-origin Server request.',
-      );
+      throw const RemoteApiException('INVALID_MESSAGE', 'Refusing a cross-origin Server request.');
     }
     HttpClientRequest? request;
     TimeoutException? expired;
@@ -857,8 +726,7 @@ class RemoteServerApi {
       }
       req.followRedirects = false;
       req.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      if (bearer != null)
-        req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $bearer');
+      if (bearer != null) req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $bearer');
       headers.forEach(req.headers.set);
       if (body != null || rawJson != null) {
         // [rawJson] goes out byte for byte (a pairing proof signs these bytes).
@@ -889,51 +757,26 @@ class RemoteServerApi {
     } on TimeoutException catch (error) {
       expired = error;
       request?.abort();
-      throw const RemoteApiException(
-        'CONNECTION_FAILED',
-        'The server request timed out.',
-        retryable: true,
-      );
+      throw const RemoteApiException('CONNECTION_FAILED', 'The server request timed out.', retryable: true);
     } on SocketException catch (error) {
-      throw RemoteApiException(
-        'CONNECTION_FAILED',
-        'Server request failed: ${error.message}',
-        retryable: true,
-      );
+      throw RemoteApiException('CONNECTION_FAILED', 'Server request failed: ${error.message}', retryable: true);
     } on HttpException catch (error) {
-      throw RemoteApiException(
-        'CONNECTION_FAILED',
-        'Server request failed: ${error.message}',
-        retryable: true,
-      );
+      throw RemoteApiException('CONNECTION_FAILED', 'Server request failed: ${error.message}', retryable: true);
     } on HandshakeException catch (error) {
-      throw RemoteApiException(
-        'CONNECTION_FAILED',
-        'TLS handshake failed: ${error.message}',
-        retryable: true,
-      );
+      throw RemoteApiException('CONNECTION_FAILED', 'TLS handshake failed: ${error.message}', retryable: true);
     }
     Object? decoded;
     if (text.isNotEmpty) {
       decoded = tryDecodeJson(text);
       if (decoded == null && status < 300) {
-        throw RemoteApiException(
-          'INVALID_MESSAGE',
-          'The server returned invalid JSON.',
-          status: status,
-        );
+        throw RemoteApiException('INVALID_MESSAGE', 'The server returned invalid JSON.', status: status);
       }
     }
     if (status >= 200 && status < 300) return decoded;
     final error = asMap(asMap(decoded)?['error']);
-    final code =
-        asString(error?['code']) ??
-        asString(asMap(decoded)?['code']) ??
-        _statusCode(status);
+    final code = asString(error?['code']) ?? asString(asMap(decoded)?['code']) ?? _statusCode(status);
     final message =
-        asString(error?['message']) ??
-        asString(asMap(decoded)?['detail']) ??
-        'The server rejected the request.';
+        asString(error?['message']) ?? asString(asMap(decoded)?['detail']) ?? 'The server rejected the request.';
     throw RemoteApiException(
       code,
       message,
@@ -959,19 +802,13 @@ class RemoteServerApi {
         RegExp(r'[\u0000-\u001f\u007f\s\\#]').hasMatch(value)) {
       return false;
     }
-    return !value
-        .split('?')
-        .first
-        .split('/')
-        .any((s) => s == '.' || s == '..' || s.contains('%'));
+    return !value.split('?').first.split('/').any((s) => s == '.' || s == '..' || s.contains('%'));
   }
 
   Uri? _sameOriginScanUrl(Object? value) {
-    if (value is! String || RegExp(r'[\u0000-\u001f\u007f]').hasMatch(value))
-      return null;
+    if (value is! String || RegExp(r'[\u0000-\u001f\u007f]').hasMatch(value)) return null;
     final uri = Uri.tryParse(value);
-    if (uri == null || !uri.hasScheme || uri.origin != serverUrl.origin)
-      return null;
+    if (uri == null || !uri.hasScheme || uri.origin != serverUrl.origin) return null;
     return uri;
   }
 }

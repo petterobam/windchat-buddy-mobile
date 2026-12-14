@@ -188,7 +188,16 @@ void main() {
     account = RemoteAccount(
       secrets: secrets,
       serverUrl: server.url,
-      deviceName: 'Pixel',
+      appInstance: const RemoteAppInstance(
+        productId: 'windchat-buddy',
+        appId: 'com.huace.windchatbuddy.mobile',
+        appVariant: RemoteAppVariant.stable,
+        installationId: '019a0000-0000-7000-8000-0000000000bb',
+        displayName: 'Pixel',
+        deviceModel: 'Pixel 9 Pro',
+        osVersion: 'Android 16',
+        buildNumber: '2030497596',
+      ),
       pairingPollInterval: const Duration(milliseconds: 10),
     );
   });
@@ -223,6 +232,10 @@ void main() {
     final claim = jsonDecode(server.claims.first) as Map<String, Object?>;
     expect(claim['deepseekUserId'], 'ds-42');
     expect((claim['device']! as Map)['role'], 'client');
+    expect((claim['device']! as Map)['productId'], 'windchat-buddy');
+    expect((claim['device']! as Map)['appVariant'], 'stable');
+    expect((claim['device']! as Map)['installationId'], '019a0000-0000-7000-8000-0000000000bb');
+    expect((claim['device']! as Map)['deviceModel'], 'Pixel 9 Pro');
     expect(server.proofFailures, isEmpty);
 
     final states = <PairingState>[];

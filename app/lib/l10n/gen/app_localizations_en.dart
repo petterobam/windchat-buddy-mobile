@@ -20111,6 +20111,29 @@ class L10nEn extends L10n {
   String get searchKwRemoteCompactHistory => 'compact slim lite history tools transfer bandwidth remote';
 
   @override
+  String get remoteThisDevice => 'This phone\'s Remote identity';
+
+  @override
+  String remoteThisDeviceSubtitle(String name, String variant, String installationId) {
+    return '$name · $variant · $installationId';
+  }
+
+  @override
+  String get remoteDeviceRenameTitle => 'Rename this phone';
+
+  @override
+  String get remoteDeviceRenameHint => 'The device list on your computer updates too.';
+
+  @override
+  String get remoteDeviceRenamed => 'This phone\'s device name was updated.';
+
+  @override
+  String get remoteDeviceRenameFailed => 'Couldn’t update the device name. Refresh and try again.';
+
+  @override
+  String get remoteDeviceIdCopied => 'Device ID copied';
+
+  @override
   String get remotePairEntry => 'Pair a computer by scanning';
 
   @override

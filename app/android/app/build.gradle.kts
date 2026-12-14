@@ -19,10 +19,21 @@ val hasWholeReleaseKey = listOf("storeFile", "keyAlias").all { !keyProps.getProp
     listOf("storePassword", "keyPassword").all { !keyProps.getProperty(it).isNullOrEmpty() } &&
     file(keyProps.getProperty("storeFile")).exists()
 
-// Side-by-side test builds (tooling/build-apk.sh --side): their own package and launcher
-// name, so they install next to the released app instead of over it. Same signing key.
+// Distribution variants use separate application ids so Stable, Beta and Dev can
+// install side by side. tooling/build-apk.sh sets the variant; side builds are dev.
 val sideBuild = providers.environmentVariable("DSH_SIDE_BUILD").orNull == "1"
-val sideSuffix = ".test"
+val appVariant = if (sideBuild) "dev" else providers.environmentVariable("DSH_APP_VARIANT").orNull ?: "stable"
+require(appVariant in setOf("stable", "beta", "dev")) { "DSH_APP_VARIANT must be stable, beta, or dev" }
+val appIdSuffix = when (appVariant) {
+    "beta" -> ".beta"
+    "dev" -> ".test"
+    else -> ""
+}
+val appLabel = when (appVariant) {
+    "beta" -> "有风 Buddy Beta"
+    "dev" -> "有风 Buddy Dev"
+    else -> "有风 Buddy Mobile"
+}
 // Static shortcuts name their target package literally; a side build's release
 // resources get a copy naming its own (registered further down).
 abstract class SideShortcuts : DefaultTask() {
@@ -76,8 +87,8 @@ android {
 
     defaultConfig {
         applicationId = "com.huace.windchatbuddy.mobile"
-        if (sideBuild) applicationIdSuffix = sideSuffix
-        manifestPlaceholders["appLabel"] = if (sideBuild) "有风 Buddy Mobile 测试" else "有风 Buddy Mobile"
+        if (appIdSuffix.isNotEmpty()) applicationIdSuffix = appIdSuffix
+        manifestPlaceholders["appLabel"] = appLabel
         // java.nio.file (symlinks while unpacking the rootfs) needs API 26.
         minSdk = 26
         // Target 28 like Termux, so the API 29+ exec restriction on app-private
@@ -218,11 +229,11 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.8.0")
 }
 
-if (sideBuild) {
+if (appIdSuffix.isNotEmpty()) {
     val sideShortcuts = tasks.register<SideShortcuts>("sideShortcuts") {
         source.set(file("src/main/res/xml/shortcuts.xml"))
-        suffix.set(sideSuffix)
-        outputDir.set(layout.buildDirectory.dir("generated/side-res"))
+        suffix.set(appIdSuffix)
+        outputDir.set(layout.buildDirectory.dir("generated/variant-res"))
     }
     // Generated resources sit above main's; only release builds may be side builds.
     androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->

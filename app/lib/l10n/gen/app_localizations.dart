@@ -35016,6 +35016,48 @@ abstract class L10n {
   /// **'精简 简洁 历史 工具 传输 流量 远程 compact slim lite'**
   String get searchKwRemoteCompactHistory;
 
+  /// No description provided for @remoteThisDevice.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机 Remote 身份'**
+  String get remoteThisDevice;
+
+  /// No description provided for @remoteThisDeviceSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · {variant} · {installationId}'**
+  String remoteThisDeviceSubtitle(String name, String variant, String installationId);
+
+  /// No description provided for @remoteDeviceRenameTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'重命名本机设备'**
+  String get remoteDeviceRenameTitle;
+
+  /// No description provided for @remoteDeviceRenameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'电脑上的设备列表会同步更新。'**
+  String get remoteDeviceRenameHint;
+
+  /// No description provided for @remoteDeviceRenamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机设备名称已更新。'**
+  String get remoteDeviceRenamed;
+
+  /// No description provided for @remoteDeviceRenameFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备名称更新失败，请刷新后重试。'**
+  String get remoteDeviceRenameFailed;
+
+  /// No description provided for @remoteDeviceIdCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备 ID 已复制'**
+  String get remoteDeviceIdCopied;
+
   /// No description provided for @remotePairEntry.
   ///
   /// In zh, this message translates to:

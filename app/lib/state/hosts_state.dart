@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Directory, Platform;
 
+import 'package:dsh_remote/dsh_remote.dart' as remote;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,12 +22,13 @@ import '../remote/secret_store.dart';
 import '../remote/ssh/ssh_host_config.dart';
 import '../remote/ssh/ssh_transport.dart';
 import '../windchat/windchat_auth.dart';
+import '../windchat/mobile_product_state.dart';
 import 'sessions_state.dart';
 import 'read_list_epoch.dart';
 
 export '../remote/link_status.dart' show HostLinkStatus, HostLinkPhase, HostLinkStep, HostLinkError, HostLinkErrorKind;
 export '../remote/ssh/ssh_transport.dart' show PresentedHostKey;
-export '../remote/relay/relay_backend.dart' show RelayHost, RelayTrust, RelayUser;
+export '../remote/relay/relay_backend.dart' show RelayDeviceProfile, RelayHost, RelayTrust, RelayUser;
 export '../remote/ssh/ssh_host_config.dart';
 
 /// The three kinds of DSH host the app can talk to.
@@ -511,11 +513,37 @@ final legacyHostedRemoteAuthorizationProvider = FutureProvider<bool>((ref) {
 final relayBackendProvider = Provider<RelayBackend>((ref) {
   final history = ref.read(remoteCompactHistoryProvider.notifier);
   final supportsDirect = ref.watch(webRtcAvailableProvider);
+  final mobileIdentityStore = ref.read(mobileIdentityStoreProvider);
   if (supportsDirect) unawaited(warmUpWebRtc().catchError((Object _) {}));
   final backend = DshRemoteRelayBackend(
     secrets: ref.watch(secretStoreProvider),
     serverUrl: ref.watch(relayServerProvider) ?? defaultRelayServer,
     clientVersion: AppInfo.version.split('+').first,
+    appInstanceProvider: () async {
+      final identity = await mobileIdentityStore.readOrCreate();
+      final model = identity.deviceModel.isEmpty ? 'Mobile' : identity.deviceModel;
+      final variant = switch (AppInfo.remoteVariant) {
+        'beta' => remote.RemoteAppVariant.beta,
+        'dev' => remote.RemoteAppVariant.dev,
+        _ => remote.RemoteAppVariant.stable,
+      };
+      final product = switch (variant) {
+        remote.RemoteAppVariant.beta => '有风 Buddy Beta',
+        remote.RemoteAppVariant.dev => '有风 Buddy Dev',
+        remote.RemoteAppVariant.stable => '有风 Buddy',
+      };
+      return remote.RemoteAppInstance(
+        productId: AppInfo.remoteProductId,
+        appId: AppInfo.remoteAppId,
+        appVariant: variant,
+        channel: AppInfo.remoteChannel,
+        installationId: identity.installationId,
+        displayName: '$product · $model',
+        deviceModel: identity.deviceModel,
+        osVersion: identity.osVersion,
+        buildNumber: AppInfo.buildNumber,
+      );
+    },
     relayFirst: supportsDirect,
     // flutter_webrtc has no HarmonyOS implementation: straight to the relay,
     // not two handshakes that fail on the way there.
@@ -581,6 +609,7 @@ class RelayAccountState {
     this.available = false,
     this.server = '',
     this.user,
+    this.device,
     this.hosts = const [],
     this.providers = const [],
     this.loggingIn = false,
@@ -593,6 +622,7 @@ class RelayAccountState {
   final bool available;
   final String server;
   final RelayUser? user;
+  final RelayDeviceProfile? device;
   final List<RelayHost> hosts;
 
   /// Providers the Server offers for browser sign-in ([RelayAuthProvider.id]
@@ -620,6 +650,7 @@ class RelayAccountState {
 
   RelayAccountState copyWith({
     RelayUser? Function()? user,
+    RelayDeviceProfile? Function()? device,
     List<RelayHost>? hosts,
     List<RelayAuthProvider>? providers,
     bool? loggingIn,
@@ -631,6 +662,7 @@ class RelayAccountState {
     available: available,
     server: server,
     user: user != null ? user() : this.user,
+    device: device != null ? device() : this.device,
     hosts: hosts ?? this.hosts,
     providers: providers ?? this.providers,
     loggingIn: loggingIn ?? this.loggingIn,
@@ -663,13 +695,14 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
       return base;
     }
     if (user == null) return base.copyWith(providers: await _loginProviders(backend));
+    final device = await backend.currentDevice().catchError((Object _) => null);
     try {
       final hosts = await backend.listHosts();
       unawaited(RelayHostCache.write(backend.serverLabel, user.id, hosts));
-      return base.copyWith(user: () => user, hosts: hosts);
+      return base.copyWith(user: () => user, device: () => device, hosts: hosts);
     } catch (_) {
       final cached = await RelayHostCache.read(backend.serverLabel, user.id) ?? const <RelayHost>[];
-      return base.copyWith(user: () => user, hosts: cached, hostsFailed: true);
+      return base.copyWith(user: () => user, device: () => device, hosts: cached, hostsFailed: true);
     }
   }
 
@@ -688,7 +721,14 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     final user = _now.user;
     if (user != null) unawaited(RelayHostCache.clear(backend.serverLabel, user.id));
     state = AsyncData(
-      _now.copyWith(user: () => null, hosts: const [], loggingIn: false, loginUrl: () => null, refreshing: false),
+      _now.copyWith(
+        user: () => null,
+        device: () => null,
+        hosts: const [],
+        loggingIn: false,
+        loginUrl: () => null,
+        refreshing: false,
+      ),
     );
     final providers = await _loginProviders(backend);
     if (_isCurrent(epoch, backend)) state = AsyncData(_now.copyWith(providers: providers));
@@ -739,10 +779,12 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
       final visibleHosts = failed
           ? await RelayHostCache.read(backend.serverLabel, user.id) ?? const <RelayHost>[]
           : hosts;
+      final device = await backend.currentDevice().catchError((Object _) => null);
       if (!failed) unawaited(RelayHostCache.write(backend.serverLabel, user.id, hosts));
       state = AsyncData(
         _now.copyWith(
           user: () => user,
+          device: () => device,
           hosts: visibleHosts,
           hostsFailed: failed,
           loggingIn: false,
@@ -810,6 +852,16 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
       await recheck();
       if (_isCurrent(epoch, backend)) state = AsyncData(_now.copyWith(refreshing: false, hostsFailed: true));
     }
+  }
+
+  Future<RelayDeviceProfile> renameSelf(String name, {int? expectedNameVersion}) async {
+    final backend = _backend;
+    final epoch = _epoch;
+    final profile = await backend.renameSelf(name, expectedNameVersion: expectedNameVersion);
+    if (_isCurrent(epoch, backend) && _now.signedIn) {
+      state = AsyncData(_now.copyWith(device: () => profile, error: () => null));
+    }
+    return profile;
   }
 
   /// Removes this phone's pairing with [host]. The Host stays registered.

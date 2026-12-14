@@ -24,6 +24,7 @@ export 'package:dsh_client/dsh_client.dart';
 
 export 'src/account/remote_account.dart'
     show
+        RemoteDeviceProfile,
         HostTrustPrompt,
         RemoteAccount,
         RemoteHost,
@@ -32,6 +33,7 @@ export 'src/account/remote_account.dart'
         RemotePairedHost,
         RemotePairing,
         RemoteUser;
+export 'src/account/app_instance_identity.dart';
 export 'src/account/secret_store.dart';
 export 'src/carrier/tunnel_carrier.dart';
 export 'src/channel/rpc_client.dart';

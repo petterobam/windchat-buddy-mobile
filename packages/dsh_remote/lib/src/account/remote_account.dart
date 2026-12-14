@@ -25,6 +25,7 @@ import '../transport/relay_transport.dart';
 import '../transport/transport.dart';
 import '../transport/webrtc_transport.dart';
 import '../util/bytes.dart';
+import 'app_instance_identity.dart';
 import 'secret_store.dart';
 
 // Accounts using the same storage object and server keys share commit order.
@@ -35,6 +36,38 @@ class _AccountStorageState {
 }
 
 final _accountStorageStates = Expando<Map<String, _AccountStorageState>>();
+
+class _RemoteStorageScope {
+  _RemoteStorageScope({required this.serverUrl, required this.appInstance}) {
+    serverScope = hashes.sha256.convert(utf8.encode(serverUrl.toString())).toString().substring(0, 24);
+    if (appInstance == null) {
+      key = serverScope;
+      prefix = 'dsh_remote.v1.$serverScope';
+      legacyPrefix = prefix;
+    } else {
+      key = '${appInstance!.scope}.$serverScope';
+      prefix = 'dsh_remote.v2.${appInstance!.scope}.$serverScope';
+      legacyPrefix = 'dsh_remote.v1.$serverScope';
+    }
+  }
+
+  final Uri serverUrl;
+  final RemoteAppInstance? appInstance;
+  late final String serverScope;
+  late final String key;
+  late final String prefix;
+  late final String legacyPrefix;
+
+  String get identityKey => '$prefix.identity';
+  String get credentialsKey => '$prefix.credentials';
+  String get pinsKey => '$prefix.pins';
+  String get migrationKey => '$prefix.migratedFromV1';
+  String get legacyIdentityKey => '$legacyPrefix.identity';
+  String get legacyCredentialsKey => '$legacyPrefix.credentials';
+  String get legacyPinsKey => '$legacyPrefix.pins';
+
+  bool get mayMigrateLegacy => appInstance?.appVariant == RemoteAppVariant.stable;
+}
 
 /// The signed-in account on one Server.
 class RemoteUser {
@@ -53,6 +86,37 @@ class RemoteUser {
 
   @override
   String toString() => 'RemoteUser($account on $serverUrl)';
+}
+
+/// This application instance's Remote registration profile on one Server.
+class RemoteDeviceProfile {
+  const RemoteDeviceProfile({
+    required this.deviceId,
+    required this.name,
+    required this.nameVersion,
+    required this.platform,
+    this.productId,
+    this.appId,
+    this.appVariant,
+    this.channel,
+    this.installationId,
+    this.deviceModel,
+    this.osVersion,
+    this.buildNumber,
+  });
+
+  final String deviceId;
+  final String name;
+  final int nameVersion;
+  final String platform;
+  final String? productId;
+  final String? appId;
+  final String? appVariant;
+  final String? channel;
+  final String? installationId;
+  final String? deviceModel;
+  final String? osVersion;
+  final String? buildNumber;
 }
 
 enum RemoteHostTrust {
@@ -256,6 +320,12 @@ class _Identity {
     required this.publicKey,
     required this.name,
     required this.platform,
+    this.nameVersion = 1,
+    this.productId,
+    this.appId,
+    this.appVariant,
+    this.channel,
+    this.installationId,
   });
 
   factory _Identity.fromJson(JsonMap json) => _Identity(
@@ -264,6 +334,12 @@ class _Identity {
     publicKey: json['publicKey']! as String,
     name: json['name']! as String,
     platform: json['platform']! as String,
+    nameVersion: asInt(json['nameVersion']) ?? 1,
+    productId: asString(json['productId']),
+    appId: asString(json['appId']),
+    appVariant: asString(json['appVariant']),
+    channel: asString(json['channel']),
+    installationId: asString(json['installationId']),
   );
 
   final String deviceId;
@@ -271,14 +347,64 @@ class _Identity {
   final String publicKey;
   final String name;
   final String platform;
+  final int nameVersion;
+  final String? productId;
+  final String? appId;
+  final String? appVariant;
+  final String? channel;
+  final String? installationId;
+
+  bool matches(RemoteAppInstance? instance) {
+    if (instance == null) return true;
+    bool compatible(String? stored, String current) => stored == null || stored == current;
+    return compatible(productId, instance.productId) &&
+        compatible(appId, instance.appId) &&
+        compatible(appVariant, instance.appVariant.name) &&
+        compatible(channel, instance.effectiveChannel) &&
+        compatible(installationId, instance.installationId);
+  }
+
+  _Identity withMetadata(RemoteAppInstance? instance) => _Identity(
+    deviceId: deviceId,
+    privateKey: privateKey,
+    publicKey: publicKey,
+    name: name,
+    platform: platform,
+    nameVersion: nameVersion,
+    productId: instance?.productId ?? productId,
+    appId: instance?.appId ?? appId,
+    appVariant: instance?.appVariant.name ?? appVariant,
+    channel: instance?.effectiveChannel ?? channel,
+    installationId: instance?.installationId ?? installationId,
+  );
+
+  _Identity renamed(String nextName, int nextNameVersion) => _Identity(
+    deviceId: deviceId,
+    privateKey: privateKey,
+    publicKey: publicKey,
+    name: nextName,
+    platform: platform,
+    nameVersion: nextNameVersion,
+    productId: productId,
+    appId: appId,
+    appVariant: appVariant,
+    channel: channel,
+    installationId: installationId,
+  );
 
   JsonMap toJson() => {
-    'v': 1,
+    'v': 2,
     'deviceId': deviceId,
     'privateKey': privateKey,
     'publicKey': publicKey,
     'name': name,
     'platform': platform,
+    'nameVersion': nameVersion,
+    'productId': ?productId,
+    'appId': ?appId,
+    'appVariant': ?appVariant,
+    'channel': ?channel,
+    'installationId': ?installationId,
   };
 }
 
@@ -358,17 +484,20 @@ class _Pin {
 /// ```
 ///
 /// Everything secret (identity private key, access/refresh tokens, Host
-/// pins) goes through [secrets], partitioned by Server origin. The account
-/// web token from sign-in is used once to register this device and never
-/// stored.
+/// pins) goes through [secrets], partitioned by product-instance and Server
+/// origin. Stable/Beta/Dev builds use independent product-instance scopes.
+/// The account web token from sign-in is used once to register this device and
+/// never stored.
 ///
-/// One Server connection per device: connecting to another Host closes the
-/// previous remote client (the Server allows one Host connection per
-/// client device).
+/// Configure [appInstanceProvider] to enable v2 product-instance storage and
+/// device metadata. Without it, the legacy v1 Server-only storage and wire
+/// behavior remain available for older embedders and tests.
 class RemoteAccount {
   RemoteAccount({
     required SecretStore secrets,
     Object? serverUrl,
+    RemoteAppInstance? appInstance,
+    RemoteAppInstanceProvider? appInstanceProvider,
     this.deviceName = 'DSH App',
     this.platform = 'dsh-app-android',
     this.clientVersion = '0.1.0',
@@ -388,11 +517,10 @@ class RemoteAccount {
     this.directUpgradeDelay = const Duration(milliseconds: 900),
   }) : serverUrl = normalizeServerUrl(serverUrl ?? defaultRemoteServer),
        _secrets = secrets,
+       _appInstance = appInstance,
+       _appInstanceProvider = appInstanceProvider,
        _socketConnector = socketConnector {
     api = RemoteServerApi(this.serverUrl, httpClient: httpClient);
-    _scope = hashes.sha256.convert(utf8.encode(this.serverUrl.toString())).toString().substring(0, 24);
-    final scopes = _accountStorageStates[secrets] ??= {};
-    _storageState = scopes.putIfAbsent(_scope, _AccountStorageState.new);
   }
 
   final Uri serverUrl;
@@ -450,14 +578,18 @@ class RemoteAccount {
   final Duration directUpgradeDelay;
   late final RemoteServerApi api;
   final SecretStore _secrets;
+  final RemoteAppInstance? _appInstance;
+  final RemoteAppInstanceProvider? _appInstanceProvider;
   final ControlSocketConnector? _socketConnector;
-  late final String _scope;
+  RemoteAppInstance? _resolvedAppInstance;
+  Future<RemoteAppInstance?>? _resolvingAppInstance;
+  _RemoteStorageScope? _storageScope;
 
   _Identity? _identity;
   Future<_Identity>? _creatingIdentity;
   _Credentials? _credentials;
   // Shared only within this storage object and normalized server scope.
-  late final _AccountStorageState _storageState;
+  late _AccountStorageState _storageState;
   bool _restored = false;
   Future<void>? _restoring;
   Map<String, _Pin>? _pins;
@@ -470,9 +602,9 @@ class RemoteAccount {
   static const _turnFailureCooldown = Duration(seconds: 30);
   final StreamController<RemoteConnectionState> _connectionStates = StreamController.broadcast();
 
-  String get _identityKey => 'dsh_remote.v1.$_scope.identity';
-  String get _credentialsKey => 'dsh_remote.v1.$_scope.credentials';
-  String get _pinsKey => 'dsh_remote.v1.$_scope.pins';
+  String get _identityKey => _storageScope!.identityKey;
+  String get _credentialsKey => _storageScope!.credentialsKey;
+  String get _pinsKey => _storageScope!.pinsKey;
 
   // ---------------------------------------------------------------------------
   // Account state
@@ -494,15 +626,79 @@ class RemoteAccount {
     );
   }
 
+  /// This installation's signed-in Remote device profile, including its
+  /// versioned display name and non-sensitive application metadata.
+  Future<RemoteDeviceProfile?> currentDevice() async {
+    await _restore();
+    final identity = _identity;
+    if (identity == null || _credentials == null) return null;
+    final instance = _resolvedAppInstance;
+    return RemoteDeviceProfile(
+      deviceId: identity.deviceId,
+      name: identity.name,
+      nameVersion: identity.nameVersion,
+      platform: identity.platform,
+      productId: instance?.productId ?? identity.productId,
+      appId: instance?.appId ?? identity.appId,
+      appVariant: instance?.appVariant.name ?? identity.appVariant,
+      channel: instance?.effectiveChannel ?? identity.channel,
+      installationId: instance?.installationId ?? identity.installationId,
+      deviceModel: instance?.deviceModel,
+      osVersion: instance?.osVersion,
+      buildNumber: instance?.buildNumber,
+    );
+  }
+
+  /// Renames this installation's own device. The Server enforces
+  /// [expectedNameVersion]; a stale value throws
+  /// `NAME_VERSION_CONFLICT` instead of overwriting another edit.
+  Future<RemoteDeviceProfile> renameSelf(String name, {int? expectedNameVersion}) => _guard(() async {
+    final nextName = name.trim();
+    final bytes = utf8.encode(nextName).length;
+    if (bytes < 1 || bytes > 128) throw ArgumentError.value(name, 'name', 'must be 1..128 bytes');
+    await _restore();
+    final identity = _identity;
+    if (identity == null || _credentials == null) {
+      throw const RemoteConnectException(
+        RemoteFailure('ACCOUNT_AUTH_REQUIRED', 'Sign in to the remote Server first.', retryable: false),
+      );
+    }
+    final updated = await _withToken(
+      (token) => api.renameSelf(token, nextName, expectedNameVersion: expectedNameVersion ?? identity.nameVersion),
+    );
+    if (updated.deviceId != identity.deviceId) {
+      throw const RemoteConnectException(
+        RemoteFailure('INVALID_MESSAGE', 'The Server renamed a different device.', retryable: false),
+      );
+    }
+    final renamed = identity.renamed(updated.name, updated.nameVersion);
+    await _secrets.write(_identityKey, jsonEncode(renamed.toJson()));
+    _identity = renamed;
+    return (await currentDevice())!;
+  });
+
   Future<void> _restore() {
     if (_restored) return Future<void>.value();
     return _restoring ??= _readStoredAccount().whenComplete(() => _restoring = null);
   }
 
   Future<void> _readStoredAccount() async {
+    final instance = await _remoteAppInstance();
+    final scope = _storageScope = _RemoteStorageScope(serverUrl: serverUrl, appInstance: instance);
+    final scopes = _accountStorageStates[_secrets] ??= {};
+    _storageState = scopes.putIfAbsent(scope.key, _AccountStorageState.new);
+    if (scope.mayMigrateLegacy) await _migrateLegacyStorage(scope);
     final identity = asMap(tryDecodeJson(await _secrets.read(_identityKey) ?? ''));
     try {
-      if (identity != null) _identity = _Identity.fromJson(identity);
+      if (identity != null) {
+        final parsed = _Identity.fromJson(identity);
+        if (parsed.matches(instance)) {
+          _identity = parsed.withMetadata(instance);
+          if (instance != null && parsed != _identity) {
+            await _secrets.write(_identityKey, jsonEncode(_identity!.toJson()));
+          }
+        }
+      }
     } on Object {
       _identity = null; // corrupt record: a new identity is created at sign-in
     }
@@ -516,6 +712,61 @@ class RemoteAccount {
       _credentials = null;
     }
     _restored = true;
+  }
+
+  Future<RemoteAppInstance?> _remoteAppInstance() {
+    if (_resolvedAppInstance != null) return Future.value(_resolvedAppInstance);
+    final configured = _appInstance;
+    if (configured != null) {
+      configured.validate();
+      return Future.value(_resolvedAppInstance = configured);
+    }
+    final provider = _appInstanceProvider;
+    if (provider == null) return Future.value(null);
+    return _resolvingAppInstance ??= provider()
+        .then((instance) {
+          instance.validate();
+          return _resolvedAppInstance = instance;
+        })
+        .whenComplete(() => _resolvingAppInstance = null);
+  }
+
+  /// Stable builds may adopt the legacy Server-scoped identity once. Beta and
+  /// Dev builds never inspect those keys, even when iOS Keychain still has them.
+  Future<void> _migrateLegacyStorage(_RemoteStorageScope scope) async {
+    if (await _secrets.read(scope.migrationKey) != null) return;
+    final legacyIdentityRaw = await _secrets.read(scope.legacyIdentityKey);
+    if (legacyIdentityRaw == null) return;
+    final legacy = asMap(tryDecodeJson(legacyIdentityRaw));
+    if (legacy == null) return;
+    final oldProduct = asString(legacy['productId']);
+    final oldApp = asString(legacy['appId']);
+    final oldVariant = asString(legacy['appVariant']);
+    final current = scope.appInstance!;
+    if ((oldProduct != null && oldProduct != current.productId) ||
+        (oldApp != null && oldApp != current.appId) ||
+        (oldVariant != null && oldVariant != current.appVariant.name)) {
+      return;
+    }
+    final copies = <(String, String)>[
+      (scope.legacyIdentityKey, scope.identityKey),
+      (scope.legacyCredentialsKey, scope.credentialsKey),
+      (scope.legacyPinsKey, scope.pinsKey),
+    ];
+    var copied = false;
+    for (final (source, target) in copies) {
+      if (await _secrets.read(target) != null) continue;
+      final value = source == scope.legacyIdentityKey ? legacyIdentityRaw : await _secrets.read(source);
+      if (value == null) continue;
+      await _secrets.write(target, value);
+      copied = true;
+    }
+    if (copied) {
+      await _secrets.write(
+        scope.migrationKey,
+        jsonEncode({'v': 1, 'from': scope.legacyPrefix, 'at': DateTime.now().millisecondsSinceEpoch}),
+      );
+    }
   }
 
   /// QR-capable sign-in providers of this Server (empty on a self-hosted
@@ -654,6 +905,14 @@ class RemoteAccount {
     platform: identity.platform,
     identityKey: identity.publicKey,
     clientVersion: clientVersion,
+    productId: _resolvedAppInstance?.productId,
+    appId: _resolvedAppInstance?.appId,
+    appVariant: _resolvedAppInstance?.appVariant.name,
+    channel: _resolvedAppInstance?.effectiveChannel,
+    installationId: _resolvedAppInstance?.installationId,
+    deviceModel: _resolvedAppInstance?.deviceModel,
+    osVersion: _resolvedAppInstance?.osVersion,
+    buildNumber: _resolvedAppInstance?.buildNumber,
   );
 
   Future<_Identity> _ensureIdentity({bool rotate = false}) async {
@@ -673,12 +932,19 @@ class RemoteAccount {
 
   Future<_Identity> _createIdentity() async {
     final keys = X25519KeyPair.generate();
+    await _remoteAppInstance();
+    final instance = _resolvedAppInstance;
     final identity = _Identity(
       deviceId: uuidV7(),
       privateKey: keys.privateKeyBase64Url,
       publicKey: keys.publicKeyBase64Url,
-      name: deviceName,
+      name: instance?.displayName ?? deviceName,
       platform: platform,
+      productId: instance?.productId,
+      appId: instance?.appId,
+      appVariant: instance?.appVariant.name,
+      channel: instance?.effectiveChannel,
+      installationId: instance?.installationId,
     );
     await _secrets.write(_identityKey, jsonEncode(identity.toJson()));
     _identity = identity;
@@ -876,6 +1142,15 @@ class RemoteAccount {
       role: 'client',
       platform: identity.platform,
       identityKey: identity.publicKey,
+      clientVersion: clientVersion,
+      productId: _resolvedAppInstance?.productId,
+      appId: _resolvedAppInstance?.appId,
+      appVariant: _resolvedAppInstance?.appVariant.name,
+      channel: _resolvedAppInstance?.effectiveChannel,
+      installationId: _resolvedAppInstance?.installationId,
+      deviceModel: _resolvedAppInstance?.deviceModel,
+      osVersion: _resolvedAppInstance?.osVersion,
+      buildNumber: _resolvedAppInstance?.buildNumber,
     );
     if (mobile.deviceId == offer.host.deviceId || mobile.identityKey == offer.host.identityKey) {
       throw const PairingException('PAIRING_IDENTITY_MISMATCH', 'The computer and this phone share an identity.');

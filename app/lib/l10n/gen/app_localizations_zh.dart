@@ -19066,6 +19066,29 @@ class L10nZh extends L10n {
   String get searchKwRemoteCompactHistory => '精简 简洁 历史 工具 传输 流量 远程 compact slim lite';
 
   @override
+  String get remoteThisDevice => '本机 Remote 身份';
+
+  @override
+  String remoteThisDeviceSubtitle(String name, String variant, String installationId) {
+    return '$name · $variant · $installationId';
+  }
+
+  @override
+  String get remoteDeviceRenameTitle => '重命名本机设备';
+
+  @override
+  String get remoteDeviceRenameHint => '电脑上的设备列表会同步更新。';
+
+  @override
+  String get remoteDeviceRenamed => '本机设备名称已更新。';
+
+  @override
+  String get remoteDeviceRenameFailed => '设备名称更新失败，请刷新后重试。';
+
+  @override
+  String get remoteDeviceIdCopied => '设备 ID 已复制';
+
+  @override
   String get remotePairEntry => '扫码配对电脑';
 
   @override

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
@@ -366,6 +367,28 @@ class _RelayHostsSection extends ConsumerWidget {
           ? Text(l10n.remoteSwitchWarning)
           : null,
       children: [
+        if (account.device case final device?)
+          SettingsTile(
+            icon: AppIcons.fingerprint,
+            tinted: false,
+            title: l10n.remoteThisDevice,
+            subtitle: l10n.remoteThisDeviceSubtitle(
+              device.name,
+              device.appVariant ?? 'legacy',
+              device.installationId ?? device.deviceId,
+            ),
+            onTap: () => unawaited(_renameSelf(context, ref, device)),
+            trailing: IconButton(
+              tooltip: l10n.commonCopy,
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: device.deviceId));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.remoteDeviceIdCopied)));
+                }
+              },
+              icon: const Icon(AppIcons.copy, size: 18),
+            ),
+          ),
         if (account.hosts.isEmpty && account.hostsFailed)
           SettingsTile(
             icon: AppIcons.refresh,
@@ -431,6 +454,43 @@ class _RelayHostsSection extends ConsumerWidget {
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.remotePairRemoveFailed)));
+      }
+    }
+  }
+
+  Future<void> _renameSelf(BuildContext context, WidgetRef ref, RelayDeviceProfile device) async {
+    final l10n = context.l10n;
+    final controller = TextEditingController(text: device.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.remoteDeviceRenameTitle),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 80,
+          decoration: InputDecoration(hintText: l10n.remoteDeviceRenameHint),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(l10n.commonCancel)),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: Text(l10n.commonSave),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.isEmpty || name == device.name || !context.mounted) return;
+    try {
+      await ref.read(relayAccountProvider.notifier).renameSelf(name, expectedNameVersion: device.nameVersion);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.remoteDeviceRenamed)));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.remoteDeviceRenameFailed)));
       }
     }
   }

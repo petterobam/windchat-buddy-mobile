@@ -157,6 +157,15 @@ class PairingDevice {
     required this.role,
     required this.platform,
     required this.identityKey,
+    this.clientVersion,
+    this.productId,
+    this.appId,
+    this.appVariant,
+    this.channel,
+    this.installationId,
+    this.deviceModel,
+    this.osVersion,
+    this.buildNumber,
   });
 
   final String deviceId;
@@ -166,6 +175,15 @@ class PairingDevice {
   final String role;
   final String platform;
   final String identityKey;
+  final String? clientVersion;
+  final String? productId;
+  final String? appId;
+  final String? appVariant;
+  final String? channel;
+  final String? installationId;
+  final String? deviceModel;
+  final String? osVersion;
+  final String? buildNumber;
 
   /// `lowercaseHex(SHA256(key))`, the full fingerprint both sides show.
   String get fingerprint => pairingFingerprint(identityKey);
@@ -188,7 +206,33 @@ class PairingDevice {
         !_isKey32(key)) {
       return null;
     }
-    return PairingDevice(deviceId: id, name: name, role: role!, platform: platform, identityKey: key!);
+    String? optional(String field, int max) {
+      final value = asString(map![field]);
+      if (value == null) return null;
+      if (value.trim().isEmpty || value.length > max) return null;
+      return value;
+    }
+
+    final variant = optional('appVariant', 16);
+    if (variant != null && !const {'stable', 'beta', 'dev'}.contains(variant)) return null;
+    final installationId = optional('installationId', 128);
+    if (installationId != null && !RegExp(r'^[A-Za-z0-9._:-]{8,128}$').hasMatch(installationId)) return null;
+    return PairingDevice(
+      deviceId: id,
+      name: name,
+      role: role!,
+      platform: platform,
+      identityKey: key!,
+      clientVersion: optional('clientVersion', 64),
+      productId: optional('productId', 128),
+      appId: optional('appId', 256),
+      appVariant: variant,
+      channel: optional('channel', 64),
+      installationId: installationId,
+      deviceModel: optional('deviceModel', 160),
+      osVersion: optional('osVersion', 160),
+      buildNumber: optional('buildNumber', 64),
+    );
   }
 
   JsonMap toJson() => {
@@ -197,6 +241,15 @@ class PairingDevice {
     'role': role,
     'platform': platform,
     'identityKey': identityKey,
+    'clientVersion': ?clientVersion,
+    'productId': ?productId,
+    'appId': ?appId,
+    'appVariant': ?appVariant,
+    'channel': ?channel,
+    'installationId': ?installationId,
+    'deviceModel': ?deviceModel,
+    'osVersion': ?osVersion,
+    'buildNumber': ?buildNumber,
   };
 
   bool sameIdentity(PairingDevice other) =>
@@ -500,9 +553,19 @@ class PairingStatus {
 }
 
 /// The exact claim body, serialized once (its bytes are what the proof signs).
-String pairingClaimBody({required String scanSecret, required PairingDevice device, String? deepseekUserId, String? buddyGrant}) {
+String pairingClaimBody({
+  required String scanSecret,
+  required PairingDevice device,
+  String? deepseekUserId,
+  String? buddyGrant,
+}) {
   if (deepseekUserId != null && (deepseekUserId.isEmpty || deepseekUserId.length > 256)) {
     throw ArgumentError.value(deepseekUserId, 'deepseekUserId', 'must be 1–256 characters');
   }
-  return jsonEncode({'scanSecret': scanSecret, 'device': device.toJson(), 'deepseekUserId': ?deepseekUserId, 'buddyGrant': ?buddyGrant});
+  return jsonEncode({
+    'scanSecret': scanSecret,
+    'device': device.toJson(),
+    'deepseekUserId': ?deepseekUserId,
+    'buddyGrant': ?buddyGrant,
+  });
 }
