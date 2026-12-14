@@ -270,9 +270,14 @@ class RemoteCollaborationClient {
     await _session.rpc.call('collaboration.describe', const <String, Object?>{}, timeout: _collaborationTimeout),
   );
 
-  Future<RemoteCollaborationInteractions> interactions() async => RemoteCollaborationInteractions.parse(
-    await _session.rpc.call('collaboration.interactions', const <String, Object?>{}, timeout: _collaborationTimeout),
-  );
+  Future<RemoteCollaborationInteractions> interactions() async {
+    if (!interactionsSupported) {
+      throw const DshProtocolException('Collaboration interaction summaries are unsupported by this Host.');
+    }
+    return RemoteCollaborationInteractions.parse(
+      await _session.rpc.call('collaboration.interactions', const <String, Object?>{}, timeout: _collaborationTimeout),
+    );
+  }
 
   Future<RemoteCollaborationFollow> follow() async {
     final result = asMap(

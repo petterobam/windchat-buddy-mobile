@@ -314,6 +314,21 @@ void main() {
       ('session-2', 'question'),
     ]);
   });
+
+  test('does not call interaction summaries on a Host without the capability', () async {
+    final calls = <String>[];
+    host.collaboration = (method, _) async {
+      calls.add(method);
+      throw StateError('unexpected $method');
+    };
+
+    await account.loginWithPassword(FakeRemoteServer.account, FakeRemoteServer.password);
+    final client = await account.connectHost((await account.listHosts()).single);
+    final collaboration = client.remoteCollaboration!;
+    expect(collaboration.interactionsSupported, isFalse);
+    await expectLater(collaboration.interactions(), throwsA(isA<DshProtocolException>()));
+    expect(calls, isEmpty);
+  });
 }
 
 extension on RemoteCollaborationLease {
