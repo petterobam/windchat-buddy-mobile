@@ -115,6 +115,7 @@ class RemoteCollaborationDescription {
   const RemoteCollaborationDescription({
     required this.revision,
     required this.self,
+    required this.peers,
     required this.maxWritersPerSession,
     required this.maxActiveLeases,
     required this.leases,
@@ -122,6 +123,7 @@ class RemoteCollaborationDescription {
   });
 
   final RemoteCollaborationHolder self;
+  final List<RemoteCollaborationHolder> peers;
   final int revision;
   final int maxWritersPerSession;
   final int maxActiveLeases;
@@ -133,7 +135,8 @@ class RemoteCollaborationDescription {
     final limits = asMap(map?['limits']);
     final rawLeases = map?['leases'];
     final rawResources = map?['resources'];
-    if (map?['version'] != 1 || limits == null || rawLeases is! List || rawResources is! List) {
+    final rawPeers = map?['peers'];
+    if (map?['version'] != 1 || limits == null || rawLeases is! List || rawResources is! List || rawPeers is! List) {
       throw const DshProtocolException('Invalid collaboration description.');
     }
     final revision = asInt(map?['revision']);
@@ -145,6 +148,7 @@ class RemoteCollaborationDescription {
     return RemoteCollaborationDescription(
       self: RemoteCollaborationHolder.parse(map?['self']),
       revision: revision,
+      peers: [for (final peer in rawPeers) RemoteCollaborationHolder.parse(peer)],
       maxWritersPerSession: maxWriters,
       maxActiveLeases: maxActive,
       leases: [for (final lease in rawLeases) RemoteCollaborationLease.parse(lease)],

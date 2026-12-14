@@ -21,6 +21,7 @@ import '../theme/theme.dart';
 import '../windchat/windchat_account_card.dart';
 import 'host_key_dialog.dart';
 import 'host_status.dart';
+import 'collaboration_card.dart';
 import 'link_progress.dart';
 import 'network_details_sheet.dart';
 import 'pairing_page.dart';
@@ -124,6 +125,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
       children: [
         const WindChatAccountCard(),
         _ActiveCard(active: active),
+        if (active.kind == HostKind.relay) const CollaborationCard(),
         if (windChatSignedIn && hasLegacyRemote)
           SettingsSection(
             title: l10n.remotePairTitle,

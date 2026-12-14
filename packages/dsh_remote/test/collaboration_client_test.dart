@@ -33,6 +33,7 @@ void main() {
             'version': 1,
             'revision': active == null ? 0 : 1,
             'self': holder,
+            'peers': [holder],
             'limits': {'maxWritersPerSession': 1, 'maxActiveLeases': 64},
             'leases': active == null ? <Object?>[] : [active!.toJson()],
             'resources': [
@@ -119,6 +120,7 @@ void main() {
             'version': 1,
             'revision': active == null ? 0 : 1,
             'self': holder,
+            'peers': [holder],
             'limits': {'maxWritersPerSession': 1, 'maxActiveLeases': 64},
             'leases': active == null ? <Object?>[] : [active!.toJson()],
             'resources': [
@@ -171,6 +173,7 @@ void main() {
             'version': 1,
             'revision': 3,
             'self': holder,
+            'peers': [holder],
             'limits': {'maxWritersPerSession': 1, 'maxActiveLeases': 64},
             'leases': <Object?>[],
             'resources': <Object?>[],
