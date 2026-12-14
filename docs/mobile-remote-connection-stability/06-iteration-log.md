@@ -87,3 +87,13 @@
 - 删除配对、退出登录和账号失效时清理对应目录缓存。
 - 新增 live upgrade fake RPC/peer/channel 测试，覆盖 offer、ICE、activate、drain 和 outbound leg switch。
 - 最终测试：Flutter analyze 无问题，transport upgrade、cache、host cache、host state、remote widgets 共 59 项通过。
+
+## 2026-12-14：跨 WiFi Relay 乱序事故与最终验收
+
+- 0.1.12 TestFlight 在跨 WiFi 下仍重连；服务端安全诊断确认 `relayReason=counter-regressed`。
+- 典型值：host `2/3`、client `6/8`、client `15/16`，说明同一 Noise 流的 Relay ciphertext 经 Control/Data 不同路径乱序到达。
+- Buddy Remote gateway 之前把 counter 回退直接当作 `INVALID_MESSAGE` 并关闭整条连接，导致 Relay 已可用但立即被替换。
+- 修复提交 `ccd2b77 fix(remote): forward reordered relay frames`：gateway 使用 256 帧有界乱序窗口，窗口内迟到帧继续转发，由端点 Noise reorder buffer 重排；重复/异密文/超窗口仍 fail closed。
+- Mobile 提交 `c810fd98f fix(release): stamp TestFlight app version`，TestFlight 0.1.12 (2030500418) 已验证 `app.version=0.1.12+2030500418`。
+- Buddy Remote 15 项测试、control check、healthz/ready 通过；用户真机跨 WiFi 验收通过。
+- 强制经验与回归门禁见 [07-critical-lessons.md](07-critical-lessons.md)。

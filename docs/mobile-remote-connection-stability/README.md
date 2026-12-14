@@ -74,6 +74,7 @@ TURN/Relay 只转发端到端密文，不能把聊天正文、工具输出或附
 | [04-pairing-unpair.md](04-pairing-unpair.md) | 删除配对的 API、移动端流程、安全和审计 |
 | [05-implementation-and-acceptance.md](05-implementation-and-acceptance.md) | 分阶段实施、跨仓库改动、测试矩阵和验收指标 |
 | [06-iteration-log.md](06-iteration-log.md) | 2026-12-12 专项启动、完成项、验证与后续任务 |
+| [07-critical-lessons.md](07-critical-lessons.md) | **强制经验：Relay 乱序、连接契约、发布门禁和事故排查顺序** |
 
 ## 5. 本轮已先做的观测改动
 

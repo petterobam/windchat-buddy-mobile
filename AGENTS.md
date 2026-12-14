@@ -15,6 +15,15 @@ This repository owns the 有风 Buddy iOS/Android mobile application.
 - New features must state their iOS and Android support and test status.
 - Keep shared Dart protocol/state packages platform-neutral; put native behavior behind typed adapters.
 
+## Remote connection stability is a release-blocking invariant
+
+- The canonical incident record and mandatory regression matrix are in [docs/mobile-remote-connection-stability/07-critical-lessons.md](docs/mobile-remote-connection-stability/07-critical-lessons.md). Read it before changing remote transport, Relay, reconnect, pairing transport, in-band upgrade, host compatibility, diagnostics, or TestFlight versioning.
+- Relay is the control baseline. A failed LAN/P2P/TURN probe or upgrade must never tear down a usable Relay link.
+- Gateway/Server code forwards opaque Relay ciphertext and must tolerate bounded counter reordering. It must not treat `counter < highest` as an immediate fatal error. Exact duplicate ciphertext may be ignored; same-counter different ciphertext, wrong target/connection, and out-of-window jumps must still fail closed.
+- Mobile and the Desktop Host plugin own the final Noise ordering decision. Keep bounded reorder buffers, gap timeouts, duplicate/out-of-order rejection, and secure-channel fail-closed behavior.
+- Every remote-transport change must add or run the early-frame, duplicate, late-frame, counter-reuse, out-of-window, Relay-fallback, and cross-WiFi real-device checks listed in the canonical document. A LAN-only or Relay-only happy-path test is not sufficient.
+- Never reintroduce a TestFlight build that omits `DSH_APP_VERSION`; server version logs and the diagnostics bundle must agree with the installed build.
+
 ## Local DSH mode is a blocking product invariant
 
 - 「本机」 is a first-class, release-blocking mode on iOS and Android. It must stay visible and usable in every debug, Simulator, device, TestFlight and release build. A remote-only package is never an acceptable fallback.
