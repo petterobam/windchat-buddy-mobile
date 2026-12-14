@@ -2,11 +2,13 @@
 // never the command payload or answer controls.
 
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/state/chat_state.dart';
+import 'package:dsh_app/state/collaboration_interactions_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/widgets/approval_card.dart';
 import 'package:dsh_app/ui/chat/widgets/question_card.dart';
-import 'package:dsh_client/dsh_client.dart';
+import 'package:dsh_remote/dsh_remote.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -91,5 +93,44 @@ void main() {
     expect(find.text(appL10n.chatAllowOnce), findsNothing);
     expect(find.text(appL10n.chatDecline), findsNothing);
     expect(find.textContaining('flutter test test/auth'), findsNothing);
+  });
+  testWidgets('a shared relay Host shows the guest owner-wait banner', (tester) async {
+    AppLocale.use(AppLocale.zhCN);
+    final harness = ChatHarness(
+      session: 's1',
+      states: {'s1': const ChatState(items: [], running: false, loading: false)},
+      extra: [
+        activeRelayHostProvider.overrideWithValue(
+          const RelayHost(
+            id: 'workstation',
+            name: 'Workstation',
+            online: true,
+            sharedWithMe: true,
+            membershipId: 'shared-membership',
+            shareId: 'share-1',
+            accessVersion: 1,
+            access: {'observe': true, 'prompt': true},
+          ),
+        ),
+        collaborationInteractionsProvider('s1').overrideWith(
+          (ref) => Stream.value([
+            RemoteCollaborationInteraction(
+              sessionId: 's1',
+              kind: 'approval',
+              updatedAt: DateTime.fromMillisecondsSinceEpoch(100),
+            ),
+          ]),
+        ),
+      ],
+    );
+    usePhoneView(tester);
+    mockClipboard(tester);
+    await tester.pumpWidget(testApp(const ChatScreen(), overrides: harness.overrides));
+    await pumpFrames(tester);
+
+    expect(find.byKey(const ValueKey('shared-interaction-banner')), findsOneWidget);
+    expect(find.text('这条审批需要电脑确认'), findsOneWidget);
+    expect(find.text('请在电脑或主机所有者处处理这条审批。'), findsOneWidget);
+    expect(find.textContaining('s1'), findsNothing);
   });
 }
