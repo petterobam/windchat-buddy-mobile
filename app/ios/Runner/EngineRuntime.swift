@@ -24,8 +24,12 @@ struct RuntimeManifest: Codable {
   let nodeVersion: String
   let files: [RuntimeFile]
 
-  func validated() throws -> RuntimeManifest {
-    guard schema == 1, !runtimeVersion.isEmpty, nodeVersion == "24.22.1", !files.isEmpty else {
+  /// Current bundles must match the pinned Node version and carry every launch entry.
+  /// An installation from an older app may legitimately differ; it still needs the
+  /// structural, path, and checksum validation so the next install can safely take
+  /// ownership of it.
+  func validated(requireCurrentBundle: Bool = true) throws -> RuntimeManifest {
+    guard schema == 1, !runtimeVersion.isEmpty, !nodeVersion.isEmpty, !files.isEmpty else {
       throw EngineFailure("ios_manifest_invalid", "运行时清单的版本或文件列表无效。")
     }
     var paths = Set<String>()
@@ -45,8 +49,13 @@ struct RuntimeManifest: Codable {
         }
       }
     }
-    for entry in RuntimeManifest.entries where !paths.contains(entry) {
-      throw EngineFailure("ios_manifest_invalid", "运行时缺少固定启动入口。")
+    if requireCurrentBundle {
+      guard nodeVersion == "24.22.1" else {
+        throw EngineFailure("ios_manifest_invalid", "运行时清单的 Node 版本与当前 App 不匹配。")
+      }
+      for entry in RuntimeManifest.entries where !paths.contains(entry) {
+        throw EngineFailure("ios_manifest_invalid", "运行时缺少固定启动入口：\(entry)。")
+      }
     }
     return self
   }
@@ -271,7 +280,11 @@ final class RuntimeInstaller {
   private func previous() throws -> RuntimeManifest? {
     let url = base.appendingPathComponent("installed.json")
     guard files.fileExists(atPath: url.path) else { return nil }
-    return try JSONDecoder().decode(RuntimeManifest.self, from: Data(contentsOf: url)).validated()
+    // This manifest records what the existing installation owns. New app versions
+    // can require additional entries, so validating it against the current bundle
+    // list would strand every existing profile on the first runtime upgrade.
+    return try JSONDecoder().decode(RuntimeManifest.self, from: Data(contentsOf: url))
+      .validated(requireCurrentBundle: false)
   }
 
   func install(_ archive: RuntimeArchive, progress: (String, Int, Int) -> Void) throws {

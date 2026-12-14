@@ -150,6 +150,26 @@
 - WLAN OnePlus 7 Pro（Android 12）已安装 `com.huace.windchatbuddy.mobile`，启动、设置入口、连接页和 AIGC Auth 登录页均正常。
 - 上游 DSH Go 自带更新源已默认关闭，避免安装未改名的 DSH Go 覆盖本 Fork；缓存的上游更新提示也会在启动时清除。
 
+## 2026-12-12 iOS 运行时升级迁移修复
+
+### 新证据
+
+- 诊断包 `dsh-go-diagnostics-20261212-112926.zip` 显示 `0.1.11` 在旧安装记录上启动时返回 `ios_manifest_invalid`：「运行时缺少固定启动入口」。
+- `0.1.11` 新增了内置图片/视频生成包的固定入口，但 `RuntimeInstaller.previous()` 用当前包的完整入口表重新校验旧 `installed.json`，导致已有本机运行时的用户无法进入升级安装。
+- 同一校验还把旧安装的 Node 版本与当前 App 的固定版本绑定；未来 Node 升级会再次造成同类阻塞。
+
+### 结论变化
+
+- 旧安装记录只做结构、路径、摘要字段和冲突校验，不再要求满足当前随包运行时的入口表与 Node 版本。
+- 当前随包 `runtime.zip` 仍必须通过完整的固定入口和 Node 版本校验；放宽只作用于迁移所需的旧安装所有权记录。
+- 新增 `EngineRuntimeTests`，覆盖旧运行时可读、当前载荷仍拒绝缺失入口、旧记录仍拒绝越界路径。
+
+### 影响文件
+
+- `app/ios/Runner/EngineRuntime.swift`
+- `app/ios/RunnerTests/EngineRuntimeTests.swift`
+- `app/ios/Runner.xcodeproj/project.pbxproj`
+
 ## 5. 变更记录模板
 
 ```md
