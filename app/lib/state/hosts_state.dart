@@ -916,3 +916,13 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
 final relayAccountProvider = AsyncNotifierProvider<RelayAccountController, RelayAccountState>(
   RelayAccountController.new,
 );
+
+/// Host Share metadata for the active relay Host, when it is a shared computer.
+///
+/// Owner peers and non-relay Hosts return null. Guests use the snapshot to
+/// fail closed in UI; the Host still enforces every permission server-side.
+final activeRelayHostProvider = Provider.autoDispose<RelayHost?>((ref) {
+  final active = ref.watch(activeHostProvider);
+  if (active.kind != HostKind.relay) return null;
+  return ref.watch(relayAccountProvider.select((state) => state.value?.hostById(active.id)));
+});

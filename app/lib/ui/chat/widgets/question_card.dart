@@ -11,6 +11,7 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../render/markdown_body.dart';
 import 'chat_card.dart';
+import 'owner_only_interaction.dart';
 import 'schedule_question_body.dart';
 import 'stream_motion.dart';
 
@@ -20,13 +21,16 @@ typedef QuestionResponder = Future<void> Function(UserQuestionRequest request, L
 /// 解剖;选项是可选中的行(按下缩放),底部一个通栏的「提交」;能拒绝时
 /// 与「不回答」左右成对,同审批卡。
 class QuestionCard extends StatefulWidget {
-  const QuestionCard({super.key, required this.request, required this.onAnswer, this.onReject});
+  const QuestionCard({super.key, required this.request, required this.onAnswer, this.onReject, this.ownerOnly = false});
 
   final UserQuestionRequest request;
   final QuestionResponder onAnswer;
 
   /// Explicitly settle the Host request; never just hide an unanswered card.
   final Future<void> Function(UserQuestionRequest request)? onReject;
+
+  /// A share viewer cannot answer or inspect the Host's question payload.
+  final bool ownerOnly;
 
   @override
   State<QuestionCard> createState() => _QuestionCardState();
@@ -161,67 +165,81 @@ class _QuestionCardState extends State<QuestionCard> {
     );
     return ChatCard(
       icon: AppIcons.question,
-      title: questions.length > 1 ? l10n.chatQuestionsTitle(questions.length) : l10n.chatOneQuestion,
+      title: widget.ownerOnly
+          ? ownerOnlyQuestionTitle(l10n.localeName)
+          : questions.length > 1
+          ? l10n.chatQuestionsTitle(questions.length)
+          : l10n.chatOneQuestion,
       tone: ChatCardTone.ask,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(ChatCard.inset, 4, ChatCard.inset, ChatCard.inset),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < questions.length; i++) ...[
-                if (i > 0) const SizedBox(height: 24),
-                _QuestionBlock(
-                  question: questions[i],
-                  scheduleAuthorization:
-                      widget.request.raw['purpose'] == 'schedule-authorization' &&
-                      questions[i].id.startsWith('dsh-go-schedule-authorization-'),
-                  index: questions.length > 1 ? i + 1 : null,
-                  picked: _picked[i],
-                  controller: _custom[i],
-                  customOpen: _customOpen[i],
-                  enabled: !_sending,
-                  onToggle: (option) => _toggle(i, option, questions[i].multiSelect),
-                  onToggleCustom: () {
-                    setState(() => _customOpen[i] = !_customOpen[i]);
-                    _saveDraft();
-                  },
-                  onTextChanged: () {
-                    if (complete != _complete) setState(() {});
-                    _saveDraft();
-                  },
-                ),
-              ],
-              const SizedBox(height: 16),
-              // With a decline: the approval card's pair, mirrored halves.
-              if (widget.onReject == null)
-                submit
-              else
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _sending ? null : _reject,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: button,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          side: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.5)),
-                        ),
-                        child: AnimatedSwitcher(
-                          duration: AppMotion.of(context, AppMotion.quick),
-                          child: _declining
-                              ? spinner(theme.colorScheme.onSurfaceVariant)
-                              : Text(l10n.chatDeclineQuestion, key: const ValueKey('decline')),
+        if (widget.ownerOnly)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(ChatCard.inset, 4, ChatCard.inset, ChatCard.inset),
+            child: Text(
+              ownerOnlyQuestionHint(l10n.localeName),
+              key: const ValueKey('question-owner-only'),
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(ChatCard.inset, 4, ChatCard.inset, ChatCard.inset),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < questions.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 24),
+                  _QuestionBlock(
+                    question: questions[i],
+                    scheduleAuthorization:
+                        widget.request.raw['purpose'] == 'schedule-authorization' &&
+                        questions[i].id.startsWith('dsh-go-schedule-authorization-'),
+                    index: questions.length > 1 ? i + 1 : null,
+                    picked: _picked[i],
+                    controller: _custom[i],
+                    customOpen: _customOpen[i],
+                    enabled: !_sending,
+                    onToggle: (option) => _toggle(i, option, questions[i].multiSelect),
+                    onToggleCustom: () {
+                      setState(() => _customOpen[i] = !_customOpen[i]);
+                      _saveDraft();
+                    },
+                    onTextChanged: () {
+                      if (complete != _complete) setState(() {});
+                      _saveDraft();
+                    },
+                  ),
+                ],
+                const SizedBox(height: 16),
+                // With a decline: the approval card's pair, mirrored halves.
+                if (widget.onReject == null)
+                  submit
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _sending ? null : _reject,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: button,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            side: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.5)),
+                          ),
+                          child: AnimatedSwitcher(
+                            duration: AppMotion.of(context, AppMotion.quick),
+                            child: _declining
+                                ? spinner(theme.colorScheme.onSurfaceVariant)
+                                : Text(l10n.chatDeclineQuestion, key: const ValueKey('decline')),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: submit),
-                  ],
-                ),
-            ],
+                      const SizedBox(width: 12),
+                      Expanded(child: submit),
+                    ],
+                  ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

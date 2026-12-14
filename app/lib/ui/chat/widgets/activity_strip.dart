@@ -31,13 +31,22 @@ import 'whale_tail.dart';
 /// 只订阅 [runActivityOf] 的结果(值相等不重建)和 [RunPulse](换档、压缩
 /// 开始结束时才通知);走秒和文案轮换只重建文字那一段。
 class ActivityStripSlot extends ConsumerStatefulWidget {
-  const ActivityStripSlot({super.key, required this.sessionId, this.onTap, this.todoProgress = true});
+  const ActivityStripSlot({
+    super.key,
+    required this.sessionId,
+    this.onTap,
+    this.todoProgress = true,
+    this.ownerOnly = false,
+  });
 
   final String sessionId;
   final VoidCallback? onTap;
 
   /// See [ActivityStrip.todoProgress].
   final bool todoProgress;
+
+  /// A share viewer receives only the interaction class, never its payload.
+  final bool ownerOnly;
 
   @override
   ConsumerState<ActivityStripSlot> createState() => _ActivityStripSlotState();
@@ -95,10 +104,27 @@ class _ActivityStripSlotState extends ConsumerState<ActivityStripSlot> with Sing
     visible ? _rise.forward() : _rise.reverse();
   }
 
+  RunActivity? _sharedActivity(RunActivity? activity) {
+    if (!widget.ownerOnly || activity == null) return activity;
+    if (activity.kind != ActivityKind.approval && activity.kind != ActivityKind.question) return activity;
+    return RunActivity(
+      kind: activity.kind,
+      title: activity.kind == ActivityKind.approval ? appL10n.commonWaitingApproval : appL10n.commonWaitingAnswer,
+      since: activity.since,
+      skew: activity.skew,
+      todoDone: activity.todoDone,
+      todoTotal: activity.todoTotal,
+      turnStart: activity.turnStart,
+      firstStep: activity.firstStep,
+      toolsDone: activity.toolsDone,
+      rateLimited: activity.rateLimited,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final sessionId = widget.sessionId;
-    final activity = ref.watch(runActivityProvider(sessionId));
+    final activity = _sharedActivity(ref.watch(runActivityProvider(sessionId)));
     final pulse = ref.watch(runPulseProvider(sessionId));
     return ListenableBuilder(
       listenable: pulse,

@@ -26,7 +26,7 @@ import '../../state/chat_state.dart';
 import '../../state/connection_state.dart';
 import '../../companion/companion_reply.dart' show companionHasMarks, companionWithoutMarks;
 import '../../companion/companion_state.dart' show companionSessionFilterProvider;
-import '../../state/hosts_state.dart' show HostKind, activeHostProvider;
+import '../../state/hosts_state.dart' show HostKind, activeHostProvider, activeRelayHostProvider;
 import '../../state/regenerate.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
@@ -385,6 +385,7 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
 
   /// The turn is running (queued bubbles can still be moved into it).
   bool _running = false;
+  bool _ownerOnly = false;
 
   /// 正在分叉的那条回复(挡连点)。
   String? _forkingId;
@@ -973,6 +974,7 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(chatProvider(widget.sessionId));
+    _ownerOnly = ref.watch(activeRelayHostProvider)?.sharedWithMe == true;
     _running = s.running;
     // Her conversation reads as talk: marks out, what she used folded away.
     _hers = ref.watch(companionSessionFilterProvider)(ref.watch(activeHostProvider), widget.sessionId);
@@ -1643,6 +1645,7 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
         onAllowAll: _allowAll,
         autoAnswered: _autoAnswered,
         onOpenSubagent: _openSubagent,
+        ownerOnly: _ownerOnly,
       ),
       ToolGroupRow(:final tools, :final live) => ToolGroup(
         tools: tools,
@@ -1651,6 +1654,7 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
         onAllowAll: _allowAll,
         autoAnswered: _autoAnswered,
         onOpenSubagent: _openSubagent,
+        ownerOnly: _ownerOnly,
       ),
       final TurnProcessRow row => TurnProcess(
         row: row,
@@ -1666,10 +1670,15 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
       ChangeCardRow(:final files) => ChangeCard(files: files),
       ArtifactCardRow(:final group) => ArtifactCard(sessionId: widget.sessionId, group: group),
       CommandNoticeRow(:final notice) => CommandRow(notice: notice),
-      ApprovalRow(:final request) => ApprovalCard(request: request, onRespond: _respond, onAllowAll: _allowAll),
+      ApprovalRow(:final request) => ApprovalCard(
+        request: request,
+        onRespond: _respond,
+        onAllowAll: _allowAll,
+        ownerOnly: _ownerOnly,
+      ),
       QuestionRow(:final request) => _InlineEditorReveal(
         onShow: _revealInlineEditor,
-        child: QuestionCard(request: request, onAnswer: _answer, onReject: _rejectQuestion),
+        child: QuestionCard(request: request, onAnswer: _answer, onReject: _rejectQuestion, ownerOnly: _ownerOnly),
       ),
     };
   }

@@ -71,6 +71,7 @@ class ToolRow extends StatefulWidget {
     this.autoAnswered = const {},
     this.onOpenSubagent,
     this.card = ToolCardPlacement.inline,
+    this.ownerOnly = false,
   });
 
   final ToolChatItem item;
@@ -82,6 +83,9 @@ class ToolRow extends StatefulWidget {
 
   /// 审批卡上的"本对话都允许";null 时不显示。
   final ApprovalAllowAll? onAllowAll;
+
+  /// A cross-account share viewer sees a redacted waiting notice only.
+  final bool ownerOnly;
 
   /// 本机已自动允许、正等 Host 撤回的审批:不再出卡片,行尾按运行中显示。
   final Set<String> autoAnswered;
@@ -129,18 +133,21 @@ class _ToolRowState extends State<ToolRow> {
         _ => const SizedBox.shrink(),
       };
     }
-    final expanded = _expandedFor(v);
     final request = widget.item.pendingApproval;
     final auto = request != null && widget.autoAnswered.contains(request.eventId);
     final pending = auto ? null : request;
+    final ownerBlocked = widget.ownerOnly && pending != null;
+    final expanded = !ownerBlocked && _expandedFor(v);
     final opener = widget.onOpenSubagent;
-    final child = opener == null ? null : subagentIdOf(widget.item, v);
-    _onHeaderTap = () {
-      if (child != null && opener!(child)) return;
-      setState(() => _toggled = !expanded);
-    };
+    final child = !ownerBlocked && opener != null ? subagentIdOf(widget.item, v) : null;
+    _onHeaderTap = ownerBlocked
+        ? null
+        : () {
+            if (child != null && opener!(child)) return;
+            setState(() => _toggled = !expanded);
+          };
     final l10n = context.l10n;
-    final blocked = v.sandboxBlocked;
+    final blocked = ownerBlocked || v.sandboxBlocked;
     final title = expanded && widget.card == ToolCardPlacement.inline && v.pluginView is DshUiParsed
         ? null
         : v.pluginTitle;
@@ -150,7 +157,7 @@ class _ToolRowState extends State<ToolRow> {
       name: v.name,
       verb: v.verb,
       summary: blocked ? l10n.chatToolNeedsApproval : title ?? v.summary,
-      code: v.summaryIsCode && !blocked && title == null,
+      code: !blocked && v.summaryIsCode && title == null,
       blocked: blocked,
       expanded: expanded,
       opens: child != null,
@@ -175,20 +182,22 @@ class _ToolRowState extends State<ToolRow> {
           open: expanded,
           child: Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 8),
-            child: switch (v.pluginView) {
-              // 生成的图片 / 视频:媒体卡(折进过程里的那一行不画,卡片在外面)。
-              _ when v.media != null && widget.card == ToolCardPlacement.inline => MediaCard(meta: v.media!),
-              // 插件工具带了原生卡片(meta["dsh-go/view"]);折进过程里的
-              // 那一行不再画卡片(卡片在外面)。
-              final parse? when widget.card == ToolCardPlacement.inline => PluginToolCard(
-                parse: parse,
-                fallback: ToolDetail(view: v),
-              ),
-              _ => ToolDetail(view: v),
-            },
+            child: ownerBlocked
+                ? const SizedBox.shrink()
+                : switch (v.pluginView) {
+                    // 生成的图片 / 视频:媒体卡(折进过程里的那一行不画,卡片在外面)。
+                    _ when v.media != null && widget.card == ToolCardPlacement.inline => MediaCard(meta: v.media!),
+                    // 插件工具带了原生卡片(meta["dsh-go/view"]);折进过程里的
+                    // 那一行不再画卡片(卡片在外面)。
+                    final parse? when widget.card == ToolCardPlacement.inline => PluginToolCard(
+                      parse: parse,
+                      fallback: ToolDetail(view: v),
+                    ),
+                    _ => ToolDetail(view: v),
+                  },
           ),
         ),
-        if (widget.card == ToolCardPlacement.inline && v.questionReplies.isNotEmpty)
+        if (!ownerBlocked && widget.card == ToolCardPlacement.inline && v.questionReplies.isNotEmpty)
           QuestionReplyCard(replies: v.questionReplies),
         if (pending != null)
           Padding(
@@ -200,6 +209,7 @@ class _ToolRowState extends State<ToolRow> {
                 view: v,
                 onRespond: widget.onRespond,
                 onAllowAll: widget.onAllowAll,
+                ownerOnly: widget.ownerOnly,
               ),
             ),
           ),
@@ -655,6 +665,7 @@ class ToolGroup extends StatefulWidget {
     this.autoAnswered = const {},
     this.onOpenSubagent,
     this.live = false,
+    this.ownerOnly = false,
   });
 
   final List<ToolChatItem> tools;
@@ -663,6 +674,7 @@ class ToolGroup extends StatefulWidget {
   final ApprovalAllowAll? onAllowAll;
   final Set<String> autoAnswered;
   final SubagentOpener? onOpenSubagent;
+  final bool ownerOnly;
 
   @override
   State<ToolGroup> createState() => _ToolGroupState();
@@ -709,6 +721,7 @@ class _ToolGroupState extends State<ToolGroup> {
     onAllowAll: widget.onAllowAll,
     autoAnswered: widget.autoAnswered,
     onOpenSubagent: widget.onOpenSubagent,
+    ownerOnly: widget.ownerOnly,
   );
 
   @override

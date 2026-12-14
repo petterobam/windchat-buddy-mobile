@@ -45,7 +45,7 @@ import '../../state/drawer_view_state.dart';
 import '../../state/engine_control.dart';
 import '../../state/engine_settings_state.dart' show engineSettingsProvider;
 import '../../state/features_state.dart' show agentPresetsProvider, jobsProvider, permissionStateProvider;
-import '../../state/hosts_state.dart' show HostKind, HostRef, activeHostProvider, hostLabel;
+import '../../state/hosts_state.dart' show HostKind, HostRef, activeHostProvider, activeRelayHostProvider, hostLabel;
 import '../../state/media_generation.dart';
 import '../../state/mention_state.dart';
 import '../../state/models_state.dart';
@@ -1661,6 +1661,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final conn = connAsync.value;
     final connected = conn != null;
     final host = ref.watch(activeHostProvider);
+    final ownerOnly = ref.watch(activeRelayHostProvider)?.sharedWithMe == true;
     final local = host.isLocal;
     final starting = local && ref.watch(localRuntimeProvider.select((s) => s.status.phase == RuntimePhase.starting));
     final tidying = starting && ref.watch(localRuntimeProvider.select((s) => s.status.tidyingFiles));
@@ -2296,6 +2297,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                           GoalDockSlot(sessionId: sessionId),
                                           ActivityStripSlot(
                                             sessionId: sessionId,
+                                            ownerOnly: ownerOnly,
                                             onTap: () => _openRunningTrajectory(sessionId),
                                             // The todo bar shows it, unless it is folded behind the strip.
                                             todoProgress: ref.watch(dockFoldedProvider),

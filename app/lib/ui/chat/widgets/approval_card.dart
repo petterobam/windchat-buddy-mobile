@@ -15,6 +15,7 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../tool_view.dart';
 import 'chat_card.dart';
+import 'owner_only_interaction.dart';
 
 typedef ApprovalResponder = Future<void> Function(ApprovalRequest request, ApprovalDecision decision);
 
@@ -46,6 +47,7 @@ class ApprovalCard extends StatefulWidget {
     this.onAllowAll,
     this.view,
     this.onRiskRouteChanged,
+    this.ownerOnly = false,
   });
 
   final ApprovalRequest request;
@@ -54,6 +56,10 @@ class ApprovalCard extends StatefulWidget {
   /// null 时不显示"本对话都允许"。
   final ApprovalAllowAll? onAllowAll;
   final ValueChanged<ModalRoute<Object?>>? onRiskRouteChanged;
+
+  /// A cross-account share viewer may see that work is waiting, but never the
+  /// command/path or answer controls. The Host rejects the response as well.
+  final bool ownerOnly;
 
   /// 对应的工具调用(有的话用它的命令 / 路径做正文)。
   final ToolView? view;
@@ -116,82 +122,96 @@ class _ApprovalCardState extends State<ApprovalCard> {
 
     return ChatCard(
       icon: AppIcons.approval,
-      title: _title,
+      title: widget.ownerOnly ? ownerOnlyApprovalTitle(l10n.localeName) : _title,
       tone: ChatCardTone.attention,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(ChatCard.inset, 0, ChatCard.inset, ChatCard.inset),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (description != null && description.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(description, style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
-                ),
-              if (code != null && code.trim().isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _CommandWell(text: code.trim(), isCommand: view?.command != null),
-              ],
-              if (reason != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  reason,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: dsh.textTertiary),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _busy == null ? () => _respond(ApprovalDecision.reject) : null,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: button,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        side: BorderSide(color: colors.outline.withValues(alpha: 0.5)),
-                      ),
-                      child: _BusySwap(busy: _busy == ApprovalDecision.reject, child: Text(l10n.chatDecline)),
+        if (widget.ownerOnly)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(ChatCard.inset, 0, ChatCard.inset, ChatCard.inset),
+            child: Text(
+              ownerOnlyApprovalHint(l10n.localeName),
+              key: const ValueKey('approval-owner-only'),
+              style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(ChatCard.inset, 0, ChatCard.inset, ChatCard.inset),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (description != null && description.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      description,
+                      style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _busy == null ? () => _respond(ApprovalDecision.allowOnce) : null,
-                      style: FilledButton.styleFrom(
-                        minimumSize: button,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: _BusySwap(
-                        busy: _busy == ApprovalDecision.allowOnce,
-                        color: colors.onPrimary,
-                        child: Text(l10n.chatAllowOnce),
-                      ),
-                    ),
+                if (code != null && code.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _CommandWell(text: code.trim(), isCommand: view?.command != null),
+                ],
+                if (reason != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    reason,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: dsh.textTertiary),
                   ),
                 ],
-              ),
-              if (widget.onAllowAll != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Center(
-                    child: TextButton(
-                      onPressed: _busy == null ? _allowAll : null,
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.onSurfaceVariant,
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        textStyle: theme.textTheme.labelMedium?.copyWith(fontSize: 13),
+                const SizedBox(height: 16),
+                if (!widget.ownerOnly)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _busy == null ? () => _respond(ApprovalDecision.reject) : null,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: button,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            side: BorderSide(color: colors.outline.withValues(alpha: 0.5)),
+                          ),
+                          child: _BusySwap(busy: _busy == ApprovalDecision.reject, child: Text(l10n.chatDecline)),
+                        ),
                       ),
-                      child: Text(l10n.chatAllowForChat),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: _busy == null ? () => _respond(ApprovalDecision.allowOnce) : null,
+                          style: FilledButton.styleFrom(
+                            minimumSize: button,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: _BusySwap(
+                            busy: _busy == ApprovalDecision.allowOnce,
+                            color: colors.onPrimary,
+                            child: Text(l10n.chatAllowOnce),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (!widget.ownerOnly && widget.onAllowAll != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Center(
+                      child: TextButton(
+                        onPressed: _busy == null ? _allowAll : null,
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.onSurfaceVariant,
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          textStyle: theme.textTheme.labelMedium?.copyWith(fontSize: 13),
+                        ),
+                        child: Text(l10n.chatAllowForChat),
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
