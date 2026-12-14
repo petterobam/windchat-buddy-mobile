@@ -5,6 +5,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection_state.dart';
 
+typedef CollaborationInteractionsReader = Future<List<RemoteCollaborationInteraction>> Function();
+
+/// Reads the capability-gated Host summaries for one Session.
+///
+/// Kept separate so polling/backpressure can be tested without a live transport.
+final collaborationInteractionsReaderProvider = Provider.autoDispose.family<CollaborationInteractionsReader?, String>((
+  ref,
+  sessionId,
+) {
+  final collaboration = ref.watch(activeConnectionProvider).value?.client.remoteCollaboration;
+  if (collaboration == null || !collaboration.interactionsSupported) return null;
+  return () async {
+    final result = await collaboration.interactions();
+    return [
+      for (final interaction in result.interactions)
+        if (interaction.sessionId == sessionId) interaction,
+    ];
+  };
+});
+
+/// Poll cadence for the guest-safe interaction banner.
+final collaborationInteractionsPollIntervalProvider = Provider<Duration>((ref) => const Duration(seconds: 5));
+
 /// Guest-safe approval/question waits for one Session.
 ///
 /// The Host sends only `sessionId`, kind and time. Polling keeps the guest
@@ -12,10 +35,8 @@ import 'connection_state.dart';
 /// still fails closed on every approval/question response.
 final collaborationInteractionsProvider = StreamProvider.autoDispose
     .family<List<RemoteCollaborationInteraction>, String>((ref, sessionId) {
-      final collaboration = ref.watch(activeConnectionProvider).value?.client.remoteCollaboration;
-      if (collaboration == null || !collaboration.interactionsSupported) {
-        return Stream.value(const <RemoteCollaborationInteraction>[]);
-      }
+      final read = ref.watch(collaborationInteractionsReaderProvider(sessionId));
+      if (read == null) return Stream.value(const <RemoteCollaborationInteraction>[]);
 
       final controller = StreamController<List<RemoteCollaborationInteraction>>();
       var active = true;
@@ -25,12 +46,9 @@ final collaborationInteractionsProvider = StreamProvider.autoDispose
         if (!active || polling) return;
         polling = true;
         try {
-          final result = await collaboration.interactions();
+          final result = await read();
           if (!active) return;
-          controller.add([
-            for (final interaction in result.interactions)
-              if (interaction.sessionId == sessionId) interaction,
-          ]);
+          controller.add(result);
         } catch (_) {
           // Capability discovery can race an older Host; no banner is safer
           // than presenting stale or invented interaction state.
@@ -39,7 +57,7 @@ final collaborationInteractionsProvider = StreamProvider.autoDispose
         }
       }
 
-      final timer = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(poll()));
+      final timer = Timer.periodic(ref.watch(collaborationInteractionsPollIntervalProvider), (_) => unawaited(poll()));
       unawaited(poll());
       ref.onDispose(() {
         active = false;
