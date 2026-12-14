@@ -321,6 +321,7 @@ class ServerHostListing {
     this.sharedWithMe = false,
     this.shareId,
     this.accessVersion,
+    this.access = const {},
   });
 
   final String deviceId;
@@ -334,6 +335,7 @@ class ServerHostListing {
   final bool sharedWithMe;
   final String? shareId;
   final int? accessVersion;
+  final Map<String, bool> access;
 }
 
 /// `GET /api/v1/devices/{id}`: the authorized peer descriptor, including
@@ -580,6 +582,13 @@ class RemoteServerApi {
           sharedWithMe: item['authorization'] == 'host_share',
           shareId: asString(item['shareId']),
           accessVersion: asInt(item['accessVersion']),
+          access: switch (item['access']) {
+            final Map<Object?, Object?> values => {
+              for (final entry in values.entries)
+                if (entry.key is String && entry.value is bool) entry.key! as String: entry.value! as bool,
+            },
+            _ => const {},
+          },
         ),
       );
     }

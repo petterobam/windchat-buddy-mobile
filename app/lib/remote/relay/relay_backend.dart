@@ -87,6 +87,7 @@ class RelayHost {
     this.sharedWithMe = false,
     this.shareId,
     this.accessVersion,
+    this.access = const {},
     this.trust = RelayTrust.pinned,
   });
 
@@ -106,6 +107,7 @@ class RelayHost {
   final bool sharedWithMe;
   final String? shareId;
   final int? accessVersion;
+  final Map<String, bool> access;
   final RelayTrust trust;
 
   /// "macOS · Harness 0.2.1-rc.2".

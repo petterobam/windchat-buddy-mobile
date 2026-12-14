@@ -151,6 +151,7 @@ class RemoteHost {
     this.sharedWithMe = false,
     this.shareId,
     this.accessVersion,
+    this.access = const {},
   });
 
   /// Host device id.
@@ -180,6 +181,7 @@ class RemoteHost {
   final bool sharedWithMe;
   final String? shareId;
   final int? accessVersion;
+  final Map<String, bool> access;
 
   /// `ABCD EF01 2345` of [identityKey] (compare with the Host's display).
   String? get fingerprint => identityKey == null ? null : formatFingerprint(identityFingerprint(identityKey!));
@@ -1393,6 +1395,7 @@ class RemoteAccount {
           sharedWithMe: listing.sharedWithMe,
           shareId: listing.shareId,
           accessVersion: listing.accessVersion,
+          access: listing.access,
         );
       }),
     );
@@ -2014,6 +2017,7 @@ class RemoteAccount {
         sharedWithMe: host.sharedWithMe,
         shareId: host.shareId,
         accessVersion: host.accessVersion,
+        access: host.access,
       );
       if (!await confirm(candidate)) {
         throw const RemoteConnectException(

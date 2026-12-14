@@ -66,6 +66,7 @@ class RelayHostCache {
     'sharedWithMe': host.sharedWithMe,
     'shareId': host.shareId,
     'accessVersion': host.accessVersion,
+    'access': host.access,
     'trust': host.trust.name,
   };
 
@@ -93,6 +94,13 @@ class RelayHostCache {
       sharedWithMe: json['sharedWithMe'] == true,
       shareId: json['shareId'] as String?,
       accessVersion: json['accessVersion'] as int?,
+      access: switch (json['access']) {
+        final Map<Object?, Object?> values => {
+          for (final entry in values.entries)
+            if (entry.key is String && entry.value is bool) entry.key! as String: entry.value! as bool,
+        },
+        _ => const {},
+      },
       trust: trust,
     );
   }

@@ -592,6 +592,7 @@ class DshRemoteRelayBackend
     sharedWithMe: h.sharedWithMe,
     shareId: h.shareId,
     accessVersion: h.accessVersion,
+    access: h.access,
     trust: switch (h.trust) {
       remote.RemoteHostTrust.pinned => RelayTrust.pinned,
       remote.RemoteHostTrust.unpinned => RelayTrust.unpinned,
