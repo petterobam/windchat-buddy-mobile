@@ -278,6 +278,13 @@ class RemoteCollaborationClient {
     }
   }
 
+  Future<RemoteCollaborationLease> takeover(RemoteCollaborationLease lease) async => RemoteCollaborationLease.parse(
+    await _session.rpc.call('collaboration.lease.takeover', {
+      'leaseId': lease.leaseId,
+      'generation': lease.generation,
+    }, timeout: _collaborationTimeout),
+  );
+
   /// Calls one mutating Harness endpoint while presenting the Host-issued lease.
   /// The Host strips this metadata before forwarding to the Harness gateway.
   Future<Object?> callWithLease(

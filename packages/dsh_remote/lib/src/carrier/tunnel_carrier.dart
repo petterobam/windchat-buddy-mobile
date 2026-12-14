@@ -511,7 +511,7 @@ class RemoteTunnelCarrier extends DshCarrier implements WorkspaceUploadCarrier {
       return result;
     }
     final result = _parseResult(endpoint, response);
-    if (turnLease != null && endpoint == 'session/prompt') {
+    if (turnLease != null && (endpoint == 'session/prompt' || endpoint == 'terminal/close')) {
       _collaborationLeases.remove(turnLease.resourceId);
       unawaited(RemoteCollaborationClient(session).release(turnLease).catchError((Object _) {}));
     }
@@ -525,42 +525,46 @@ class RemoteTunnelCarrier extends DshCarrier implements WorkspaceUploadCarrier {
     Map<String, Object?> args,
   ) async {
     if (!session.capabilities.contains(remoteCollaborationCapability)) return null;
-    if (endpoint != 'session/prompt' && endpoint != 'session/cancel') return null;
-    final sessionId = _sessionIdFromArgs(args);
-    if (sessionId == null) return null;
-    final existing = _collaborationLeases[sessionId];
+    final sessionEndpoint = endpoint == 'session/prompt' || endpoint == 'session/cancel';
+    final terminalEndpoint =
+        endpoint == 'terminal/write' || endpoint == 'terminal/resize' || endpoint == 'terminal/close';
+    if (!sessionEndpoint && !terminalEndpoint) return null;
+    final resourceId = sessionEndpoint ? _sessionIdFromArgs(args) : _terminalIdFromArgs(args);
+    if (resourceId == null) return null;
+    final resource = sessionEndpoint
+        ? RemoteCollaborationLeaseResource.sessionTurn
+        : RemoteCollaborationLeaseResource.terminalInput;
+    final existing = _collaborationLeases[resourceId];
     if (existing != null) {
-      if (endpoint == 'session/cancel' || existing.expiresAt.isAfter(DateTime.now())) return existing;
-      _collaborationLeases.remove(sessionId);
+      if (endpoint == 'session/cancel' || endpoint == 'terminal/close' || existing.expiresAt.isAfter(DateTime.now())) {
+        return existing;
+      }
+      _collaborationLeases.remove(resourceId);
     }
     final client = RemoteCollaborationClient(session);
     final description = await client.describe();
     final own = description.leases
         .where(
           (lease) =>
-              lease.resource == 'session-turn' &&
-              lease.resourceId == sessionId &&
+              lease.resource == resource.wireName &&
+              lease.resourceId == resourceId &&
               lease.holder.connectionId == description.self.connectionId &&
               lease.holder.deviceId == description.self.deviceId,
         )
         .firstOrNull;
     if (own != null) {
-      _collaborationLeases[sessionId] = own;
+      _collaborationLeases[resourceId] = own;
       return own;
     }
-    if (endpoint == 'session/cancel') return null;
+    if (endpoint == 'session/cancel' || endpoint == 'terminal/close') return null;
     final generation =
         description.resources
-            .where((resource) => resource.resource == 'session-turn' && resource.resourceId == sessionId)
+            .where((candidate) => candidate.resource == resource.wireName && candidate.resourceId == resourceId)
             .firstOrNull
             ?.generation ??
         0;
-    final lease = await client.acquire(
-      resource: RemoteCollaborationLeaseResource.sessionTurn,
-      resourceId: sessionId,
-      expectedGeneration: generation,
-    );
-    _collaborationLeases[sessionId] = lease;
+    final lease = await client.acquire(resource: resource, resourceId: resourceId, expectedGeneration: generation);
+    _collaborationLeases[resourceId] = lease;
     return lease;
   }
 
@@ -856,6 +860,14 @@ String? _sessionIdFromArgs(Map<String, Object?> args) {
   final address = asMap(request?['address']);
   final addressId = asString(address?['sessionId']);
   return address?['kind'] == 'session' && addressId != null && addressId.isNotEmpty ? addressId : null;
+}
+
+String? _terminalIdFromArgs(Map<String, Object?> args) {
+  final request = asMap(args['request']) ?? asMap(args['_request']) ?? args;
+  final id = asString(request['id']) ?? asString(request['terminalId']);
+  if (id == null || id.isEmpty) return null;
+  final agentId = asString(request['agentId']);
+  return '${agentId == null || agentId.isEmpty ? 'session' : agentId}:$id';
 }
 
 /// One secure connection seen as a mux link.

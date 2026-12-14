@@ -218,6 +218,69 @@ void main() {
     await subscription.cancel();
     await collaboration.unfollow();
   });
+
+  test('automatically leases terminal input until the terminal closes', () async {
+    final methods = <String>[];
+    RemoteCollaborationLease? active;
+    final now = DateTime.now();
+    const holder = {'connectionId': 'connection-terminal', 'deviceId': 'phone-terminal'};
+    host.collaboration = (method, params) async {
+      methods.add(method);
+      switch (method) {
+        case 'collaboration.describe':
+          return {
+            'version': 1,
+            'revision': active == null ? 0 : 1,
+            'self': holder,
+            'peers': [holder],
+            'limits': {'maxWritersPerSession': 1, 'maxActiveLeases': 64},
+            'leases': active == null ? <Object?>[] : [active!.toJson()],
+            'resources': active == null
+                ? <Object?>[]
+                : [
+                    {'resource': active!.resource, 'resourceId': active!.resourceId, 'generation': active!.generation},
+                  ],
+          };
+        case 'collaboration.lease.acquire':
+          active = RemoteCollaborationLease(
+            leaseId: 'terminal-lease',
+            generation: 1,
+            resource: params['resource']! as String,
+            resourceId: params['resourceId']! as String,
+            holder: RemoteCollaborationHolder(connectionId: holder['connectionId']!, deviceId: holder['deviceId']!),
+            state: 'active',
+            acquiredAt: now,
+            expiresAt: now.add(const Duration(seconds: 30)),
+            renewable: false,
+          );
+          return active!.toJson();
+        case 'collaboration.lease.release':
+          active = null;
+          return {'leaseId': params['leaseId'], 'generation': params['generation'], 'released': true};
+      }
+      throw StateError('unexpected $method');
+    };
+    host.handlers['terminal/write'] = (_) => {
+      'ok': true,
+      'value': {'accepted': true},
+    };
+    host.handlers['terminal/close'] = (_) => {
+      'ok': true,
+      'value': {'closed': true},
+    };
+    await account.loginWithPassword(FakeRemoteServer.account, FakeRemoteServer.password);
+    final client = await account.connectHost((await account.listHosts()).single);
+    await client.rpc.call('terminal/write', {'agentId': 'codex', 'id': 'term-1', 'data': 'pwd\n'});
+    expect(active?.resource, 'terminal-input');
+    expect(active?.resourceId, 'codex:term-1');
+    await client.rpc.call('terminal/close', {'agentId': 'codex', 'id': 'term-1'});
+    final deadline = DateTime.now().add(const Duration(seconds: 2));
+    while (active != null && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(active, isNull);
+    expect(methods, ['collaboration.describe', 'collaboration.lease.acquire', 'collaboration.lease.release']);
+  });
 }
 
 extension on RemoteCollaborationLease {

@@ -25,6 +25,7 @@ class _CollaborationCardState extends ConsumerState<CollaborationCard> {
   int _generation = 0;
   bool _loading = false;
   String? _error;
+  String? _takingOverId;
 
   @override
   void initState() {
@@ -34,6 +35,41 @@ class _CollaborationCardState extends ConsumerState<CollaborationCard> {
       (_, next) => unawaited(_attach(next.value?.client)),
       fireImmediately: true,
     );
+  }
+
+  Future<void> _takeover(remote.RemoteCollaborationLease lease) async {
+    final collaboration = _client?.remoteCollaboration;
+    if (collaboration == null || _takingOverId != null) return;
+    setState(() {
+      _takingOverId = lease.leaseId;
+      _error = null;
+    });
+    try {
+      final next = await collaboration.takeover(lease);
+      if (!mounted) return;
+      final current = _follow;
+      if (current != null) {
+        final leases = current.description.leases.where((item) => item.leaseId != lease.leaseId).toList()..add(next);
+        setState(() {
+          _follow = remote.RemoteCollaborationFollow(
+            streamId: current.streamId,
+            description: remote.RemoteCollaborationDescription(
+              revision: current.description.revision,
+              self: current.description.self,
+              peers: current.description.peers,
+              maxWritersPerSession: current.description.maxWritersPerSession,
+              maxActiveLeases: current.description.maxActiveLeases,
+              leases: leases,
+              resources: current.description.resources,
+            ),
+          );
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = context.l10n.remoteErrRefreshHosts);
+    } finally {
+      if (mounted) setState(() => _takingOverId = null);
+    }
   }
 
   @override
@@ -147,6 +183,12 @@ class _CollaborationCardState extends ConsumerState<CollaborationCard> {
             tinted: false,
             title: lease.holder.displayName ?? lease.holder.deviceId,
             subtitle: '${lease.resource} · ${lease.resourceId}',
+            trailing: description != null && lease.holder.connectionId != description.self.connectionId
+                ? TextButton(
+                    onPressed: _takingOverId == null ? () => unawaited(_takeover(lease)) : null,
+                    child: Text(l10n.commonConfirm),
+                  )
+                : null,
           ),
       ],
     );
