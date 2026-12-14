@@ -323,6 +323,7 @@ note "Building signed App Store IPA"
   "$FLUTTER_BIN" build ipa --release --no-pub \
     --build-name "$VERSION" \
     --build-number "$BUILD_NUMBER" \
+    "--dart-define=DSH_APP_VERSION=$VERSION+$BUILD_NUMBER" \
     --export-options-plist "$EXPORT_OPTIONS"
 ) 2>&1 | tee "$BUILD_LOG"
 

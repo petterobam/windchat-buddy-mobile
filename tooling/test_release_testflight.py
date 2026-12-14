@@ -43,6 +43,11 @@ class ReleaseTestFlightContract(unittest.TestCase):
         self.assertIn('automatic TestFlight group assignment requires', self.source)
         self.assertNotIn('set -x', self.source)
 
+    def test_build_stamps_the_dart_runtime_version(self):
+        build = self.source.index('build ipa --release --no-pub')
+        block = self.source[build:build + 500]
+        self.assertIn('--dart-define=DSH_APP_VERSION=$VERSION+$BUILD_NUMBER', block)
+
     def test_pinned_darwin_patch_runs_after_resolution_and_before_the_build(self):
         resolve = self.source.index('pub get --enforce-lockfile')
         patch = self.source.index('patch-pub-dependencies.py')
