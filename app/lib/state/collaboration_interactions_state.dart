@@ -4,6 +4,7 @@ import 'package:dsh_remote/dsh_remote.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection_state.dart';
+import 'notify_state.dart' show appForegroundProvider;
 
 typedef CollaborationInteractionsReader = Future<List<RemoteCollaborationInteraction>> Function();
 
@@ -36,7 +37,8 @@ final collaborationInteractionsPollIntervalProvider = Provider<Duration>((ref) =
 final collaborationInteractionsProvider = StreamProvider.autoDispose
     .family<List<RemoteCollaborationInteraction>, String>((ref, sessionId) {
       final read = ref.watch(collaborationInteractionsReaderProvider(sessionId));
-      if (read == null) return Stream.value(const <RemoteCollaborationInteraction>[]);
+      final foreground = ref.watch(appForegroundProvider);
+      if (read == null || !foreground) return Stream.value(const <RemoteCollaborationInteraction>[]);
 
       final controller = StreamController<List<RemoteCollaborationInteraction>>();
       var active = true;
