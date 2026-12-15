@@ -33,6 +33,7 @@ class ReleaseTestFlightContract(unittest.TestCase):
             'altool --upload-package',
             '"$PYTHON" -B "$ROOT/tooling/appstore_testflight_group.py"',
             'bump_mobile_version.py',
+            'ls-remote --tags',
         ):
             self.assertIn(required, self.source)
 

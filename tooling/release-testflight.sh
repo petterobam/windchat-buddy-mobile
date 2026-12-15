@@ -268,6 +268,13 @@ if (( BUMP )); then
   upstream="$(git -C "$ROOT" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
   [[ -n "$upstream" ]] || die "--bump needs an upstream branch so it can push the release commit."
   git -C "$ROOT" fetch --quiet || die "--bump could not fetch $upstream."
+  RELEASE_TAG="v$VERSION"
+  if git -C "$ROOT" rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null; then
+    die "release tag $RELEASE_TAG already exists locally; refusing to reuse or move it."
+  fi
+  remote="${upstream%%/*}"
+  remote_tag="$(git -C "$ROOT" ls-remote --tags "$remote" "refs/tags/$RELEASE_TAG" 2>/dev/null || true)"
+  [[ -z "$remote_tag" ]] || die "release tag $RELEASE_TAG already exists on $remote; refusing to reuse or move it."
   read -r ahead behind <<<"$(git -C "$ROOT" rev-list --left-right --count 'HEAD...@{u}')"
   if (( behind > 0 )); then
     if (( CHECK_ONLY )); then
@@ -438,7 +445,7 @@ commit_release_version() {
   COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
   RELEASE_COMMIT="$COMMIT"
 
-  tag="v$VERSION"
+  tag="$RELEASE_TAG"
   if git -C "$ROOT" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
     write_ledger "${success_state}-tag-exists"
     die "release tag $tag already exists; refusing to move or overwrite it"
