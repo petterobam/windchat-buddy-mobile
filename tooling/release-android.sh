@@ -208,6 +208,8 @@ BACKEND_ENV=${AIGC_WIND_CHAT_ENV_FILE:-"$BACKEND/docker/.env.prod"}
 BACKEND_PYTHON=${AIGC_WIND_CHAT_PYTHON:-"$BACKEND/.venv/bin/python"}
 PUBLIC_ANDROID_URL=${MOBILE_ANDROID_URL:-https://aigc-oss.huacemedia.com/upload/wind-chat/install/mobile/windchat-buddy-mobile.apk}
 PUBLIC_LATEST_URL=${MOBILE_LATEST_URL:-https://aigc-oss.huacemedia.com/upload/wind-chat/install/mobile/latest.json}
+PUBLIC_UPDATE_URL=${MOBILE_UPDATE_URL:-${PUBLIC_LATEST_URL%/*}/update.json}
+VERSIONED_ANDROID_URL=${MOBILE_VERSIONED_ANDROID_URL:-${PUBLIC_ANDROID_URL%/*}/releases/$VERSION/$BUILD_NUMBER/windchat-buddy-mobile-$VERSION-arm64.apk}
 
 if (( ! BUILD_ONLY )); then
   [[ -f "$BACKEND/app/oss.py" ]] || die "AIGC backend not found: $BACKEND (set AIGC_WIND_CHAT_BACKEND)"
@@ -317,8 +319,10 @@ fi
 PACKAGE_DIR="$RELEASE_DIR/package/$VERSION"
 APK="$PACKAGE_DIR/android/windchat-buddy-mobile-$VERSION-arm64.apk"
 LATEST_JSON="$PACKAGE_DIR/latest.json"
+UPDATE_JSON="$PACKAGE_DIR/update.json"
 [[ -f "$APK" ]] || die "arm64 APK not found: $APK"
 [[ -f "$LATEST_JSON" ]] || die "latest.json not found: $LATEST_JSON"
+[[ -f "$UPDATE_JSON" ]] || die "update.json not found: $UPDATE_JSON"
 
 note "Verifying APK signature, version and local runtime"
 "$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1 | tee "$RELEASE_DIR/apksigner.txt"
@@ -329,9 +333,19 @@ python3 -I "$ROOT/tooling/check_apk_runtime.py" arm64 "$APK"
 BADGING="$("$AAPT2" dump badging "$APK")"
 [[ "$BADGING" == *"versionCode='$BUILD_NUMBER'"* ]] || die "APK versionCode does not match $BUILD_NUMBER"
 [[ "$BADGING" == *"versionName='$VERSION'"* ]] || die "APK versionName does not match $VERSION"
+PACKAGE_NAME="$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+[[ "$PACKAGE_NAME" == 'com.huace.windchatbuddy.mobile' ]] || die "unexpected APK package: ${PACKAGE_NAME:-unknown}"
+SIGNER_SHA256="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RELEASE_DIR/apksigner.txt" | head -n 1 | tr 'A-F' 'a-f')"
+[[ "$SIGNER_SHA256" =~ ^[0-9a-f]{64}$ ]] || die "apksigner did not report one SHA-256 signer certificate"
 
 SHA256="$(shasum -a 256 "$APK" | cut -d' ' -f1)"
 SIZE="$(stat -f '%z' "$APK" 2>/dev/null || stat -c '%s' "$APK")"
+python3 "$ROOT/tooling/write_mobile_manifests.py" \
+  "$APK" "$VERSION" "$BUILD_NUMBER" "$PUBLIC_ANDROID_URL" "$VERSIONED_ANDROID_URL" "$PACKAGE_DIR" \
+  --notes "${MOBILE_RELEASE_NOTES:-有风 Buddy Mobile $VERSION}" \
+  --page "${MOBILE_PRODUCT_URL:-https://chat.huacemedia.com/product}" \
+  --package-name "$PACKAGE_NAME" \
+  --signer-sha256 "$SIGNER_SHA256"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || printf 'unknown')"
 BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || printf 'unknown')"
 DIRTY=false
@@ -342,10 +356,10 @@ printf '%s\n' "$DIRTY_STATUS" >"$RELEASE_DIR/git-status.txt"
 write_ledger() {
   local upload_state="$1"
   python3 - "$RELEASE_DIR/release.json" "$VERSION" "$BUILD_NUMBER" "$APK" "$SHA256" "$SIZE" \
-    "$COMMIT" "$BRANCH" "$DIRTY" "$BUILT_AT" "$upload_state" "$PUBLIC_ANDROID_URL" "$PUBLIC_LATEST_URL" \
+    "$COMMIT" "$BRANCH" "$DIRTY" "$BUILT_AT" "$upload_state" "$PUBLIC_ANDROID_URL" "$PUBLIC_LATEST_URL" "$PUBLIC_UPDATE_URL" \
     "$BUMP" "$OLD_VERSION" "$BUMP_COMMITTED" "$RELEASE_COMMIT" "$RELEASE_TAG" "$PUSH_STATUS" <<'PY'
 import json, pathlib, sys
-out, version, build, apk, sha, size, commit, branch, dirty, built_at, upload, public_url, latest_url, bump, old_version, bump_committed, release_commit, release_tag, push_status = sys.argv[1:]
+out, version, build, apk, sha, size, commit, branch, dirty, built_at, upload, public_url, latest_url, update_url, bump, old_version, bump_committed, release_commit, release_tag, push_status = sys.argv[1:]
 data = {
     'schema': 1,
     'platform': 'Android',
@@ -361,6 +375,7 @@ data = {
     'built_at': built_at,
     'public_apk_url': public_url,
     'public_latest_url': latest_url,
+    'public_update_url': update_url,
     'upload_status': upload,
     'version_bump': {
         'enabled': bump == '1',
@@ -441,6 +456,8 @@ upload "$APK" "upload/wind-chat/install/mobile/windchat-buddy-mobile.apk" public
 upload "$APK" "upload/wind-chat/install/mobile/releases/$VERSION/$BUILD_NUMBER/windchat-buddy-mobile-$VERSION-arm64.apk" versioned-apk
 upload "$LATEST_JSON" "upload/wind-chat/install/mobile/latest.json" latest-json
 upload "$LATEST_JSON" "upload/wind-chat/install/mobile/releases/$VERSION/$BUILD_NUMBER/latest.json" versioned-latest-json
+upload "$UPDATE_JSON" "upload/wind-chat/install/mobile/releases/$VERSION/$BUILD_NUMBER/update.json" versioned-update-json
+upload "$UPDATE_JSON" "upload/wind-chat/install/mobile/update.json" update-json
 if [[ -f "$PACKAGE_DIR/download-qr.png" ]]; then
   upload "$PACKAGE_DIR/download-qr.png" "upload/wind-chat/install/mobile/download-qr.png" download-qr
 fi
@@ -448,8 +465,21 @@ fi
 note "Verifying public URLs"
 APK_HTTP="$(curl -fsSL -o /dev/null -w '%{http_code}' "$PUBLIC_ANDROID_URL")"
 LATEST_HTTP="$(curl -fsSL -o /dev/null -w '%{http_code}' "$PUBLIC_LATEST_URL")"
+UPDATE_HTTP="$(curl -fsSL -o /dev/null -w '%{http_code}' "$PUBLIC_UPDATE_URL")"
 [[ "$APK_HTTP" == 200 ]] || die "public APK URL returned HTTP $APK_HTTP: $PUBLIC_ANDROID_URL"
 [[ "$LATEST_HTTP" == 200 ]] || die "public latest.json URL returned HTTP $LATEST_HTTP: $PUBLIC_LATEST_URL"
+[[ "$UPDATE_HTTP" == 200 ]] || die "public update.json URL returned HTTP $UPDATE_HTTP: $PUBLIC_UPDATE_URL"
+curl -fsSL "$PUBLIC_UPDATE_URL" -o "$RELEASE_DIR/public-update.json"
+python3 - "$RELEASE_DIR/public-update.json" "$VERSION" "$BUILD_NUMBER" "$SHA256" "$PACKAGE_NAME" "$SIGNER_SHA256" <<'PY'
+import json, pathlib, sys
+path, version, build, sha, package, signer = sys.argv[1:]
+manifest = json.loads(pathlib.Path(path).read_text(encoding='utf-8'))
+asset = manifest['assets']['arm64']
+assert manifest['version'] == f'{version}+{build}'
+assert asset['sha256'] == sha
+assert asset['packageName'] == package
+assert asset['signerSha256'] == signer
+PY
 
 commit_release_version "uploaded"
 write_ledger "uploaded"
@@ -457,4 +487,5 @@ write_ledger "uploaded"
 printf '\nAndroid APK published.\n'
 printf 'Version: %s\nBuild: %s\nAPK: %s\n' "$VERSION" "$BUILD_NUMBER" "$PUBLIC_ANDROID_URL"
 if (( BUMP )); then printf 'Version bump: %s -> %s (%s, pushed)\nRelease tag: %s (pushed)\n' "$OLD_VERSION" "$VERSION" "$RELEASE_COMMIT" "$RELEASE_TAG"; fi
-printf 'Manifest: %s\nSHA-256: %s\nLedger: %s\n' "$PUBLIC_LATEST_URL" "$SHA256" "$RELEASE_DIR/release.json"
+printf 'Manifest: %s\nUpdate feed: %s\nSHA-256: %s\nLedger: %s\n' \
+  "$PUBLIC_LATEST_URL" "$PUBLIC_UPDATE_URL" "$SHA256" "$RELEASE_DIR/release.json"

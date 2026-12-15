@@ -59,6 +59,7 @@ fi
 DEST="$OUTPUT/$VERSION"
 mkdir -p "$DEST/android" "$DEST/ios"
 MANIFEST=latest.json; [[ $MODE == debug ]] && MANIFEST=latest.debug.json
+UPDATE_MANIFEST=update.json; [[ $MODE == debug ]] && UPDATE_MANIFEST=update.debug.json
 [[ ! -e "$DEST/$MANIFEST" ]] || echo "warning: replacing $DEST/$MANIFEST; previous APK files remain intact" >&2
 
 if ((ANDROID)); then
@@ -101,34 +102,46 @@ if ((IOS)); then
   fi
 fi
 
-python3 - "$DEST" "$VERSION" "$BUILD_NUMBER" "$PUBLIC_ANDROID_URL" "$MODE" <<'PY'
-import hashlib, json, pathlib, sys
-from datetime import datetime, timezone
-root, version, build_number, public_url, mode = sys.argv[1:]
-root = pathlib.Path(root)
-android = root / 'android' / f'windchat-buddy-mobile-{version}-arm64.apk'
+android="$DEST/android/windchat-buddy-mobile-$VERSION-arm64.apk"
+if [[ -f $android ]]; then
+  SIGNER_SHA256=${MOBILE_SIGNER_SHA256:-}
+  if [[ -z $SIGNER_SHA256 && $MODE == release ]]; then
+    sdk_dir=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+    if [[ -z $sdk_dir ]]; then
+      sdk_dir=$(sed -n 's/^sdk\.dir=//p' "$APP/android/local.properties" 2>/dev/null || true)
+    fi
+    apksigner=$(command -v apksigner || find "$sdk_dir/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)
+    if [[ -n $apksigner && -x $apksigner ]]; then
+      SIGNER_SHA256=$("$apksigner" verify --print-certs "$android" 2>/dev/null | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr 'A-F' 'a-f')
+    fi
+  fi
+  if [[ -n $SIGNER_SHA256 && ! $SIGNER_SHA256 =~ ^[0-9a-f]{64}$ ]]; then
+    echo "invalid Mobile signer SHA-256" >&2
+    exit 2
+  fi
+  if ((UPLOAD)) && [[ -z $SIGNER_SHA256 ]]; then
+    echo "--upload needs apksigner or MOBILE_SIGNER_SHA256 so update.json can bind the release key" >&2
+    exit 2
+  fi
+  signer_args=()
+  [[ -z $SIGNER_SHA256 ]] || signer_args+=(--signer-sha256 "$SIGNER_SHA256")
+  python3 "$ROOT/tooling/write_mobile_manifests.py" \
+    "$android" "$VERSION" "$BUILD_NUMBER" "$PUBLIC_ANDROID_URL" "$PUBLIC_ANDROID_URL" "$DEST" \
+    --notes "${MOBILE_RELEASE_NOTES:-有风 Buddy Mobile $VERSION}" \
+    --page "${MOBILE_PRODUCT_URL:-https://chat.huacemedia.com/product}" \
+    --manifest-name "$MANIFEST" \
+    --update-name "$UPDATE_MANIFEST" \
+    --channel "$([[ $MODE == release ]] && echo oss_apk || echo debug)" \
+    "${signer_args[@]}"
+fi
+
+python3 - "$DEST" <<'PY'
+import hashlib, pathlib, sys
+root = pathlib.Path(sys.argv[1])
 entries = []
-if android.is_file():
-    digest = hashlib.sha256(android.read_bytes()).hexdigest()
-    entries.append((android, digest))
-    latest = {
-        'version': version,
-        'build_number': int(build_number),
-        'published_at': datetime.now(timezone.utc).isoformat(),
-        'android': {
-            'url': public_url,
-            'sha256': digest,
-            'size': android.stat().st_size,
-            'min_sdk': 26,
-            'channel': 'oss_apk' if mode == 'release' else 'debug',
-        },
-        'ios': {'channel': 'testflight', 'url': ''},
-    }
-    (root / ('latest.json' if mode == 'release' else 'latest.debug.json')).write_text(json.dumps(latest, ensure_ascii=False, indent=2) + '\n')
 for file in root.rglob('*'):
-    if file.is_file() and file.name != 'SHA256SUMS' and file.name != 'download-qr.png':
-        if not any(file == e[0] for e in entries):
-            entries.append((file, hashlib.sha256(file.read_bytes()).hexdigest()))
+    if file.is_file() and file.name not in {'SHA256SUMS', 'download-qr.png'}:
+        entries.append((file, hashlib.sha256(file.read_bytes()).hexdigest()))
 (root / 'SHA256SUMS').write_text(''.join(f'{digest}  {file.relative_to(root)}\n' for file, digest in entries))
 PY
 
@@ -141,7 +154,7 @@ fi
 
 if ((UPLOAD)); then
   [[ $MODE == release ]] || { echo "--upload refuses debug builds" >&2; exit 2; }
-  [[ -f $DEST/latest.json ]] || { echo "no Android release manifest to upload" >&2; exit 2; }
+  [[ -f $DEST/latest.json && -f $DEST/update.json ]] || { echo "no Android release manifests to upload" >&2; exit 2; }
   backend=${AIGC_WIND_CHAT_BACKEND:-"$ROOT/../aigc-wind-chat/backend"}
   uploader="$ROOT/tooling/upload_mobile_oss.py"
   python=${AIGC_WIND_CHAT_PYTHON:-"$backend/.venv/bin/python"}
@@ -151,6 +164,7 @@ if ((UPLOAD)); then
   upload "$DEST/android/windchat-buddy-mobile-$VERSION-arm64.apk" upload/wind-chat/install/mobile/windchat-buddy-mobile.apk
   upload "$DEST/android/windchat-buddy-mobile-$VERSION-arm64.apk" "upload/wind-chat/install/mobile/releases/$VERSION/windchat-buddy-mobile-$VERSION-arm64.apk"
   upload "$DEST/latest.json" upload/wind-chat/install/mobile/latest.json
+  upload "$DEST/update.json" upload/wind-chat/install/mobile/update.json
   [[ -f $DEST/download-qr.png ]] && upload "$DEST/download-qr.png" upload/wind-chat/install/mobile/download-qr.png
 fi
 

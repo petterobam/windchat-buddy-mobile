@@ -89,6 +89,27 @@ void main() {
       expect(release.apks, hasLength(2));
     });
 
+    test('asset package and signer identity survive parsing and caching', () {
+      final release = parseUpdateManifest({
+        'version': '0.1.14+2030501000',
+        'assets': {
+          'arm64': {
+            'name': 'windchat-buddy-mobile-0.1.14-arm64.apk',
+            'url': 'https://cdn.example.com/mobile.apk',
+            'sha256': 'b' * 64,
+            'packageName': 'com.huace.windchatbuddy.mobile',
+            'signerSha256': 'A' * 64,
+          },
+        },
+      });
+      final asset = release.apkFor(ApkFlavor.arm64)!;
+      expect(asset.packageName, 'com.huace.windchatbuddy.mobile');
+      expect(asset.signerSha256, 'a' * 64);
+      final cached = parseUpdateManifest(jsonDecode(jsonEncode(release.toManifestJson())));
+      expect(cached.apkFor(ApkFlavor.arm64)!.packageName, asset.packageName);
+      expect(cached.apkFor(ApkFlavor.arm64)!.signerSha256, asset.signerSha256);
+    });
+
     test('round-trips through toManifestJson (the cached offer)', () {
       final original = parseGithubRelease(jsonDecode(fixture('github_release.json')));
       final copy = parseUpdateManifest(jsonDecode(jsonEncode(original.toManifestJson())));

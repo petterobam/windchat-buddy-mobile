@@ -179,7 +179,17 @@ APK=app/build/app/outputs/flutter-apk/app-arm64-debug.apk
 - `sqlite3` 原生资产从 GitHub Release 下载不稳定时，需要预先填充 `.dart_tool/hooks_runner/shared/sqlite3/build/download-*/`，文件 SHA-256 必须与 package 中的清单一致；
 - 构建产出约 161 MB，无线 ADB 安装时间较长；设备锁屏时部分厂商 ROM 会阻止安装完成，调试前需解锁。
 - Android 36 arm64 模拟器与 WLAN 真机均已完成界面巡检。
-- 上游 DSH Go 自带更新源会尝试安装未改名的 DSH Go，已在该 Fork 默认关闭；未来需要接入有风 Buddy Mobile 自己的发布源后才能重新启用。
+- 上游 DSH Go 更新源保持关闭。App 只读取有风 Buddy Mobile 自己的固定清单 `https://aigc-oss.huacemedia.com/upload/wind-chat/install/mobile/update.json`；Gradle 包名固定为 `com.huace.windchatbuddy.mobile`，清单同时约束 APK 的 SHA-256、包名和签名证书 SHA-256。
+
+### 应用内更新
+
+`tooling/release-android.sh` 发布时会同时生成并上传：
+
+- `latest.json`：有风 Chat 产品页读取的展示清单；
+- `update.json`：App 内更新读取的 schema 1 清单；
+- 固定 APK 地址和按版本/构建号归档的不可变 APK 地址。
+
+`update.json` 的 `assets.arm64` 必须包含 `sha256`、`packageName=com.huace.windchatbuddy.mobile` 和 `signerSha256`。App 下载后先校验 SHA-256，再用 Android 包管理器读取待安装 APK 的包名、版本和证书；包名或证书不匹配时不会交给系统安装器。`update.json` 最后上传，避免版本指针先于 APK 生效。
 
 ## 7. 验证记录
 

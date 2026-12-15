@@ -61,6 +61,7 @@ class ApkInspection {
     this.versionCode,
     this.samePackage = true,
     this.signatureMatches,
+    this.signerSha256,
   });
 
   factory ApkInspection.fromMap(Map<Object?, Object?> map) => ApkInspection(
@@ -70,6 +71,7 @@ class ApkInspection {
     versionCode: (map['versionCode'] as num?)?.toInt(),
     samePackage: map['samePackage'] != false,
     signatureMatches: map['signatureMatches'] as bool?,
+    signerSha256: map['signerSha256'] as String?,
   );
 
   /// The system could parse it.
@@ -81,6 +83,9 @@ class ApkInspection {
 
   /// Null when the system wouldn't say; the installer decides then.
   final bool? signatureMatches;
+
+  /// SHA-256 of the APK's sole signer certificate when it has exactly one.
+  final String? signerSha256;
 }
 
 enum InstallStatus {

@@ -45,8 +45,23 @@ class ReleaseAndroidContract(unittest.TestCase):
             'releases/$VERSION/$BUILD_NUMBER/windchat-buddy-mobile-$VERSION-arm64.apk',
             'upload/wind-chat/install/mobile/latest.json',
             'upload/wind-chat/install/mobile/releases/$VERSION/$BUILD_NUMBER/latest.json',
+            'upload/wind-chat/install/mobile/update.json',
+            'upload/wind-chat/install/mobile/releases/$VERSION/$BUILD_NUMBER/update.json',
             'PUBLIC_ANDROID_URL',
             'PUBLIC_LATEST_URL',
+            'PUBLIC_UPDATE_URL',
+        ):
+            self.assertIn(required, self.source)
+
+    def test_writes_an_identity_checked_branded_update_feed(self):
+        for required in (
+            'write_mobile_manifests.py',
+            'com.huace.windchatbuddy.mobile',
+            'Signer #1 certificate SHA-256 digest',
+            '--package-name',
+            '--signer-sha256',
+            "asset['packageName']",
+            "asset['signerSha256']",
         ):
             self.assertIn(required, self.source)
 
@@ -54,6 +69,7 @@ class ReleaseAndroidContract(unittest.TestCase):
         self.assertIn('curl -fsSL -o /dev/null', self.source)
         self.assertIn('[[ "$APK_HTTP" == 200 ]]', self.source)
         self.assertIn('[[ "$LATEST_HTTP" == 200 ]]', self.source)
+        self.assertIn('[[ "$UPDATE_HTTP" == 200 ]]', self.source)
         self.assertNotIn('set -x', self.source)
 
     def test_bump_is_dry_run_for_check_and_commits_only_the_pubspec(self):
@@ -82,6 +98,7 @@ class ReleaseAndroidContract(unittest.TestCase):
             'AIGC_WIND_CHAT_PYTHON',
             'MOBILE_ANDROID_URL',
             'MOBILE_LATEST_URL',
+            'MOBILE_UPDATE_URL',
         ):
             self.assertIn(name, example)
 

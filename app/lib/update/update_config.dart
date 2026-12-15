@@ -1,19 +1,10 @@
 /// Where in-app updates come from. Everything network-facing about updates is
-/// configured here; the conventions and trade-offs are in `docs/release.md`.
+/// configured here. The shipped WindChat app reads only its own fixed Mobile
+/// feed, never the upstream DSH Go release channel.
 ///
-/// Checks compare our own release feed and GitHub's manifest. Beta builds
-/// also compare their channel ([UpdateChannel], `go.dshtui.com/beta/update.json`).
-/// The GitHub API backs up its manifest; public accelerators are a last resort.
-///
-/// Build-time overrides (no code change needed):
-/// - `--dart-define=DSH_BETA_CHANNEL_ORIGIN=https://example.com` moves the beta
-///   channel;
-/// - `--dart-define=DSH_UPDATE_MIRROR=https://example.com` moves the copy of
-///   the release files (empty string = none);
-/// - `--dart-define=DSH_UPDATE_FEED=https://example.com/dsh/update.json`
-///   asks another manifest in place of the copy's (empty string = none);
-/// - `--dart-define=DSH_UPDATE_MIRRORS=https://a.example/,https://b.example/`
-///   replaces the public GitHub accelerator list (empty string = none).
+/// Build-time override: `--dart-define=WINDCHAT_UPDATE_FEED=https://…/update.json`
+/// moves the branded feed for staging. There is deliberately no upstream
+/// fallback.
 library;
 
 /// GitHub repository the releases live in.
@@ -147,23 +138,27 @@ const _mirrorsDefine = String.fromEnvironment('DSH_UPDATE_MIRRORS', defaultValue
 const _betaTokenDefine = String.fromEnvironment('DSH_BETA_CHANNEL_TOKEN');
 const _betaOriginDefine = String.fromEnvironment('DSH_BETA_CHANNEL_ORIGIN', defaultValue: updateMirrorOrigin);
 
-/// WindChat's fork must not consume the upstream DSH Go release channel:
-/// installing DSH Go would replace this product with the unbranded app.
-/// A branded release feed can be supplied later by setting this define false
-/// and providing `DSH_UPDATE_*` values.
-const useUpstreamUpdateFeed = bool.fromEnvironment('WINDCHAT_USE_UPSTREAM_UPDATE_FEED', defaultValue: false);
+/// Fixed public feed written by `tooling/release-android.sh` next to the APK.
+/// A build-time override may move the feed for a staging channel; it can never
+/// fall back to GitHub or the upstream DSH Go repository.
+const windchatMobilePackageName = 'com.huace.windchatbuddy.mobile';
+const windchatMobileUpdateFeed = 'https://aigc-oss.huacemedia.com/upload/wind-chat/install/mobile/update.json';
+const _windchatUpdateFeedDefine = String.fromEnvironment(
+  'WINDCHAT_UPDATE_FEED',
+  defaultValue: windchatMobileUpdateFeed,
+);
 
-/// The configuration the app ships with (see the library comment for overrides).
+/// The configuration the app ships with. The branded feed is the only metadata
+/// source, and every APK it offers must identify both its Android package and
+/// signer certificate.
 UpdateSources defaultUpdateSources() {
-  if (!useUpstreamUpdateFeed) {
-    return const UpdateSources(useGithubApi: false, mirrors: []);
-  }
-  return buildUpdateSources(
-    mirror: _mirrorDefine,
-    feed: _feedDefine == _unset ? null : _feedDefine,
-    accelerators: _mirrorsDefine == _unset ? null : _mirrorsDefine,
-    channelToken: _betaTokenDefine,
-    channelOrigin: _betaOriginDefine,
+  final parsed = Uri.tryParse(_windchatUpdateFeedDefine.trim());
+  return UpdateSources(
+    feed: parsed != null && parsed.hasScheme && parsed.host.isNotEmpty ? parsed : null,
+    useGithubApi: false,
+    mirrors: const [],
+    requireAssetIdentity: true,
+    expectedPackageName: windchatMobilePackageName,
   );
 }
 
@@ -237,12 +232,26 @@ class UpdateEndpoint {
 /// accelerators. A previously selected accelerator wins ties among accelerators.
 /// Downloads use the asset URL and its configured mirrors as before.
 class UpdateSources {
-  const UpdateSources({this.channel, this.feed, this.useGithubApi = true, this.mirrors = const [UpdateMirror.github]});
+  const UpdateSources({
+    this.channel,
+    this.feed,
+    this.useGithubApi = true,
+    this.mirrors = const [UpdateMirror.github],
+    this.requireAssetIdentity = false,
+    this.expectedPackageName,
+  });
 
   final UpdateChannel? channel;
   final Uri? feed;
   final bool useGithubApi;
   final List<UpdateMirror> mirrors;
+
+  /// When true, an `update.json` asset must name its expected Android package
+  /// and signer certificate. This is mandatory for the shipped branded feed.
+  final bool requireAssetIdentity;
+
+  /// Every offered APK must name this Android package when set.
+  final String? expectedPackageName;
 
   List<UpdateEndpoint> metadataEndpoints({String? preferred}) {
     final manifests = [

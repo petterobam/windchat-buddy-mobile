@@ -23,7 +23,13 @@ const _apkUrl = 'https://github.com/ccch1mneyyy/dsh-go/releases/download/v1.2.0/
 
 final _apk = utf8.encode('PK pretend this is DSH 1.2.0 for arm64');
 
-Map<String, Object?> _release({String version = '1.2.0', List<int>? apk, String? sha}) => {
+Map<String, Object?> _release({
+  String version = '1.2.0',
+  List<int>? apk,
+  String? sha,
+  String? packageName,
+  String? signerSha256,
+}) => {
   'schema': 1,
   'version': version,
   'tag': 'v1.2.0',
@@ -33,6 +39,8 @@ Map<String, Object?> _release({String version = '1.2.0', List<int>? apk, String?
       'name': 'dsh-go-1.2.0-arm64.apk',
       'size': (apk ?? _apk).length,
       'sha256': sha ?? sha256.convert(apk ?? _apk).toString(),
+      'packageName': ?packageName,
+      'signerSha256': ?signerSha256,
     },
     'x64': {'name': 'dsh-go-1.2.0-x64.apk', 'size': 99, 'sha256': '0' * 64},
   },
@@ -340,6 +348,32 @@ void main() {
       http.routes[_manifest] = (_, _) => textResponse(jsonEncode(_release()));
       http.routes[_apkUrl] = fileRoute(_apk);
       installer.inspection = const ApkInspection(valid: true, signatureMatches: false);
+      final c = container();
+      final controller = await ready(c);
+      await controller.check();
+      await controller.startDownload();
+      await controller.install();
+      expect(c.read(appUpdateProvider).problem, UpdateProblem.signature);
+      expect(installer.calls, isNot(contains('install')));
+    });
+
+    test('a feed naming another package never reaches the installer', () async {
+      http.routes[_manifest] = (_, _) =>
+          textResponse(jsonEncode(_release(packageName: 'com.example.other', signerSha256: 'a' * 64)));
+      http.routes[_apkUrl] = fileRoute(_apk);
+      final c = container();
+      final controller = await ready(c);
+      await controller.check();
+      await controller.startDownload();
+      await controller.install();
+      expect(c.read(appUpdateProvider).problem, UpdateProblem.notDsh);
+      expect(installer.calls, isNot(contains('install')));
+    });
+
+    test('a feed signer mismatch is caught before the system installer', () async {
+      http.routes[_manifest] = (_, _) =>
+          textResponse(jsonEncode(_release(packageName: 'com.huace.windchatbuddy.mobile', signerSha256: 'b' * 64)));
+      http.routes[_apkUrl] = fileRoute(_apk);
       final c = container();
       final controller = await ready(c);
       await controller.check();

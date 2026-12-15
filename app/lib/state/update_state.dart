@@ -126,12 +126,15 @@ class AppUpdateState {
   Uri? get noticePage {
     if (!noticeOnly) return null;
     final page = latest?.pageUrl;
-    if (page == null || (page.scheme != 'https' && page.scheme != 'http') ||
-        page.host.isEmpty || page.userInfo.isNotEmpty) {
+    if (page == null ||
+        (page.scheme != 'https' && page.scheme != 'http') ||
+        page.host.isEmpty ||
+        page.userInfo.isNotEmpty) {
       return null;
     }
     return page;
   }
+
   final bool autoCheck;
 
   /// Installed version (native versionName + versionCode).
@@ -173,6 +176,7 @@ class AppUpdateState {
 
   bool get hasSelfUpdateResult => selfUpdate.state != SelfUpdatePendingState.none;
   bool get hasUpdate => latest != null;
+
   /// The same release from another source counts: the API's `1.2.0` is the manifest's
   /// `1.2.0+N` ([AppVersion.compareTo] reads builds only when both have one).
   bool get isSkipped => latest != null && AppVersion.tryParse(skippedVersion)?.compareTo(latest!.version) == 0;
@@ -193,8 +197,10 @@ class AppUpdateState {
   double? get progress => total == null || total == 0 ? null : (received / total!).clamp(0.0, 1.0);
 
   bool get busy =>
-      task == UpdateTaskPhase.downloading || task == UpdateTaskPhase.verifying ||
-      task == UpdateTaskPhase.installing || selfUpdate.unresolved;
+      task == UpdateTaskPhase.downloading ||
+      task == UpdateTaskPhase.verifying ||
+      task == UpdateTaskPhase.installing ||
+      selfUpdate.unresolved;
 
   AppUpdateState copyWith({
     bool? loaded,
@@ -280,7 +286,14 @@ enum _Answer {
 /// A verified download and the offer it was downloaded for. Only this file,
 /// and only while that offer is the one on screen, goes to the installer.
 class _ReadyApk {
-  const _ReadyApk({required this.file, required this.version, required this.asset, required this.sha256});
+  const _ReadyApk({
+    required this.file,
+    required this.version,
+    required this.asset,
+    required this.sha256,
+    required this.packageName,
+    required this.signerSha256,
+  });
 
   final File file;
   final AppVersion version;
@@ -292,10 +305,18 @@ class _ReadyApk {
   /// pinned to the offer then), and what the file hashed to.
   final String sha256;
 
+  /// Package/signer identity the offer named at download time.
+  final String? packageName;
+  final String? signerSha256;
+
   /// [state] offers this release and this asset under this digest: what is
   /// on screen, what was verified and what is installed are one (version,
   /// file, digest). An offer without a digest vouches for none.
-  bool isFor(AppUpdateState state) => _offers(state, version, asset, sha256: sha256);
+  bool isFor(AppUpdateState state) {
+    if (!_offers(state, version, asset, sha256: sha256)) return false;
+    final current = state.asset;
+    return current != null && current.packageName == packageName && current.signerSha256 == signerSha256;
+  }
 
   /// [state] offers this release and this asset, whatever digest it names.
   bool isFile(AppUpdateState state) => _offers(state, version, asset);
@@ -405,7 +426,9 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       // disabled that release channel. Installing it would replace this app.
       unawaited(prefs.remove(_latestKey));
     }
-    final latest = cached != null && cached.version.isNewerThan(current) ? cached : null;
+    final latest = cached != null && cached.version.isNewerThan(current) && _cacheHasIdentity(cached, flavor)
+        ? cached
+        : null;
     if (latest == null) {
       // Updated (or nothing pending): drop the offer and any leftover APK.
       unawaited(prefs.remove(_latestKey));
@@ -458,7 +481,8 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     var granted = false;
     try {
       granted = await _privileged.requestShizukuPermission();
-    } catch (_) {} finally {
+    } catch (_) {
+    } finally {
       if (ref.mounted) state = state.copyWith(loadingInstallStatus: false);
     }
     if (!ref.mounted) return;
@@ -469,8 +493,10 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   /// Only native confirmation can clear an inactive unknown journal. This is
   /// not cancellation of a system install and never starts another attempt.
   Future<void> acknowledgeUnknownSelfUpdate() async {
-    if (_privilegedDispatching || state.loadingInstallStatus ||
-        state.selfUpdate.state != SelfUpdatePendingState.unknown || !state.selfUpdate.canAcknowledge) {
+    if (_privilegedDispatching ||
+        state.loadingInstallStatus ||
+        state.selfUpdate.state != SelfUpdatePendingState.unknown ||
+        !state.selfUpdate.canAcknowledge) {
       return;
     }
     final run = _run;
@@ -482,8 +508,10 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         _run++;
         _reconcileRead++;
         state = state.copyWith(
-          selfUpdate: pending, task: _apk?.isFor(state) == true ? UpdateTaskPhase.ready : UpdateTaskPhase.idle,
-          problem: () => null, privilegedErrorCode: () => null,
+          selfUpdate: pending,
+          task: _apk?.isFor(state) == true ? UpdateTaskPhase.ready : UpdateTaskPhase.idle,
+          problem: () => null,
+          privilegedErrorCode: () => null,
         );
       }
     } catch (_) {
@@ -514,7 +542,9 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         if (!ref.mounted || read != _reconcileRead || run != _run) return;
         final code = app.versionCode;
         final target = pending.versionCode;
-        final verified = code != null && target != null &&
+        final verified =
+            code != null &&
+            target != null &&
             (pending.state == SelfUpdatePendingState.installed ? code == target : code > target);
         if (verified) {
           _run++;
@@ -523,18 +553,24 @@ class AppUpdateController extends Notifier<AppUpdateState> {
           final latest = state.latest;
           final keepOffer = latest != null && latest.version.isNewerThan(current);
           state = state.copyWith(
-            current: current, selfUpdate: pending, task: UpdateTaskPhase.idle,
+            current: current,
+            selfUpdate: pending,
+            task: UpdateTaskPhase.idle,
             latest: () => keepOffer ? latest : null,
             check: keepOffer ? UpdateCheckPhase.available : UpdateCheckPhase.upToDate,
-            problem: () => null, privilegedErrorCode: () => null, apkHere: false,
+            problem: () => null,
+            privilegedErrorCode: () => null,
+            apkHere: false,
           );
           if (!keepOffer) unawaited(_prefs?.remove(_latestKey));
           return;
         }
       } catch (_) {}
       pending = SelfUpdatePending(
-        state: SelfUpdatePendingState.unknown, backend: pending.backend,
-        versionCode: pending.versionCode, errorCode: 'outcomeUnknown',
+        state: SelfUpdatePendingState.unknown,
+        backend: pending.backend,
+        versionCode: pending.versionCode,
+        errorCode: 'outcomeUnknown',
       );
     }
     if (!ref.mounted || read != _reconcileRead || run != _run) return;
@@ -558,7 +594,9 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         // Keep the compiled build on that fallback instead of inventing build 0.
         current = device.build > 0
             ? version.withBuild(device.build)
-            : version.name == current.name ? current : version;
+            : version.name == current.name
+            ? current
+            : version;
       }
     } catch (_) {
       // A device-facts failure does not disable checking the configured feed.
@@ -576,7 +614,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       // disabled that release channel. Installing it would replace this app.
       unawaited(prefs.remove(_latestKey));
     }
-    final latest = cached != null && cached.version.isNewerThan(current) ? cached : null;
+    final latest = cached != null && cached.version.isNewerThan(current) && _releaseHasIdentity(cached) ? cached : null;
     if (latest == null) unawaited(prefs.remove(_latestKey));
     final checked = prefs.getInt(_checkedKey);
     state = state.copyWith(
@@ -726,7 +764,29 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     if (x == null || y == null) return x == null && y == null ? _Answer.same : _Answer.changed;
     if (x.name != y.name) return _Answer.changed;
     if (x.sha256 != null && y.sha256 != null && x.sha256 != y.sha256) return _Answer.conflict;
+    if (x.packageName != y.packageName || x.signerSha256 != y.signerSha256) return _Answer.conflict;
     return _Answer.same;
+  }
+
+  bool _cacheHasIdentity(ReleaseInfo release, ApkFlavor? flavor) {
+    final sources = ref.read(updateSourcesProvider);
+    if (!sources.requireAssetIdentity) return true;
+    final asset = release.apkFor(flavor);
+    return asset != null &&
+        _releaseHasIdentity(release) &&
+        (sources.expectedPackageName == null || asset.packageName == sources.expectedPackageName);
+  }
+
+  bool _releaseHasIdentity(ReleaseInfo release) {
+    final sources = ref.read(updateSourcesProvider);
+    if (!sources.requireAssetIdentity) return true;
+    return release.apks.isNotEmpty &&
+        release.apks.values.every(
+          (asset) =>
+              asset.packageName != null &&
+              asset.signerSha256 != null &&
+              (sources.expectedPackageName == null || asset.packageName == sources.expectedPackageName),
+        );
   }
 
   /// [offer] (the same APK as on screen) with the digest on screen when it
@@ -944,7 +1004,14 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     }
     switch (outcome) {
       case DownloadDone(:final file, :final from):
-        _apk = _ReadyApk(file: file, version: release.version, asset: asset.name, sha256: sha256);
+        _apk = _ReadyApk(
+          file: file,
+          version: release.version,
+          asset: asset.name,
+          sha256: sha256,
+          packageName: asset.packageName,
+          signerSha256: asset.signerSha256,
+        );
         if (from?.mirrorId case final id?) unawaited(_prefs?.setString(_mirrorKey, id));
         state = state.copyWith(task: UpdateTaskPhase.ready, apkHere: true);
       case DownloadCancelled():
@@ -1032,8 +1099,11 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     // check that was still running all belong to the attempt that replaced it.
     final run = ++_run;
     state = state.copyWith(
-      task: UpdateTaskPhase.installing, problem: () => null, installRoute: route,
-      selfUpdate: const SelfUpdatePending(), privilegedErrorCode: () => null,
+      task: UpdateTaskPhase.installing,
+      problem: () => null,
+      installRoute: route,
+      selfUpdate: const SelfUpdatePending(),
+      privilegedErrorCode: () => null,
     );
     bool owns() => ref.mounted && run == _run;
     // A file that failed its checks is deleted before the failure shows (the
@@ -1078,9 +1148,12 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       final inspection = await _installer.inspect(apk.file.path);
       if (!owns()) return;
       if (!inspection.valid) return await fail(UpdateProblem.invalid, discard: true);
-      if (!inspection.samePackage) return await fail(UpdateProblem.notDsh, discard: true);
+      if (!inspection.samePackage || (apk.packageName != null && inspection.packageName != apk.packageName)) {
+        return await fail(UpdateProblem.notDsh, discard: true);
+      }
       if (inspection.signatureMatches == false ||
-          route != UpdateInstallRoute.system && inspection.signatureMatches != true) {
+          (route != UpdateInstallRoute.system && inspection.signatureMatches != true) ||
+          (apk.signerSha256 != null && inspection.signerSha256?.toLowerCase() != apk.signerSha256)) {
         return await fail(UpdateProblem.signature);
       }
       if (!apk.isVersion(inspection)) return await fail(UpdateProblem.checksum, discard: true);
@@ -1089,20 +1162,31 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       if (!bound()) return await conflict();
       if (route != UpdateInstallRoute.system) {
         final versionCode = inspection.versionCode;
-        if (versionCode == null || versionCode <= 0 || (state.current.build != null && versionCode <= state.current.build!)) {
+        if (versionCode == null ||
+            versionCode <= 0 ||
+            (state.current.build != null && versionCode <= state.current.build!)) {
           return await fail(UpdateProblem.downgrade);
         }
         _privilegedDispatching = true;
         final PrivilegedInstallResult result;
         try {
           result = await _privileged.install(
-            path: apk.file.path, sha256: apk.sha256, versionCode: versionCode, backend: route, port: port,
+            path: apk.file.path,
+            sha256: apk.sha256,
+            versionCode: versionCode,
+            backend: route,
+            port: port,
           );
         } catch (_) {
           if (owns()) {
-            state = state.copyWith(selfUpdate: SelfUpdatePending(
-              state: SelfUpdatePendingState.unknown, backend: route, versionCode: versionCode, errorCode: 'outcomeUnknown',
-            ));
+            state = state.copyWith(
+              selfUpdate: SelfUpdatePending(
+                state: SelfUpdatePendingState.unknown,
+                backend: route,
+                versionCode: versionCode,
+                errorCode: 'outcomeUnknown',
+              ),
+            );
           }
           _privilegedDispatching = false;
           if (owns()) await reconcileSelfUpdate();
@@ -1112,11 +1196,17 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         }
         if (!owns()) return;
         state = state.copyWith(privilegedErrorCode: () => result.errorCode);
-        if (result.outcomeUnknown || result.status == PrivilegedInstallOutcome.unknown ||
+        if (result.outcomeUnknown ||
+            result.status == PrivilegedInstallOutcome.unknown ||
             result.status == PrivilegedInstallOutcome.success) {
-          state = state.copyWith(selfUpdate: SelfUpdatePending(
-            state: SelfUpdatePendingState.unknown, backend: route, versionCode: versionCode, errorCode: result.errorCode,
-          ));
+          state = state.copyWith(
+            selfUpdate: SelfUpdatePending(
+              state: SelfUpdatePendingState.unknown,
+              backend: route,
+              versionCode: versionCode,
+              errorCode: result.errorCode,
+            ),
+          );
           await reconcileSelfUpdate();
           return;
         }
@@ -1136,8 +1226,13 @@ class AppUpdateController extends Notifier<AppUpdateState> {
           _ => null,
         };
         if (preflightProblem != null) {
-          return await fail(preflightProblem, discard: preflightProblem == UpdateProblem.checksum ||
-              preflightProblem == UpdateProblem.invalid || preflightProblem == UpdateProblem.notDsh);
+          return await fail(
+            preflightProblem,
+            discard:
+                preflightProblem == UpdateProblem.checksum ||
+                preflightProblem == UpdateProblem.invalid ||
+                preflightProblem == UpdateProblem.notDsh,
+          );
         }
         return await fail(switch (result.status) {
           PrivilegedInstallOutcome.blocked => UpdateProblem.blocked,

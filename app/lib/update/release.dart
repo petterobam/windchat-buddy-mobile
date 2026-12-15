@@ -34,7 +34,14 @@ final _fileName = RegExp(r'^[0-9A-Za-z][0-9A-Za-z._+-]*$');
 
 /// One downloadable APK.
 class ReleaseAsset {
-  const ReleaseAsset({required this.name, required this.url, this.size, this.sha256});
+  const ReleaseAsset({
+    required this.name,
+    required this.url,
+    this.size,
+    this.sha256,
+    this.packageName,
+    this.signerSha256,
+  });
 
   final String name;
   final Uri url;
@@ -45,7 +52,20 @@ class ReleaseAsset {
   /// Lowercase hex; null until resolved (GitHub API without a digest).
   final String? sha256;
 
-  ReleaseAsset withSha256(String sha256) => ReleaseAsset(name: name, url: url, size: size, sha256: sha256);
+  /// Android package and signer certificate the feed expects this APK to have.
+  /// Optional for compatibility with other feeds; the branded feed requires
+  /// both through [UpdateSources.requireAssetIdentity].
+  final String? packageName;
+  final String? signerSha256;
+
+  ReleaseAsset withSha256(String sha256) => ReleaseAsset(
+    name: name,
+    url: url,
+    size: size,
+    sha256: sha256,
+    packageName: packageName,
+    signerSha256: signerSha256,
+  );
 }
 
 /// A `DSHDLT01` patch (lib/update/delta.dart) that builds a release's APK from
@@ -170,7 +190,14 @@ class ReleaseInfo {
     if (pageUrl case final url?) 'page': url.toString(),
     'assets': {
       for (final MapEntry(key: flavor, value: asset) in apks.entries)
-        flavor.name: {'name': asset.name, 'url': asset.url.toString(), 'size': ?asset.size, 'sha256': ?asset.sha256},
+        flavor.name: {
+          'name': asset.name,
+          'url': asset.url.toString(),
+          'size': ?asset.size,
+          'sha256': ?asset.sha256,
+          'packageName': ?asset.packageName,
+          'signerSha256': ?asset.signerSha256,
+        },
     },
     if (patches.isNotEmpty)
       'patches': {
@@ -257,6 +284,11 @@ ReleaseInfo parseUpdateManifest(Object? json, {Uri? base}) {
         url: url,
         size: (value['size'] as num?)?.toInt(),
         sha256: normalizeSha256(value['sha256']),
+        packageName: switch (value['packageName']) {
+          final String packageName when packageName.trim().isNotEmpty => packageName.trim(),
+          _ => null,
+        },
+        signerSha256: normalizeSha256(value['signerSha256']),
       );
     }
   }

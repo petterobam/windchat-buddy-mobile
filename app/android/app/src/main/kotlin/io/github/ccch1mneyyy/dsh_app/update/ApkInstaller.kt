@@ -74,6 +74,7 @@ class ApkInstaller(private val context: Context) {
             "versionCode" to versionCodeOf(archive),
             "samePackage" to (archive.packageName == context.packageName),
             "signatureMatches" to signersMatch(archive, installed),
+            "signerSha256" to signers(archive)?.first?.singleOrNull(),
         )
     }
 

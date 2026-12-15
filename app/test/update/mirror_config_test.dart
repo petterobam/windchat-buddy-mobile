@@ -1,7 +1,5 @@
-// Update sources without a beta channel token: compare our release feed and
-// GitHub, with accelerators as a last resort. Never use go.dshtui.com here.
-// The copy can be moved or dropped at build time
-// (DSH_UPDATE_MIRROR).
+// The helper sources remain useful for compatibility tests, while the shipped
+// app must read only the fixed WindChat Mobile feed.
 
 import 'dart:convert';
 
@@ -46,12 +44,63 @@ void main() {
       expect([for (final e in endpoints) e.url.host], isNot(contains('go.dshtui.com')));
     });
 
-    test('the shipped fork disables the upstream 有风 Buddy release feed', () {
+    test('the shipped app reads only its own identity-checked update feed', () {
       final shipped = defaultUpdateSources();
       expect(shipped.channel, isNull);
-      expect(shipped.feed, isNull);
-      expect(shipped.metadataEndpoints(), isEmpty);
+      expect(shipped.feed.toString(), windchatMobileUpdateFeed);
+      expect(shipped.metadataEndpoints().map((e) => e.id), ['feed']);
       expect(shipped.mirrors, isEmpty);
+      expect(shipped.useGithubApi, isFalse);
+      expect(shipped.requireAssetIdentity, isTrue);
+      expect(shipped.expectedPackageName, windchatMobilePackageName);
+    });
+
+    test('the shipped feed rejects APKs without package and signer identity', () async {
+      final missing = jsonEncode({
+        'schema': 1,
+        'version': '0.1.14+2030501000',
+        'assets': {
+          'arm64': {
+            'name': 'windchat-buddy-mobile-0.1.14-arm64.apk',
+            'url': 'https://cdn.example.com/mobile.apk',
+            'sha256': 'b' * 64,
+          },
+        },
+      });
+      var http = FakeHttp({windchatMobileUpdateFeed: (_, _) => textResponse(missing)});
+      var result = await UpdateChecker(http: http, sources: defaultUpdateSources()).check();
+      expect(result, isA<CheckFailed>());
+      expect((result as CheckFailed).failure, CheckFailure.badResponse);
+
+      final identified = jsonEncode({
+        'schema': 1,
+        'version': '0.1.14+2030501000',
+        'assets': {
+          'arm64': {
+            'name': 'windchat-buddy-mobile-0.1.14-arm64.apk',
+            'url': 'https://cdn.example.com/mobile.apk',
+            'sha256': 'b' * 64,
+            'packageName': 'com.huace.windchatbuddy.mobile',
+            'signerSha256': 'a' * 64,
+          },
+        },
+      });
+      http = FakeHttp({windchatMobileUpdateFeed: (_, _) => textResponse(identified)});
+      result = await UpdateChecker(http: http, sources: defaultUpdateSources()).check();
+      expect(result, isA<CheckFound>());
+
+      final wrongPackage = jsonDecode(identified) as Map<String, Object?>;
+      (wrongPackage['assets']! as Map<String, Object?>)['arm64'] = {
+        ...((wrongPackage['assets']! as Map<String, Object?>)['arm64']! as Map<String, Object?>),
+        'packageName': 'com.example.other',
+      };
+      http = FakeHttp({windchatMobileUpdateFeed: (_, _) => textResponse(jsonEncode(wrongPackage))});
+      result = await UpdateChecker(http: http, sources: defaultUpdateSources()).check();
+      expect(
+        (result as CheckFailed).failure,
+        CheckFailure.badResponse,
+        reason: 'the fixed feed is bound to the WindChat package',
+      );
     });
 
     test('preference cannot move an accelerator ahead of official sources', () {
