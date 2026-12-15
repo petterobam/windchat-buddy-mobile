@@ -33,6 +33,21 @@ class TestFlightGroupTests(unittest.TestCase):
             {'data': [{'type': 'betaGroups', 'id': 'group-id'}]},
         )
 
+    def test_attach_group_falls_back_to_the_group_relationship_on_404(self):
+        client = mock.Mock()
+        client.request.side_effect = [
+            MODULE.GroupAssignmentError('App Store Connect API POST: HTTP 404: missing build relationship'),
+            None,
+        ]
+        MODULE.attach_group(client, 'build-id', 'group-id')
+        method, path = client.request.call_args_list[1].args[:2]
+        self.assertEqual(method, 'POST')
+        self.assertEqual(path, '/v1/betaGroups/group-id/relationships/builds')
+        self.assertEqual(
+            client.request.call_args_list[1].args[2],
+            {'data': [{'type': 'builds', 'id': 'build-id'}]},
+        )
+
     def test_verify_group_requires_the_expected_name(self):
         client = mock.Mock()
         client.request.side_effect = [
