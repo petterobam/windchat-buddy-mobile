@@ -28,6 +28,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../windchat/windchat_login_page.dart';
 import 'host_key_dialog.dart' show activateHost;
+import 'relay_login_sheet.dart' show showSelfHostedLogin;
 
 /// The live camera that reports the text of a QR code. Tests swap in a
 /// stand-in (there is no camera there).
@@ -130,7 +131,9 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
       if (host != null) unawaited(_finish(host));
     });
     // A shown code stays even if the account state flickers.
-    final gated = !((account?.signedIn ?? false) || BuddyRemoteGrantConfig.devToken.isNotEmpty) && flow.step.index < PairingStep.claiming.index;
+    final gated =
+        !((account?.signedIn ?? false) || BuddyRemoteGrantConfig.devToken.isNotEmpty) &&
+        flow.step.index < PairingStep.claiming.index;
     final Widget body = gated
         ? const _WindChatGate()
         : switch (flow.step) {
@@ -265,7 +268,64 @@ class _ScanStep extends ConsumerWidget {
             height: 1.5,
           ),
         ),
+        const SizedBox(height: 12),
+        const _PairingServerCard(),
       ],
+    );
+  }
+}
+
+/// The Relay server this pairing attempt uses. It stays visible before a scan
+/// and after a failure so a self-hosted server can be selected without having
+/// to find a separate settings page.
+class _PairingServerCard extends ConsumerWidget {
+  const _PairingServerCard();
+
+  Future<void> _changeServer(BuildContext context, WidgetRef ref) async {
+    final changed = await showSelfHostedLogin(
+      context,
+      initialServer: ref.read(relayServerProvider) ?? defaultRelayServer,
+      title: context.l10n.remoteChangeServer,
+    );
+    if (changed != null && context.mounted) {
+      ref.read(remotePairingProvider.notifier).restart();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = DshColors.of(context);
+    final server = ref.watch(relayServerProvider) ?? defaultRelayServer;
+    return _Card(
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      child: Row(
+        children: [
+          Icon(AppIcons.cloud, size: 19, color: colors.textTertiary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.remoteCurrentServer, style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary)),
+                const SizedBox(height: 2),
+                Text(
+                  server,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.mono(size: 12.5, color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('remote-pair-change-server'),
+            onPressed: () => unawaited(_changeServer(context, ref)),
+            child: Text(l10n.remoteChangeServer),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -540,6 +600,7 @@ class _FailedStep extends ConsumerWidget {
     final colors = DshColors.of(context);
     final notifier = ref.read(remotePairingProvider.notifier);
     final otherServer = error.kind == RelayPairingErrorKind.otherServer && error.server != null;
+    final code = _pairingErrorCode(error.detail);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -562,9 +623,18 @@ class _FailedStep extends ConsumerWidget {
                   height: 1.5,
                 ),
               ),
+              if (code != null) ...[
+                const SizedBox(height: 10),
+                SelectableText(
+                  l10n.remotePairErrorCode(code),
+                  style: AppType.mono(size: 11.5, color: colors.textTertiary),
+                ),
+              ],
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        const _PairingServerCard(),
         const SizedBox(height: 16),
         if (otherServer) ...[
           FilledButton(
@@ -578,6 +648,11 @@ class _FailedStep extends ConsumerWidget {
       ],
     );
   }
+}
+
+String? _pairingErrorCode(String? detail) {
+  if (detail == null) return null;
+  return RegExp(r'^[A-Z][A-Z0-9_]{2,79}').firstMatch(detail)?.group(0);
 }
 
 // ── The camera ──────────────────────────────────────────────────────────────

@@ -8,20 +8,22 @@ import '../common/sheet_title_bar.dart';
 import '../theme/theme.dart';
 
 /// Select a self-hosted DSH Remote server or sign in with email and password.
-/// Returns true only after password sign-in, not after selecting a server.
-Future<bool?> showSelfHostedLogin(BuildContext context, {String? initialServer}) {
+/// Returns non-null after the server was selected or password sign-in finished;
+/// null means the sheet was dismissed without changing anything.
+Future<bool?> showSelfHostedLogin(BuildContext context, {String? initialServer, String? title}) {
   return showAppSheet<bool>(
     context,
     dismissal: SheetDismissal.button,
     isScrollControlled: true,
-    builder: (_) => SelfHostedLoginSheet(initialServer: initialServer),
+    builder: (_) => SelfHostedLoginSheet(initialServer: initialServer, title: title),
   );
 }
 
 class SelfHostedLoginSheet extends ConsumerStatefulWidget {
-  const SelfHostedLoginSheet({super.key, this.initialServer});
+  const SelfHostedLoginSheet({super.key, this.initialServer, this.title});
 
   final String? initialServer;
+  final String? title;
 
   @override
   ConsumerState<SelfHostedLoginSheet> createState() => _SelfHostedLoginSheetState();
@@ -60,7 +62,7 @@ class _SelfHostedLoginSheetState extends ConsumerState<SelfHostedLoginSheet> {
       } else {
         await server.useServer(_server.text);
       }
-      if (mounted) Navigator.of(context).pop(withPassword);
+      if (mounted) Navigator.of(context).pop(true);
     } on HostLinkError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
@@ -86,7 +88,7 @@ class _SelfHostedLoginSheetState extends ConsumerState<SelfHostedLoginSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SheetTitleBar(l10n.remoteSelfHostedServer),
+              SheetTitleBar(widget.title ?? l10n.remoteSelfHostedServer),
               Padding(
                 padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 16),
                 child: Text(
@@ -147,7 +149,7 @@ class _SelfHostedLoginSheetState extends ConsumerState<SelfHostedLoginSheet> {
                             : () async {
                                 final navigator = Navigator.of(context);
                                 await ref.read(relayServerProvider.notifier).useDefault();
-                                navigator.pop();
+                                navigator.pop(false);
                               },
                         child: Text(l10n.remoteRestoreServer),
                       ),

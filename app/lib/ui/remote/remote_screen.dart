@@ -25,6 +25,7 @@ import 'collaboration_card.dart';
 import 'link_progress.dart';
 import 'network_details_sheet.dart';
 import 'pairing_page.dart';
+import 'relay_login_sheet.dart' show showSelfHostedLogin;
 import 'ssh_host_form.dart';
 import 'session_backup_page.dart';
 
@@ -157,6 +158,20 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
         SettingsSection(
           title: l10n.remoteConnectionSettings,
           children: [
+            SettingsTile(
+              key: const ValueKey('remote-change-server'),
+              icon: AppIcons.cloud,
+              tinted: false,
+              title: l10n.remoteChangeServer,
+              subtitle: ref.watch(relayServerProvider) ?? defaultRelayServer,
+              onTap: () async {
+                await showSelfHostedLogin(
+                  context,
+                  initialServer: ref.read(relayServerProvider) ?? defaultRelayServer,
+                  title: l10n.remoteChangeServer,
+                );
+              },
+            ),
             // Only meaningful once there is a host to come back to.
             if (signedIn)
               SettingsSwitchTile(

@@ -223,6 +223,50 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the scan page shows the current Server and a switch entry', (tester) async {
+      usePhoneView(tester);
+      await tester.pumpWidget(app(_Backend()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('当前 Remote 服务器'), findsOneWidget);
+      expect(find.text('https://chat.huacemedia.com/remote'), findsOneWidget);
+      expect(find.byKey(const ValueKey('remote-pair-change-server')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the switch entry changes the Server used by the next scan', (tester) async {
+      usePhoneView(tester);
+      await tester.pumpWidget(app(_Backend()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('remote-pair-change-server')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'https://relay.example.com');
+      await tester.tap(find.text('使用此服务器'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('https://relay.example.com'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a failed scan keeps the Server switch visible and shows its error code', (tester) async {
+      usePhoneView(tester);
+      final backend = _Backend()
+        ..resolveError = const RelayPairingError(
+          RelayPairingErrorKind.invalidCode,
+          'invalid code',
+          detail: 'PAIRING_SCAN_INVALID: This is not a pairing code.',
+        );
+      await tester.pumpWidget(app(backend));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('stand-in camera'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('错误代码：PAIRING_SCAN_INVALID'), findsOneWidget);
+      expect(find.byKey(const ValueKey('remote-pair-change-server')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('confirm shows the computer and its whole fingerprint, then the code digit by digit', (tester) async {
       usePhoneView(tester);
       final semantics = tester.ensureSemantics();
@@ -277,12 +321,14 @@ void main() {
           RelayPairingErrorKind.otherServer,
           'other',
           server: 'https://relay.example.com',
+          detail: 'PAIRING_SERVER_MISMATCH: The session belongs to another Server.',
         );
       await tester.pumpWidget(app(backend));
       await tester.pumpAndSettle();
       await tester.tap(find.text('stand-in camera'));
       await tester.pumpAndSettle();
       expect(find.textContaining('https://relay.example.com'), findsOneWidget);
+      expect(find.text('错误代码：PAIRING_SERVER_MISMATCH'), findsOneWidget);
       expect(find.text('切换服务器并继续'), findsOneWidget);
       expect(find.text('重新扫码'), findsOneWidget);
       expect(tester.takeException(), isNull);

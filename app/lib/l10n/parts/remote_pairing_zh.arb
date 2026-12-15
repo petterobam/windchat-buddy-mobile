@@ -20,6 +20,8 @@
   "remotePairConfirmTitle": "要连接这台电脑吗？",
   "remotePairComputer": "电脑",
   "remotePairServer": "服务器",
+  "remoteCurrentServer": "当前 Remote 服务器",
+  "remoteChangeServer": "切换服务器",
   "remotePairFingerprint": "电脑指纹",
   "remotePairFingerprintHint": "和电脑 Remote 插件上显示的指纹核对一致再继续。",
   "remotePairConfirm": "确认是这台电脑，开始配对",
@@ -64,6 +66,14 @@
     }
   },
   "remotePairSwitchServer": "切换服务器并继续",
+  "remotePairErrorCode": "错误代码：{code}",
+  "@remotePairErrorCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "remotePairScanAgain": "重新扫码",
   "remotePairErrInvalidCode": "这不是 有风 Buddy 的配对二维码",
   "remotePairErrOtherServer": "这个二维码来自另一个 Remote 服务器",

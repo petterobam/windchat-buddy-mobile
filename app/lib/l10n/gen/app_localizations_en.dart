@@ -20201,6 +20201,12 @@ class L10nEn extends L10n {
   String get remotePairServer => 'Server';
 
   @override
+  String get remoteCurrentServer => 'Current Remote server';
+
+  @override
+  String get remoteChangeServer => 'Change server';
+
+  @override
   String get remotePairFingerprint => 'Computer fingerprint';
 
   @override
@@ -20258,6 +20264,11 @@ class L10nEn extends L10n {
 
   @override
   String get remotePairSwitchServer => 'Switch server and continue';
+
+  @override
+  String remotePairErrorCode(String code) {
+    return 'Error code: $code';
+  }
 
   @override
   String get remotePairScanAgain => 'Scan again';

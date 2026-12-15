@@ -19153,6 +19153,12 @@ class L10nZh extends L10n {
   String get remotePairServer => '服务器';
 
   @override
+  String get remoteCurrentServer => '当前 Remote 服务器';
+
+  @override
+  String get remoteChangeServer => '切换服务器';
+
+  @override
   String get remotePairFingerprint => '电脑指纹';
 
   @override
@@ -19207,6 +19213,11 @@ class L10nZh extends L10n {
 
   @override
   String get remotePairSwitchServer => '切换服务器并继续';
+
+  @override
+  String remotePairErrorCode(String code) {
+    return '错误代码：$code';
+  }
 
   @override
   String get remotePairScanAgain => '重新扫码';

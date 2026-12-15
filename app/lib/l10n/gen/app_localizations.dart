@@ -35184,6 +35184,18 @@ abstract class L10n {
   /// **'服务器'**
   String get remotePairServer;
 
+  /// No description provided for @remoteCurrentServer.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前 Remote 服务器'**
+  String get remoteCurrentServer;
+
+  /// No description provided for @remoteChangeServer.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换服务器'**
+  String get remoteChangeServer;
+
   /// No description provided for @remotePairFingerprint.
   ///
   /// In zh, this message translates to:
@@ -35279,6 +35291,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'切换服务器并继续'**
   String get remotePairSwitchServer;
+
+  /// No description provided for @remotePairErrorCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'错误代码：{code}'**
+  String remotePairErrorCode(String code);
 
   /// No description provided for @remotePairScanAgain.
   ///
