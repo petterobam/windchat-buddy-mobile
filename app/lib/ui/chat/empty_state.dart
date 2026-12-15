@@ -35,37 +35,39 @@ class ChatSuggestion {
   String get label =>
       _label ??
       switch (_defaultIndex) {
-        0 => appL10n.viewSuggestWorkspace,
-        1 => appL10n.viewSuggestWordCount,
-        2 => appL10n.viewSuggestNode,
-        _ => appL10n.viewSuggestGit,
+        0 => appL10n.viewSuggestMinutes,
+        1 => appL10n.viewSuggestReport,
+        2 => appL10n.viewSuggestDeck,
+        _ => appL10n.viewSuggestSheet,
       };
 
   /// One line under the title: what the suggestion will do.
   String? get detail => _defaultIndex == null
       ? _detail
       : switch (_defaultIndex) {
-          0 => appL10n.viewSuggestWorkspaceHint,
-          1 => appL10n.viewSuggestWordCountHint,
-          2 => appL10n.viewSuggestNodeHint,
-          _ => appL10n.viewSuggestGitHint,
+          0 => appL10n.viewSuggestMinutesHint,
+          1 => appL10n.viewSuggestReportHint,
+          2 => appL10n.viewSuggestDeckHint,
+          _ => appL10n.viewSuggestSheetHint,
         };
 
   String get prompt =>
       _prompt ??
       switch (_defaultIndex) {
-        0 => appL10n.viewSuggestWorkspacePrompt,
-        1 => appL10n.viewSuggestWordCountPrompt,
-        2 => appL10n.viewSuggestNodePrompt,
-        _ => appL10n.viewSuggestGitPrompt,
+        0 => appL10n.viewSuggestMinutesPrompt,
+        1 => appL10n.viewSuggestReportPrompt,
+        2 => appL10n.viewSuggestDeckPrompt,
+        _ => appL10n.viewSuggestSheetPrompt,
       };
 }
 
+/// 新对话的四个起点:都是日常办公的事(会议纪要、周报、汇报 PPT、表格数据),
+/// 点一下只把这句话填进输入条,不替用户发出去。
 const defaultSuggestions = <ChatSuggestion>[
-  ChatSuggestion._default(AppIcons.folderOpen, 0, SuggestionTint.teal),
-  ChatSuggestion._default(AppIcons.code, 1, SuggestionTint.violet),
-  ChatSuggestion._default(AppIcons.terminal, 2, SuggestionTint.amber),
-  ChatSuggestion._default(AppIcons.tip, 3, SuggestionTint.blue),
+  ChatSuggestion._default(AppIcons.summary, 0, SuggestionTint.teal),
+  ChatSuggestion._default(AppIcons.edit, 1, SuggestionTint.violet),
+  ChatSuggestion._default(AppIcons.slides, 2, SuggestionTint.amber),
+  ChatSuggestion._default(AppIcons.spreadsheet, 3, SuggestionTint.blue),
 ];
 
 /// Tips about using DSH Go, one at a time under the suggestions. Each names
@@ -135,10 +137,10 @@ String greetingFor(DateTime now) {
 ///         ( ▢ 在「dsh-app」中 ⌄ )        ← 断线时这里换成主色「重新连接」
 ///      ( ⚒ 标准模式 ⌄ ) ( ⛨ 完全权限 ⌄ )
 ///
-///   ┌ ▣ 看看工作区   ┐ ┌ ▣ 写个小脚本    ┐
-///   └ 列出文件和项目 ┘ └ 统计词频并跑一次 ┘
-///   ┌ ▣ 新建项目     ┐ ┌ ▣ 讲讲 Git      ┐
-///   └ Node.js + TS   ┘ └ rebase 和 merge ┘
+///   ┌ ▣ 整理会议纪要 ┐ ┌ ▣ 写一份周报   ┐
+///   └ 议题、结论、待办 ┘ └ 完成、问题和计划 ┘
+///   ┌ ▣ 做汇报 PPT  ┐ ┌ ▣ 表格数据整理 ┐
+///   └ 先出目录和要点 ┘ └ 汇总、环比、图表 ┘
 ///    💡 输入 @ 可以引用工作区里的文件…   3/12 ›
 /// ```
 ///

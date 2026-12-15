@@ -29257,44 +29257,44 @@ class L10nEn extends L10n {
   String get viewUiMultiple => 'Select multiple';
 
   @override
-  String get viewSuggestWorkspace => 'Explore workspace';
+  String get viewSuggestMinutes => 'Meeting notes';
 
   @override
-  String get viewSuggestWorkspacePrompt =>
-      'Check what files and projects are in the workspace and give me a brief overview.';
+  String get viewSuggestMinutesPrompt =>
+      'I am pasting my meeting notes; turn them into minutes with the agenda, the decisions and the action items (owner and due date for each). Output as Markdown.';
 
   @override
-  String get viewSuggestWordCount => 'Write a script';
+  String get viewSuggestReport => 'Weekly report';
 
   @override
-  String get viewSuggestWordCountPrompt =>
-      'Write a Python script that finds the 20 most frequent words in a text file, then run it and show me the results.';
+  String get viewSuggestReportPrompt =>
+      'I will tell you what I did this week; turn it into a weekly report covering what got done, what is blocking and next week\'s plan. Output as Markdown.';
 
   @override
-  String get viewSuggestNode => 'New project';
+  String get viewSuggestDeck => 'Build a deck';
 
   @override
-  String get viewSuggestNodePrompt =>
-      'Create a Node.js project in the workspace with TypeScript and a minimal unit test.';
+  String get viewSuggestDeckPrompt =>
+      'Turn the material I need to report into a presentation: give me the outline and the key points per slide first, then generate the file once I confirm. Here it is:';
 
   @override
-  String get viewSuggestGit => 'Explain Git';
+  String get viewSuggestSheet => 'Table summary';
 
   @override
-  String get viewSuggestGitPrompt =>
-      'Use a concrete example to explain the difference between git rebase and git merge, and when to use each.';
+  String get viewSuggestSheetPrompt =>
+      'I will send you the data; turn it into a table, work out the totals and the period-over-period change, draw one suitable chart and give me three takeaways.';
 
   @override
-  String get viewSuggestWorkspaceHint => 'List files and projects';
+  String get viewSuggestMinutesHint => 'Decisions and to-dos';
 
   @override
-  String get viewSuggestWordCountHint => 'Count words, then run it';
+  String get viewSuggestReportHint => 'Done, issues, next week';
 
   @override
-  String get viewSuggestNodeHint => 'Node.js with tests';
+  String get viewSuggestDeckHint => 'Outline, then slides';
 
   @override
-  String get viewSuggestGitHint => 'Rebase or merge?';
+  String get viewSuggestSheetHint => 'Totals, change, chart';
 
   @override
   String get viewTipNext => 'Next tip';

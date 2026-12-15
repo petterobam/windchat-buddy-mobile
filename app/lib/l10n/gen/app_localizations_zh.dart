@@ -27700,40 +27700,40 @@ class L10nZh extends L10n {
   String get viewUiMultiple => '可多选';
 
   @override
-  String get viewSuggestWorkspace => '看看工作区';
+  String get viewSuggestMinutes => '整理会议纪要';
 
   @override
-  String get viewSuggestWorkspacePrompt => '看看工作区里现在有哪些文件和项目，简单介绍一下。';
+  String get viewSuggestMinutesPrompt => '我把一段会议记录发给你，帮我整理成一份会议纪要：议题、结论、待办事项（每项写清责任人和时间）。用 Markdown 输出。';
 
   @override
-  String get viewSuggestWordCount => '写个小脚本';
+  String get viewSuggestReport => '写一份周报';
 
   @override
-  String get viewSuggestWordCountPrompt => '写一个 Python 脚本：统计一个文本文件里出现最多的 20 个词，并运行一次给我看结果。';
+  String get viewSuggestReportPrompt => '我来说说这周做了什么，帮我整理成一份周报：本周完成、遇到的问题、下周计划。用 Markdown 输出。';
 
   @override
-  String get viewSuggestNode => '新建项目';
+  String get viewSuggestDeck => '做汇报 PPT';
 
   @override
-  String get viewSuggestNodePrompt => '在工作区新建一个 Node.js 项目，配好 TypeScript 和一个最小的单元测试。';
+  String get viewSuggestDeckPrompt => '把我要汇报的内容做成一份 PPT：先给我目录和每页要点，我确认后再生成文件。内容是：';
 
   @override
-  String get viewSuggestGit => '讲讲 Git';
+  String get viewSuggestSheet => '表格数据整理';
 
   @override
-  String get viewSuggestGitPrompt => '用一个具体例子解释 git rebase 和 git merge 的区别，各自什么时候用。';
+  String get viewSuggestSheetPrompt => '我把数据发给你，帮我整理成表格，算出合计和环比，再画一张合适的图表，并给出三条结论。';
 
   @override
-  String get viewSuggestWorkspaceHint => '列出文件和项目';
+  String get viewSuggestMinutesHint => '议题、结论、待办';
 
   @override
-  String get viewSuggestWordCountHint => '统计词频并跑一次';
+  String get viewSuggestReportHint => '完成、问题和计划';
 
   @override
-  String get viewSuggestNodeHint => 'Node.js 带测试';
+  String get viewSuggestDeckHint => '先出目录和要点';
 
   @override
-  String get viewSuggestGitHint => 'rebase 和 merge';
+  String get viewSuggestSheetHint => '汇总、环比、图表';
 
   @override
   String get viewTipNext => '下一条小技巧';
