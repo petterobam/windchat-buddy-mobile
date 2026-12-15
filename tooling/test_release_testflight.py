@@ -92,7 +92,8 @@ class ReleaseTestFlightContract(unittest.TestCase):
             '--bump) BUMP=1',
             '--build-number "$BUILD_NUMBER" --dry-run',
             'commit --only',
-            'git -C "$ROOT" push',
+            'git -C "$ROOT" tag -a',
+            'git -C "$ROOT" push --atomic',
             'chore(release): mobile',
             'PUSH_STATUS="pushed"',
         ):

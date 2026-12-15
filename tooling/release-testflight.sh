@@ -71,6 +71,7 @@ BUMP_BACKUP=""
 BUMP_JSON=""
 OLD_VERSION=""
 RELEASE_COMMIT=""
+RELEASE_TAG=""
 PUSH_STATUS="not-requested"
 IPA_TMP=""
 
@@ -99,7 +100,7 @@ Options:
   --build-number N        Unique CFBundleVersion; default: time-based build number
   --output-root DIR       Artifact root; default: dist/testflight
   --flutter PATH          Flutter executable; default: PATH or ~/tools/flutter
-  --bump                  Increment patch version, commit pubspec.yaml, and push after success
+  --bump                  Increment patch version, commit pubspec.yaml, tag it, and push after success
   --check                 Run preflight and local-mode guards only
   --build-only            Build and verify the IPA, but do not upload
   --require-clean         Fail when git status is not clean
@@ -118,7 +119,8 @@ The script loads .env from the repository root before reading these variables.
 Set RELEASE_TESTFLIGHT_ENV_FILE to use a different local env file.
 
 --bump cannot be combined with --version. It changes only app/pubspec.yaml,
-commits that file after a successful build/upload, and fails without rewriting
+commits that file after a successful build/upload, creates the matching vX.Y.Z
+tag, and atomically pushes the release branch and tag. It fails without rewriting
 history if the push is rejected.
 
 The script never prints credentials. It waits only until the new build is VALID,
@@ -371,9 +373,9 @@ write_ledger() {
     "$SHA256" "$SIZE" "$COMMIT" "$BRANCH" "$DIRTY" "$BUILT_AT" "$upload_state" \
     "$(xcodebuild -version | tr '\n' ' ')" "$(xcrun --sdk iphoneos --show-sdk-version)" \
     "$PROCESSING_STATE" "$BETA_GROUP_ID" "$BETA_GROUP_NAME" "$GROUP_ASSIGNED" \
-    "$BUMP" "$OLD_VERSION" "$BUMP_COMMITTED" "$RELEASE_COMMIT" "$PUSH_STATUS" <<'PY'
+    "$BUMP" "$OLD_VERSION" "$BUMP_COMMITTED" "$RELEASE_COMMIT" "$RELEASE_TAG" "$PUSH_STATUS" <<'PY'
 import json, pathlib, sys
-out, version, build, bundle, ipa, sha, size, commit, branch, dirty, built_at, upload, xcode, sdk, processing, group_id, group_name, group_assigned, bump, old_version, bump_committed, release_commit, push_status = sys.argv[1:]
+out, version, build, bundle, ipa, sha, size, commit, branch, dirty, built_at, upload, xcode, sdk, processing, group_id, group_name, group_assigned, bump, old_version, bump_committed, release_commit, release_tag, push_status = sys.argv[1:]
 data = {
     'schema': 1,
     'platform': 'iOS',
@@ -403,6 +405,7 @@ data = {
         'new_version': version,
         'committed': bump_committed == '1',
         'commit': release_commit or None,
+        'tag': release_tag or None,
         'push': push_status,
     },
     'validation_log': str(pathlib.Path(out).parent / 'altool-validate.log'),
@@ -415,7 +418,16 @@ PY
 
 commit_release_version() {
   local success_state="$1"
+  local branch upstream remote merge tag
   (( BUMP )) || return 0
+
+  branch="$(git -C "$ROOT" branch --show-current)"
+  upstream="$(git -C "$ROOT" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+  [[ -n "$branch" && -n "$upstream" ]] || die "--bump requires a checked-out branch with an upstream."
+  remote="${upstream%%/*}"
+  merge="$(git -C "$ROOT" config --get "branch.$branch.merge")"
+  [[ -n "$remote" && -n "$merge" ]] || die "cannot resolve the upstream branch for $branch."
+
   note "Committing version bump $OLD_VERSION -> $VERSION+$BUILD_NUMBER"
   git --no-pager -C "$ROOT" diff --check -- app/pubspec.yaml
   if ! git -C "$ROOT" commit --only -m "chore(release): mobile $VERSION+$BUILD_NUMBER" -- app/pubspec.yaml; then
@@ -425,11 +437,24 @@ commit_release_version() {
   BUMP_COMMITTED=1
   COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
   RELEASE_COMMIT="$COMMIT"
-  note "Pushing release commit"
-  if ! git -C "$ROOT" push; then
+
+  tag="v$VERSION"
+  if git -C "$ROOT" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    write_ledger "${success_state}-tag-exists"
+    die "release tag $tag already exists; refusing to move or overwrite it"
+  fi
+  note "Tagging release $tag"
+  if ! git -C "$ROOT" tag -a "$tag" -m "Mobile release $VERSION+$BUILD_NUMBER"; then
+    write_ledger "${success_state}-tag-failed"
+    die "build succeeded and the version commit is local, but creating tag $tag failed"
+  fi
+  RELEASE_TAG="$tag"
+
+  note "Atomically pushing release commit and tag to $remote/$branch"
+  if ! git -C "$ROOT" push --atomic "$remote" "HEAD:$merge" "refs/tags/$tag"; then
     PUSH_STATUS="failed"
     write_ledger "${success_state}-push-failed"
-    die "build succeeded and the version commit is local, but git push failed"
+    die "build succeeded; commit and tag are local, but the atomic push failed"
   fi
   PUSH_STATUS="pushed"
 }
@@ -442,7 +467,7 @@ if (( BUILD_ONLY )); then
   commit_release_version "built"
   note "Build complete (upload intentionally skipped)"
   printf 'IPA: %s\nSHA-256: %s\nLedger: %s\n' "$IPA" "$SHA256" "$RELEASE_DIR/release.json"
-  if (( BUMP )); then printf 'Release commit: %s (pushed)\n' "$RELEASE_COMMIT"; fi
+  if (( BUMP )); then printf 'Release commit: %s\nRelease tag: %s (pushed)\n' "$RELEASE_COMMIT" "$RELEASE_TAG"; fi
   exit 0
 fi
 
@@ -484,6 +509,6 @@ write_ledger "uploaded-and-grouped"
 printf '\nTestFlight upload accepted and added to the test group.\n'
 printf 'Version: %s\nBuild: %s\nBundle: %s\n' "$VERSION" "$BUILD_NUMBER" "$BUNDLE_ID"
 printf 'TestFlight group: %s (%s)\n' "$BETA_GROUP_NAME" "$BETA_GROUP_ID"
-if (( BUMP )); then printf 'Version bump: %s -> %s (%s, pushed)\n' "$OLD_VERSION" "$VERSION" "$RELEASE_COMMIT"; fi
+if (( BUMP )); then printf 'Version bump: %s -> %s (%s, pushed)\nRelease tag: %s (pushed)\n' "$OLD_VERSION" "$VERSION" "$RELEASE_COMMIT" "$RELEASE_TAG"; fi
 printf 'IPA: %s\nSHA-256: %s\nLedger: %s\n' "$IPA" "$SHA256" "$RELEASE_DIR/release.json"
 printf 'Build state: VALID. Group assignment verified; tester invitations may process asynchronously.\n'

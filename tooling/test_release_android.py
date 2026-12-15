@@ -62,7 +62,8 @@ class ReleaseAndroidContract(unittest.TestCase):
             '--build-number "$BUILD_NUMBER" --dry-run',
             'bump_mobile_version.py',
             'commit --only',
-            'git -C "$ROOT" push',
+            'git -C "$ROOT" tag -a',
+            'git -C "$ROOT" push --atomic',
             'chore(release): mobile',
             "'version_bump':",
         ):
