@@ -133,6 +133,28 @@ void main() {
     );
 
     expect(windChatManagedProviderProfile(access), isNull);
+    expect(access.hasLocalManagedModels, isFalse);
+  });
+
+  test('prepared access survives a local RPC failure for reconnect replay', () {
+    const failed = MobileModelAccessState(
+      phase: MobileModelPhase.failed,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+      error: '华策模型已同步，但本机模型配置失败，请重试',
+    );
+
+    expect(failed.ready, isFalse);
+    expect(failed.canConfigureLocal, isFalse);
+    expect(failed.hasLocalManagedModels, isTrue);
+
+    final recovered = failed.copyWith(phase: MobileModelPhase.ready, clearError: true);
+    expect(recovered.phase, MobileModelPhase.ready);
+    expect(recovered.credential, failed.credential);
+    expect(recovered.models.single.id, 'deepseek-v4-flash');
+    expect(recovered.error, isNull);
   });
 
   test('the managed default is first-use only and never overwrites a user choice', () {

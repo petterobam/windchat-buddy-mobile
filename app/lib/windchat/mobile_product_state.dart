@@ -479,7 +479,23 @@ class MobileModelAccessState {
   bool get hasVideoModels => videoModels.isNotEmpty;
   bool get hasSearch => ready && searchEndpoint.isNotEmpty;
   bool get syncing => phase == MobileModelPhase.syncing;
-  bool get canConfigureLocal => ready && credential.isNotEmpty && proxyBaseUrl.isNotEmpty && models.isNotEmpty;
+  bool get hasLocalManagedModels => credential.isNotEmpty && proxyBaseUrl.isNotEmpty && models.isNotEmpty;
+  bool get canConfigureLocal => ready && hasLocalManagedModels;
+
+  MobileModelAccessState copyWith({MobileModelPhase? phase, String? error, bool clearError = false}) =>
+      MobileModelAccessState(
+        phase: phase ?? this.phase,
+        models: models,
+        selectedModel: selectedModel,
+        credential: credential,
+        credentialExpiresAt: credentialExpiresAt,
+        proxyBaseUrl: proxyBaseUrl,
+        imageModels: imageModels,
+        videoModels: videoModels,
+        searchEndpoint: searchEndpoint,
+        maasSearchEndpoint: maasSearchEndpoint,
+        error: clearError ? null : error ?? this.error,
+      );
 }
 
 enum MobileModelPhase { idle, syncing, ready, failed }
@@ -771,21 +787,7 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
     } catch (_) {
       final current = state.value;
       if (ref.mounted && current != null) {
-        state = AsyncData(
-          MobileModelAccessState(
-            phase: MobileModelPhase.failed,
-            models: current.models,
-            selectedModel: current.selectedModel,
-            credential: current.credential,
-            credentialExpiresAt: current.credentialExpiresAt,
-            proxyBaseUrl: current.proxyBaseUrl,
-            imageModels: current.imageModels,
-            videoModels: current.videoModels,
-            searchEndpoint: current.searchEndpoint,
-            maasSearchEndpoint: current.maasSearchEndpoint,
-            error: '华策模型已同步，但本机模型配置失败，请重试',
-          ),
-        );
+        state = AsyncData(current.copyWith(phase: MobileModelPhase.failed, error: '华策模型已同步，但本机模型配置失败，请重试'));
       }
     } finally {
       _applyingLocal = false;
@@ -794,7 +796,10 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
 
   Future<void> _applyOnce(HostConnection? connection) async {
     final access = state.value;
-    if (access == null || !access.canConfigureLocal) return;
+    // A local RPC failure keeps the prepared credential and models in the
+    // failed state. Reapply them when a restarted local engine connects; the
+    // account can stay signed in even though the previous RPC was interrupted.
+    if (access == null || !access.hasLocalManagedModels) return;
     final conn = connection ?? ref.read(localConnectionProvider).value;
     if (conn == null || !conn.isLocal) return;
     final client = conn.client;
@@ -808,6 +813,10 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       writeSettings: (ns, ops, revision) => client.mutateSettings(ns, ops, expectedRevision: revision),
       windChatAccessToken: windChatAccessToken,
     );
+    final current = state.value;
+    if (ref.mounted && current?.phase == MobileModelPhase.failed) {
+      state = AsyncData(current!.copyWith(phase: MobileModelPhase.ready, clearError: true));
+    }
     unawaited(_ensureBuiltinGeneration(client));
   }
 
