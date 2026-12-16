@@ -491,6 +491,7 @@ if ! xcrun altool --upload-package "$IPA" "${ALT_AUTH[@]}" --output-format json 
 fi
 
 PROCESSING_STATE="processing"
+commit_release_version "uploaded"
 write_ledger "uploaded"
 
 note "Waiting for build $BUILD_NUMBER and adding TestFlight group '$BETA_GROUP_NAME'"
@@ -506,11 +507,10 @@ if ! "$PYTHON" -B "$ROOT/tooling/appstore_testflight_group.py" \
   --timeout-seconds "$BETA_GROUP_TIMEOUT" \
   --output "$GROUP_RESULT" 2>&1 | tee "$RELEASE_DIR/testflight-group.log"; then
   write_ledger "uploaded-group-failed"
-  die "build uploaded, but TestFlight group assignment failed; see $RELEASE_DIR/testflight-group.log"
+  die "build uploaded and version metadata persisted, but TestFlight group assignment failed; see $RELEASE_DIR/testflight-group.log"
 fi
 PROCESSING_STATE="VALID"
 GROUP_ASSIGNED=true
-commit_release_version "uploaded-and-grouped"
 write_ledger "uploaded-and-grouped"
 
 printf '\nTestFlight upload accepted and added to the test group.\n'

@@ -84,6 +84,15 @@ class ReleaseTestFlightContract(unittest.TestCase):
         ):
             self.assertIn(required, self.source)
 
+
+    def test_group_wait_is_the_last_remote_operation_after_version_push(self):
+        upload = self.source.index('note "Uploading to TestFlight"')
+        commit = self.source.index('commit_release_version "uploaded"')
+        wait = self.source.index('note "Waiting for build $BUILD_NUMBER and adding TestFlight group')
+        self.assertLess(upload, commit)
+        self.assertLess(commit, wait)
+        self.assertNotIn('commit_release_version "uploaded-and-grouped"', self.source)
+
     def test_release_never_opens_a_git_or_terminal_pager(self):
         for required in ('export PAGER=cat', 'export GIT_PAGER=cat', 'git --no-pager -C "$ROOT" diff --check'):
             self.assertIn(required, self.source)
