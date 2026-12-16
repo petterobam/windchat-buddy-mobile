@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../diagnostics/app_error_log.dart';
 import '../secrets/secure_storage.dart';
 import '../state/app_info.dart';
 import '../state/connection_state.dart';
@@ -308,7 +309,7 @@ class MobileProductApi {
           for (final item in rawModels)
             if (item is Map)
               MobileModelInfo(
-                id: item['id']?.toString() ?? '',
+                id: item['id']?.toString().trim() ?? '',
                 name: item['name']?.toString() ?? item['id']?.toString() ?? '',
                 modelType: item['model_type']?.toString().toLowerCase() ?? '',
                 endpointTypes: _stringList(item['supported_endpoint_types']),
@@ -507,23 +508,144 @@ ProviderProfile? windChatManagedProviderProfile(MobileModelAccessState state) {
   if (!state.canConfigureLocal) return null;
   final baseUrl = state.proxyBaseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
   if (baseUrl.isEmpty) return null;
+  final seen = <String>{};
+  final models = <ProviderModelSpec>[];
+  for (final model in state.models) {
+    final id = model.id.trim();
+    if (id.isEmpty || !seen.add(id)) continue;
+    final name = model.name.trim();
+    models.add(
+      ProviderModelSpec(
+        id: id,
+        name: name.isEmpty || name == id ? null : name,
+        input: _windChatDefaultInput,
+        extra: const {'reasoningEfforts': _windChatReasoningEfforts},
+      ),
+    );
+  }
+  if (models.isEmpty) return null;
   return ProviderProfile(
     route: windChatManagedProviderRoute,
     displayName: _windChatManagedDisplayName,
     api: ProviderApi.openaiCompletions.wire,
     baseUrl: baseUrl,
     apiKeyEnv: windChatManagedKeyRef,
-    models: [
-      for (final model in state.models)
-        ProviderModelSpec(
-          id: model.id,
-          name: model.name == model.id ? null : model.name,
-          input: _windChatDefaultInput,
-          extra: const {'reasoningEfforts': _windChatReasoningEfforts},
-        ),
-    ],
+    models: models,
     defaultInput: _windChatDefaultInput,
   );
+}
+
+/// A route the installed Host can always validate, used when a richer catalog
+/// supplied by the server contains a model entry this runtime rejects.
+ProviderProfile? _minimalManagedProviderProfile(MobileModelAccessState state) {
+  final full = windChatManagedProviderProfile(state);
+  if (full == null) return null;
+  final selected = state.selectedModel?.trim();
+  final model = full.models.where((item) => item.id == selected).firstOrNull ?? full.models.firstOrNull;
+  if (model == null) return null;
+  return ProviderProfile(
+    route: full.route,
+    displayName: full.displayName,
+    api: full.api,
+    baseUrl: full.baseUrl,
+    apiKeyEnv: full.apiKeyEnv,
+    models: [
+      ProviderModelSpec(id: model.id, input: const ['text']),
+    ],
+    defaultInput: const ['text'],
+  );
+}
+
+bool _isManagedProviderValidationFailure(Object error) =>
+    error is DshRemoteException &&
+    (error.message.contains('llm-pi-ai') ||
+        error.code.startsWith('settings/') ||
+        error.code == 'gateway/arguments-invalid' ||
+        error.code == 'gateway/bad-request');
+
+Future<T> _retryManagedLocal<T>(Future<T> Function() operation, {int attempts = 3}) async {
+  Object? lastError;
+  StackTrace? lastStack;
+  for (var attempt = 0; attempt < attempts; attempt++) {
+    try {
+      return await operation();
+    } on Object catch (error, stack) {
+      final transient = switch (error) {
+        DshTransportException() || DshCarrierLostException() => true,
+        DshHttpException(:final statusCode) => statusCode >= 500,
+        DshRemoteException(code: 'gateway/internal') => true,
+        _ => false,
+      };
+      if (!transient) rethrow;
+      lastError = error;
+      lastStack = stack;
+    }
+    if (attempt + 1 < attempts) {
+      await Future<void>.delayed(Duration(milliseconds: 150 * (attempt + 1)));
+    }
+  }
+  Error.throwWithStackTrace(lastError!, lastStack!);
+}
+
+Future<void> _saveManagedProvider({
+  required MobileModelAccessState access,
+  required ProviderProfile profile,
+  required ProviderSettings? providers,
+  required Future<ProviderSettings> Function(ProviderProfile profile) saveProvider,
+}) async {
+  final existing = providers?.byRoute(windChatManagedProviderRoute);
+  if (existing != null && _managedProfileFingerprint(existing) == _managedProfileFingerprint(profile)) return;
+  try {
+    await _retryManagedLocal(() => saveProvider(profile));
+  } on Object catch (error) {
+    final minimal = _minimalManagedProviderProfile(access);
+    if (minimal == null || !_isManagedProviderValidationFailure(error)) rethrow;
+    await _retryManagedLocal(() => saveProvider(minimal));
+  }
+}
+
+Future<void> _storeManagedCredential(
+  Future<void> Function(String key, String ref) storeKey,
+  String key,
+  String ref,
+) async {
+  try {
+    await _retryManagedLocal(() => storeKey(key, ref));
+  } on DshRemoteException catch (error) {
+    // The launch environment already owns this reference, so the Host can use
+    // it without receiving another copy. Do not turn that into a model failure.
+    if (error.code != 'credential/rejected') rethrow;
+  }
+}
+
+Future<void> _ensureManagedDefaultModel({
+  required MobileModelAccessState access,
+  required Future<SettingsSection?> Function(String ns) readSettings,
+  required Future<SettingsSection> Function(String ns, List<SettingsOp> ops, int revision) writeSettings,
+}) async {
+  try {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final section = await _retryManagedLocal(() => readSettings(_defaultModelSettingsNs));
+      if (section == null || !section.writable) return;
+      final selected = access.selectedModel?.trim() ?? access.models.firstOrNull?.id.trim();
+      final ops = windChatManagedDefaultOps(section.user, selected);
+      if (ops == null) return;
+      try {
+        await _retryManagedLocal(() => writeSettings(_defaultModelSettingsNs, ops, section.revision));
+        return;
+      } on DshRemoteException catch (error) {
+        // The provider and credential are already installed. A concurrent
+        // session may have changed the remembered default; refresh once and
+        // retry, but never report the whole managed model route as unusable
+        // because only this first-use selection could not be persisted.
+        if (error.code == 'settings/conflict' && attempt == 0) continue;
+        return;
+      }
+    }
+  } catch (_) {
+    // First-use selection is best effort. The provider and model credential
+    // above are the parts that make chat usable and already succeeded.
+  }
 }
 
 /// The default-model write for first use. Once the user layer names both
@@ -552,26 +674,22 @@ Future<void> installWindChatManagedModels({
 }) async {
   final profile = windChatManagedProviderProfile(access);
   if (profile == null) return;
-  final providers = await readProviders();
-  if (providers == null) return;
-  final existing = providers.byRoute(windChatManagedProviderRoute);
-  if (existing == null || _managedProfileFingerprint(existing) != _managedProfileFingerprint(profile)) {
-    await saveProvider(profile);
-  }
-  await storeKey(access.credential, windChatManagedKeyRef);
+  final providers = await _retryManagedLocal(readProviders);
+  await _saveManagedProvider(access: access, profile: profile, providers: providers, saveProvider: saveProvider);
+  await _storeManagedCredential(storeKey, access.credential, windChatManagedKeyRef);
   if (windChatAccessToken != null && windChatAccessToken.isNotEmpty) {
     // Built-in media uploads reference workspace files through Chat's file
     // service. The rotating account token stays in the local Host credential
     // store, just like the short-lived MaaS proxy credential.
-    await storeKey(windChatAccessToken, windChatAccessTokenRef);
+    try {
+      await _storeManagedCredential(storeKey, windChatAccessToken, windChatAccessTokenRef);
+    } catch (_) {
+      // Chat only needs the managed model credential. Media uploads can use
+      // the same account token after the next successful sync.
+    }
   }
 
-  final section = await readSettings(_defaultModelSettingsNs);
-  if (section == null || !section.writable) return;
-  final selected = access.selectedModel ?? access.models.firstOrNull?.id;
-  final ops = windChatManagedDefaultOps(section.user, selected);
-  if (ops == null) return;
-  await writeSettings(_defaultModelSettingsNs, ops, section.revision);
+  await _ensureManagedDefaultModel(access: access, readSettings: readSettings, writeSettings: writeSettings);
 }
 
 /// Ensures the shipped generation bundle is selected in the local profile.
@@ -616,6 +734,8 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
   bool _hooked = false;
   AppLifecycleListener? _lifecycle;
   Timer? _refreshTimer;
+  Timer? _localRetryTimer;
+  var _localRetryAttempts = 0;
 
   @override
   Future<MobileModelAccessState> build() async {
@@ -625,6 +745,8 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       ref.onDispose(() {
         _refreshTimer?.cancel();
         _refreshTimer = null;
+        _localRetryTimer?.cancel();
+        _localRetryTimer = null;
         _lifecycle?.dispose();
         _lifecycle = null;
       });
@@ -643,6 +765,9 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       _userId = null;
       _refreshTimer?.cancel();
       _refreshTimer = null;
+      _localRetryTimer?.cancel();
+      _localRetryTimer = null;
+      _localRetryAttempts = 0;
       if (!auth.isLoading) unawaited(_clearLocalCredential());
       return const MobileModelAccessState();
     }
@@ -694,6 +819,9 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
         maasSearchEndpoint: prepared.maasSearchEndpoint,
       );
       state = AsyncData(ready);
+      _localRetryAttempts = 0;
+      _localRetryTimer?.cancel();
+      _localRetryTimer = null;
       _scheduleRefresh(prepared.expiresAt);
       if (waitForLocal) {
         await _applyToLocal();
@@ -784,14 +912,36 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
         await _applyOnce(connection);
         connection = null;
       } while (_applyAgain && ref.mounted);
-    } catch (_) {
+      _localRetryAttempts = 0;
+      _localRetryTimer?.cancel();
+      _localRetryTimer = null;
+    } catch (error, stack) {
+      appErrorLog.record(AppErrorSource.session, error, stack);
       final current = state.value;
       if (ref.mounted && current != null) {
         state = AsyncData(current.copyWith(phase: MobileModelPhase.failed, error: '华策模型已同步，但本机模型配置失败，请重试'));
+        _scheduleLocalRetry();
       }
     } finally {
       _applyingLocal = false;
     }
+  }
+
+  /// Replays local provisioning after a transient timeout or settings conflict.
+  /// A new local connection already triggers the same path; this bounded timer
+  /// covers failures on an otherwise healthy connection where no state event
+  /// follows. Persistent configuration errors remain visible after the budget.
+  void _scheduleLocalRetry() {
+    if (_localRetryAttempts >= 2 || !ref.mounted) return;
+    _localRetryTimer?.cancel();
+    final delay = Duration(seconds: _localRetryAttempts == 0 ? 1 : 3);
+    _localRetryAttempts++;
+    _localRetryTimer = Timer(delay, () {
+      _localRetryTimer = null;
+      if (!ref.mounted) return;
+      final connection = ref.read(localConnectionProvider).value;
+      if (connection != null && connection.isLocal) unawaited(_applyToLocal(connection));
+    });
   }
 
   Future<void> _applyOnce(HostConnection? connection) async {
@@ -803,10 +953,27 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
     final conn = connection ?? ref.read(localConnectionProvider).value;
     if (conn == null || !conn.isLocal) return;
     final client = conn.client;
-    final windChatAccessToken = await ref.read(windChatAuthProvider.notifier).validAccessToken();
+    String? windChatAccessToken;
+    try {
+      windChatAccessToken = await ref.read(windChatAuthProvider.notifier).validAccessToken();
+    } catch (_) {
+      // The managed model proxy credential was already prepared by _sync.
+      // The account access token is only an optional media-upload credential.
+    }
     await installWindChatManagedModels(
       access: access,
-      readProviders: client.providerSettings,
+      readProviders: () async {
+        try {
+          final settings = await client.providerSettings();
+          if (settings != null) return settings;
+        } catch (_) {
+          // The local HTTP fast path uses a worker isolate for list reads. If
+          // that path is unavailable on a platform, settings/describe is the
+          // same read on the main RPC path and remains fully authoritative.
+        }
+        final section = await client.settingsSection(piAiSettingsNs);
+        return section == null ? null : ProviderSettings.fromSection(section);
+      },
       saveProvider: client.saveProvider,
       storeKey: (key, ref) => client.setProviderKey(key, ref: ref),
       readSettings: client.settingsSection,

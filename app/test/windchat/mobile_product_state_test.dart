@@ -126,6 +126,25 @@ void main() {
     expect(profile.models.first.extra['reasoningEfforts'], isA<Map<String, String?>>());
   });
 
+  test('managed provider profile trims and de-duplicates server model ids', () {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [
+        MobileModelInfo(id: ' deepseek-v4-flash ', name: 'Flash'),
+        MobileModelInfo(id: 'deepseek-v4-flash', name: 'Duplicate Flash'),
+        MobileModelInfo(id: '   ', name: 'Blank'),
+        MobileModelInfo(id: 'deepseek-v4-pro', name: 'Pro'),
+      ],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+
+    final profile = windChatManagedProviderProfile(access)!;
+    expect(profile.models.map((model) => model.id), ['deepseek-v4-flash', 'deepseek-v4-pro']);
+    expect(profile.models.first.name, 'Flash');
+  });
+
   test('Desktop-compatible metadata without a proxy credential is not installed locally', () {
     const access = MobileModelAccessState(
       phase: MobileModelPhase.ready,
@@ -241,6 +260,157 @@ void main() {
     );
 
     expect(providerWrites, 0);
+  });
+
+  test('local installation falls back to the selected minimal model when the catalog is rejected', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [
+        MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash'),
+        MobileModelInfo(id: 'deepseek-v4-pro', name: 'V4 Pro'),
+      ],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    final saves = <ProviderProfile>[];
+    final stored = <String, String>{};
+
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: () async => const ProviderSettings(profiles: [], revision: 1),
+      saveProvider: (profile) async {
+        saves.add(profile);
+        if (saves.length == 1) {
+          throw const DshRemoteException('settings/invalid', 'llm-pi-ai: provider "huace-default" rejected');
+        }
+        return ProviderSettings(profiles: [profile], revision: 2);
+      },
+      storeKey: (key, ref) async => stored[ref] = key,
+      readSettings: (_) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 7),
+      writeSettings: (_, _, _) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 8),
+    );
+
+    expect(saves, hasLength(2));
+    expect(saves.last.models.map((model) => model.id), ['deepseek-v4-flash']);
+    expect(saves.last.models.single.extra, isEmpty);
+    expect(stored[windChatManagedKeyRef], 'short-lived-proxy-token');
+  });
+
+  test('local installation refreshes a conflicting first-use default without failing the model route', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    final revisions = <int>[];
+    var reads = 0;
+
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: () async => const ProviderSettings(profiles: [], revision: 1),
+      saveProvider: (profile) async => ProviderSettings(profiles: [profile], revision: 2),
+      storeKey: (_, _) async {},
+      readSettings: (_) async =>
+          SettingsSection(ns: 'agent-default-model', value: const {}, revision: ++reads == 1 ? 7 : 8),
+      writeSettings: (_, _, revision) async {
+        revisions.add(revision);
+        if (revisions.length == 1) {
+          throw const DshRemoteException('settings/conflict', 'stale revision');
+        }
+        return SettingsSection(ns: 'agent-default-model', value: const {}, revision: 9);
+      },
+    );
+
+    expect(revisions, [7, 8]);
+  });
+
+  test('optional default and media credentials do not invalidate a working chat route', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    var primaryStored = 0;
+    var mediaTried = 0;
+
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: () async => const ProviderSettings(profiles: [], revision: 1),
+      saveProvider: (profile) async => ProviderSettings(profiles: [profile], revision: 2),
+      storeKey: (_, ref) async {
+        if (ref == windChatManagedKeyRef) primaryStored++;
+        if (ref == windChatAccessTokenRef) {
+          mediaTried++;
+          throw StateError('media upload credential unavailable');
+        }
+      },
+      readSettings: (_) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 7),
+      writeSettings: (_, _, _) async => throw const DshRemoteException('settings/conflict', 'still stale'),
+      windChatAccessToken: 'windchat-access-token',
+    );
+
+    expect(primaryStored, 1);
+    expect(mediaTried, 1);
+  });
+
+  test('local installation retries a transient provider read', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    var reads = 0;
+
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: () async {
+        reads++;
+        if (reads == 1) throw const DshTransportException('local host reconnecting');
+        return const ProviderSettings(profiles: [], revision: 1);
+      },
+      saveProvider: (profile) async => ProviderSettings(profiles: [profile], revision: 2),
+      storeKey: (_, _) async {},
+      readSettings: (_) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 7),
+      writeSettings: (_, _, _) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 8),
+    );
+
+    expect(reads, 2);
+  });
+
+  test('a launch-environment managed credential is accepted without rewriting it', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    var defaultWrites = 0;
+
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: () async => const ProviderSettings(profiles: [], revision: 1),
+      saveProvider: (profile) async => ProviderSettings(profiles: [profile], revision: 2),
+      storeKey: (_, ref) async {
+        if (ref == windChatManagedKeyRef) {
+          throw const DshRemoteException('credential/rejected', 'supplied by the launch environment');
+        }
+      },
+      readSettings: (_) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 7),
+      writeSettings: (_, _, _) async {
+        defaultWrites++;
+        return const SettingsSection(ns: 'agent-default-model', value: {}, revision: 8);
+      },
+    );
+
+    expect(defaultWrites, 1);
   });
 
   test('built-in generation bundle is enabled when present and installed when absent', () async {
