@@ -17,6 +17,7 @@ class LocalPluginArchive {
   static const _archiveLimit = 32 * 1024 * 1024;
   static const _tarLimit = 128 * 1024 * 1024;
   static const _manifestLimit = 128 * 1024;
+  static const _fileLimit = 2000;
   static final _name = RegExp(r'^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$');
   static final _version = RegExp(r'^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$');
 
@@ -48,6 +49,80 @@ class LocalPluginArchive {
       await _discard(dir);
       rethrow;
     }
+  }
+
+  /// Stages a Chat-plaza ZIP release as the npm-compatible tgz the Host
+  /// installs. ZIP entries are fully validated before conversion; no ZIP
+  /// member is written to the engine filesystem as an executable file.
+  static Future<LocalPluginArchive> stageZip(File source, GuestFs guest) async {
+    final length = await source.length();
+    if (length > _archiveLimit) throw LocalPluginArchiveProblem.tooLarge;
+    final root = await guest.dir(_root).create(recursive: true);
+    final dir = await root.createTemp('market-');
+    final path = '${dir.path}/package.tgz';
+    try {
+      final converted = await Isolate.run(() => _zipToTgz(source.path));
+      await File(path).writeAsBytes(converted, flush: true);
+      final manifest = await Isolate.run(() => _readManifest(path));
+      return LocalPluginArchive._(
+        dir,
+        '$_root/${dir.uri.pathSegments.where((s) => s.isNotEmpty).last}/package.tgz',
+        manifest.name,
+        manifest.version,
+      );
+    } on Object {
+      await _discard(dir);
+      rethrow;
+    }
+  }
+
+  static List<int> _zipToTgz(String path) {
+    final List<int> bytes;
+    try {
+      bytes = File(path).readAsBytesSync();
+    } on FileSystemException {
+      throw LocalPluginArchiveProblem.invalid;
+    }
+    final Archive zip;
+    try {
+      zip = ZipDecoder().decodeBytes(bytes, verify: true);
+    } on ArchiveException {
+      throw LocalPluginArchiveProblem.invalid;
+    }
+    final names = <String>{};
+    final files = <ArchiveFile>[];
+    var unpacked = 0;
+    for (final entry in zip.files) {
+      final name = entry.name.replaceFirst(RegExp(r'^\./'), '');
+      if (name.isEmpty ||
+          name.startsWith('/') ||
+          name.contains(r'\\') ||
+          name.split('/').any((part) => part == '..' || part == '.') ||
+          entry.isSymbolicLink ||
+          !names.add(name)) {
+        throw LocalPluginArchiveProblem.invalid;
+      }
+      if (entry.isDirectory) continue;
+      if (!entry.isFile || files.length >= _fileLimit) throw LocalPluginArchiveProblem.invalid;
+      final content = entry.content;
+      if (content.isEmpty) throw LocalPluginArchiveProblem.invalid;
+      unpacked += content.length;
+      if (unpacked > _tarLimit) throw LocalPluginArchiveProblem.tooLarge;
+      files.add(ArchiveFile('package/$name', content.length, content));
+    }
+    final manifest = files.where((entry) => entry.name == 'package/package.json').toList(growable: false);
+    if (manifest.length != 1 || manifest.single.size < 1 || manifest.single.size > _manifestLimit) {
+      throw LocalPluginArchiveProblem.invalid;
+    }
+    final output = OutputMemoryStream();
+    final tar = TarEncoder()..start(output);
+    for (final file in files) {
+      tar.add(file);
+    }
+    tar.finish();
+    final gzipBytes = gzip.encode(output.getBytes());
+    if (gzipBytes.length > _archiveLimit) throw LocalPluginArchiveProblem.tooLarge;
+    return gzipBytes;
   }
 
   static ({String name, String version}) _readManifest(String path) {
