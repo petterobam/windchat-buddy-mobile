@@ -34,6 +34,25 @@ List<int> _pack(List<ArchiveFile> manifests, {String patch = '{}\n'}) {
   return gzip.encode(output.getBytes());
 }
 
+List<int> _zip({String manifestPath = 'package.json', bool withBundle = true}) {
+  final archive = Archive();
+  archive.add(
+    ArchiveFile.string(
+      manifestPath,
+      jsonEncode({
+        'name': _name,
+        'version': _version,
+        'dsh': {
+          if (withBundle) 'bundle': {'patch': './cordis.patch.yml'},
+        },
+      }),
+    ),
+  );
+  archive.add(ArchiveFile.string('cordis.patch.yml', '{}\n'));
+  archive.add(ArchiveFile.string('lib/index.js', 'export {}\n'));
+  return ZipEncoder().encode(archive);
+}
+
 void main() {
   late Directory scratch;
   late GuestFs guest;
@@ -91,6 +110,28 @@ void main() {
     await second.discard();
     expect(await secondFile.parent.exists(), isFalse);
     expect(await source.readAsBytes(), secondBytes);
+  });
+
+  test('stages a Chat plaza ZIP as a validated npm-compatible tgz', () async {
+    final source = File('${scratch.path}/market.zip');
+    await source.writeAsBytes(_zip());
+
+    final staged = await LocalPluginArchive.stageZip(source, guest);
+
+    expect(staged.name, _name);
+    expect(staged.version, _version);
+    final tar = await guest.file(staged.spec).readAsBytes();
+    expect(gzip.decode(tar), isNotEmpty);
+    final entries = TarDecoder().decodeBytes(gzip.decode(tar)).files.map((entry) => entry.name).toSet();
+    expect(entries, containsAll(['package/package.json', 'package/cordis.patch.yml', 'package/lib/index.js']));
+    await staged.discard();
+  });
+
+  test('a ZIP manifest must stay at the package root', () async {
+    final source = File('${scratch.path}/wrapped.zip');
+    await source.writeAsBytes(_zip(manifestPath: 'wrapped/package.json'));
+
+    await expectLater(LocalPluginArchive.stageZip(source, guest), throwsA(LocalPluginArchiveProblem.invalid));
   });
 
   final invalidFixtures = <String, List<int> Function()>{
