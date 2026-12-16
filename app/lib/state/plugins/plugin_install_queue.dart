@@ -321,7 +321,8 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
         if (_cancelledQueued.remove(requestId) || generation != _generation || !ref.mounted) {
           return finish((j) => j.copyWith(phase: PluginInstallPhase.cancelled, failure: describeCancelled));
         }
-        if (bundles.any((b) => b.name == name && (b.installed || b.availability != 'missing' || b.official))) {
+        if (!job.request.replaceInstalled &&
+            bundles.any((b) => b.name == name && (b.installed || b.availability != 'missing' || b.official))) {
           return finish(
             (j) => j.copyWith(
               phase: PluginInstallPhase.failed,

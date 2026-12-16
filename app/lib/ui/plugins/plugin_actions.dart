@@ -1,13 +1,18 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
+import '../../runtime/runtime_state.dart';
+import '../../share_code/guest_fs.dart';
 import '../../l10n/l10n.dart';
 import '../../state/engine_control.dart';
 import '../../state/hosts_state.dart';
+import '../../state/plugins/chat_plugin_archive.dart';
+import '../../state/plugins/local_plugin_archive.dart';
 import '../../state/plugins_state.dart';
 import '../../windchat/mobile_product_state.dart';
 import '../common/app_dialog.dart';
@@ -66,16 +71,70 @@ Future<PluginInstallJob> runPluginInstall(BuildContext context, PluginInstallReq
 /// Installs a plugin published to the 有风 Chat mobile scene. The catalogue
 /// pins package name and version; the current Host installs that exact npm
 /// release through the same plugin manager as every other plugin.
-Future<PluginInstallJob> installChatPlugin(BuildContext context, MobileBuddyPlugin plugin, {bool replace = false}) {
-  return runPluginInstall(
-    context,
-    PluginInstallRequest(
-      name: plugin.packageName,
-      spec: '${plugin.packageName}@${plugin.latestVersion}',
-      title: plugin.name,
-      replaceInstalled: replace,
-    ),
-  );
+Future<PluginInstallJob?> installChatPlugin(
+  BuildContext context,
+  MobileBuddyPlugin plugin, {
+  bool replace = false,
+}) async {
+  final l10n = context.l10n;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final host = container.read(pluginHostProvider);
+  if (host == null || !host.canInstall) {
+    messenger?.showBriefNotice(l10n.pluginsHostInstallBlocked);
+    return null;
+  }
+  final guest = await GuestFs.local();
+  if (guest == null) {
+    messenger?.showBriefNotice(l10n.pluginsImportLocalOnly);
+    return null;
+  }
+  messenger?.showBriefNotice(l10n.pluginsReadingPlugins);
+  LocalPluginArchive? staged;
+  var keep = false;
+  try {
+    staged = await ChatPluginArchive.stage(plugin, guest: guest);
+    if (!context.mounted || !identical(container.read(pluginHostProvider), host)) {
+      messenger?.showBriefNotice(l10n.pluginsOperationHostChanged);
+      return null;
+    }
+    final direct = container.read(localRuntimeProvider).status.directEngineActive;
+    final spec = staged.specFor(direct: direct);
+    final job = await runPluginInstall(
+      context,
+      PluginInstallRequest(
+        name: staged.name,
+        spec: spec,
+        title: plugin.name,
+        localArchive: true,
+        replaceInstalled: replace,
+      ),
+    );
+    keep =
+        job.request.spec == spec &&
+        (job.result?.succeeded == true ||
+            job.result?.bundle != null ||
+            job.failure?.canApproveBuilds == true ||
+            job.failure?.kind == PluginFailureKind.resultUnknown);
+    return job;
+  } on Object catch (error) {
+    messenger?.showBriefNotice(switch (error) {
+      ChatPluginArchiveProblem.invalidUrl => l10n.pluginsMarketInvalid,
+      ChatPluginArchiveProblem.network => l10n.pluginsHostUnreachable,
+      ChatPluginArchiveProblem.tooLarge => l10n.pluginsImportLocalTooLarge,
+      ChatPluginArchiveProblem.checksum => l10n.marketMismatchTitle,
+      LocalPluginArchiveProblem.invalid => l10n.pluginsImportLocalInvalid,
+      LocalPluginArchiveProblem.tooLarge => l10n.pluginsImportLocalTooLarge,
+      _ => l10n.pluginsInstallFailed,
+    });
+    return null;
+  } finally {
+    try {
+      if (!keep) await staged?.discard();
+    } on FileSystemException {
+      messenger?.showBriefNotice(l10n.pluginsImportLocalReadFailed);
+    }
+  }
 }
 
 Future<PluginInstallJob?> installMarketEntry(BuildContext context, MarketEntry entry) async {
