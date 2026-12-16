@@ -117,8 +117,9 @@ class QuoteChip extends StatelessWidget {
 /// While one of the two stays, the other unfolds and folds on its own (the
 /// composer unfolds the tray as a whole).
 class ComposerTrayStack extends StatelessWidget {
-  const ComposerTrayStack({super.key, this.quote, this.attachments});
+  const ComposerTrayStack({super.key, this.knowledge, this.quote, this.attachments});
 
+  final Widget? knowledge;
   final Widget? quote;
   final Widget? attachments;
 
@@ -130,27 +131,37 @@ class ComposerTrayStack extends StatelessWidget {
   static const quoteGap = 4.0;
 
   /// The stack, or null when there is nothing to show (no tray).
-  static Widget? maybe({Widget? quote, Widget? attachments}) =>
-      quote == null && attachments == null ? null : ComposerTrayStack(quote: quote, attachments: attachments);
+  static Widget? maybe({Widget? knowledge, Widget? quote, Widget? attachments}) =>
+      knowledge == null && quote == null && attachments == null
+      ? null
+      : ComposerTrayStack(knowledge: knowledge, quote: quote, attachments: attachments);
 
   @override
   Widget build(BuildContext context) {
-    final both = quote != null && attachments != null;
+    final quoteBelow = knowledge != null || attachments != null;
+    final attachmentsBelow = knowledge != null || quote != null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ExpandReveal(
-          open: quote != null,
+          open: knowledge != null,
           child: Padding(
             padding: const EdgeInsets.only(top: ComposerTrayStack.quoteTop),
+            child: Align(alignment: Alignment.centerLeft, child: ClosingTrayChild(knowledge)),
+          ),
+        ),
+        ExpandReveal(
+          open: quote != null,
+          child: Padding(
+            padding: EdgeInsets.only(top: quoteBelow ? ComposerTrayStack.quoteGap : ComposerTrayStack.quoteTop),
             child: Align(alignment: Alignment.centerLeft, child: ClosingTrayChild(quote)),
           ),
         ),
         AnimatedPadding(
           duration: AppMotion.of(context, AppMotion.collapse),
           curve: AppMotion.collapseCurve,
-          padding: EdgeInsets.only(top: both ? ComposerTrayStack.quoteGap : 0),
+          padding: EdgeInsets.only(top: attachmentsBelow ? ComposerTrayStack.quoteGap : 0),
           child: ExpandReveal(open: attachments != null, child: ClosingTrayChild(attachments)),
         ),
       ],

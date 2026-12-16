@@ -3075,6 +3075,16 @@
       }
     }
   },
+  "chatKnowledgeSection": "知识库",
+  "chatKnowledgeSelected": "知识库「{name}」",
+  "@chatKnowledgeSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatKnowledgeRemove": "取消选择知识库",
   "commonCancel": "取消",
   "commonRetry": "重试",
   "commonClose": "关闭",

@@ -87,3 +87,14 @@ The Official section now includes Images and video, with no npm package name to 
 `Settings › Images and video`
 
 When the plugin is missing, this page also offers installation on the current Host. Configure the provider and key on that page afterwards. Over DSH Remote or in Safe mode, the page explains why direct installation is unavailable.
+
+## Choose a knowledge base in chat
+
+When a local DSH host is connected, knowledge plugins expose their Skill in the chat composer's ＋ panel.
+
+1. Open ＋ to the left of the composer.
+2. Choose a knowledge base under **Knowledge**.
+3. The app writes `/skill-name ` into the draft and shows a removable knowledge-base chip above it.
+4. Type the question after the chip and send. Clear the chip to stop using that knowledge base for this draft.
+
+Choosing another knowledge base replaces the previous one instead of adding two. The group appears only when the current local DSH host reports a knowledge base entry.

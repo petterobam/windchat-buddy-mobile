@@ -119,6 +119,7 @@ Map<String, Object?> plugin(
   List<String> wants = const [],
   String state = 'ok',
   List<Map<String, Object?>> composer = const [],
+  List<Map<String, Object?>> composerTools = const [],
   List<Map<String, Object?>> menu = const [],
   List<Map<String, Object?>> strip = const [],
   List<Map<String, Object?>> panels = const [],
@@ -134,6 +135,9 @@ Map<String, Object?> plugin(
   'contributes': {
     'composer.actions': [
       for (final a in composer) {'ready': true, ...a},
+    ],
+    'composer.tools': [
+      for (final a in composerTools) {'ready': true, ...a},
     ],
     'message.actions': [
       for (final a in menu) {'ready': true, ...a},

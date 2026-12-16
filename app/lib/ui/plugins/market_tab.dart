@@ -17,6 +17,7 @@ import '../features/feature_kit.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'market_widgets.dart';
+import 'plugin_actions.dart';
 import 'plugin_detail_sheet.dart';
 import 'plugin_widgets.dart';
 import 'plugins_screen.dart';
@@ -65,6 +66,9 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
     final catalog = ref.watch(marketAllProvider);
     final official = ref.watch(officialMarketProvider);
     final chatPlugins = ref.watch(chatPluginCatalogProvider);
+    final host = ref.watch(pluginHostProvider);
+    final bundles = ref.watch(installedPluginsProvider).value;
+    final installs = ref.watch(pluginInstallsProvider);
     final searching = filter.terms.isNotEmpty;
 
     final searchField = Padding(
@@ -199,21 +203,59 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
               child: ListPageCard(
                 children: [
                   for (final plugin in plugins)
-                    ListPageRow(
-                      leading: PluginAvatar(name: plugin.packageName, title: plugin.name, icon: plugin.iconUrl),
-                      leadingWidth: 40,
-                      title: plugin.name,
-                      titleStyle: pluginRowTitle(context),
-                      badge: PluginBadge(
-                        plugin.official ? l10n.marketTierOfficial : l10n.marketTierAdapted,
-                        tone: plugin.official ? PluginBadgeTone.official : PluginBadgeTone.neutral,
-                      ),
-                      subtitle: [
-                        plugin.summary,
-                        'v${plugin.latestVersion}',
-                      ].where((part) => part.isNotEmpty).join(' · '),
-                      trailing: Icon(AppIcons.openExternal, size: 18, color: colors.textTertiary),
-                      onTap: () => unawaited(openCommunityLink(context, '${MobileProductConfig.origin}/plugins')),
+                    Builder(
+                      builder: (context) {
+                        final installed = bundles?.where((bundle) => bundle.name == plugin.packageName).firstOrNull;
+                        final job = installs[plugin.packageName];
+                        final installing = job?.isActive ?? false;
+                        final current = installed != null && installed.version == plugin.latestVersion;
+                        final update = installed != null && !current;
+                        final Widget action;
+                        if (installing) {
+                          action = const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          );
+                        } else if (current) {
+                          action = Text(l10n.commonInstalled);
+                        } else if (host?.canInstall ?? false) {
+                          action = TextButton(
+                            onPressed: () => unawaited(installChatPlugin(context, plugin, replace: update)),
+                            child: Text(
+                              update
+                                  ? l10n.hubPluginUpdateTo(plugin.latestVersion)
+                                  : l10n.hubPluginInstallOn(host!.label),
+                            ),
+                          );
+                        } else {
+                          action = Icon(AppIcons.openExternal, size: 18, color: colors.textTertiary);
+                        }
+                        return ListPageRow(
+                          leading: PluginAvatar(name: plugin.packageName, title: plugin.name, icon: plugin.iconUrl),
+                          leadingWidth: 40,
+                          title: plugin.name,
+                          titleStyle: pluginRowTitle(context),
+                          badge: PluginBadge(
+                            plugin.official ? l10n.marketTierOfficial : l10n.marketTierAdapted,
+                            tone: plugin.official ? PluginBadgeTone.official : PluginBadgeTone.neutral,
+                          ),
+                          subtitle: [
+                            plugin.summary,
+                            'v${plugin.latestVersion}',
+                            plugin.platforms
+                                .map(
+                                  (item) => item == 'ios'
+                                      ? 'iOS'
+                                      : item == 'android'
+                                      ? 'Android'
+                                      : item,
+                                )
+                                .join(' / '),
+                          ].where((part) => part.isNotEmpty).join(' · '),
+                          trailing: action,
+                          onTap: () => unawaited(openCommunityLink(context, '${MobileProductConfig.origin}/plugins')),
+                        );
+                      },
                     ),
                 ],
               ),

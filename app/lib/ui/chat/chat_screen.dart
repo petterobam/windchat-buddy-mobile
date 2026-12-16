@@ -76,6 +76,7 @@ import '../pets/pet_perch.dart';
 import '../pets/pet_stage.dart';
 import '../plugins/native/composer_strip.dart' show ComposerStripSlot;
 import '../plugins/native/native_composer_bar.dart';
+import '../../plugins/native/native_knowledge.dart';
 import '../plugins/native/native_taps.dart' show NativeComposerHost, NativeComposerScope, runNativeAction;
 import '../plugins/seats/plugin_overlay_layer.dart';
 import '../remote/host_status.dart';
@@ -99,6 +100,7 @@ import 'composer_toast.dart';
 import 'dock/chat_dock.dart';
 import 'dock/dock_stack.dart';
 import 'empty_state.dart';
+import 'knowledge_base_picker.dart';
 import 'new_chat_options.dart';
 import 'media/generate_mode.dart';
 import 'media/generate_sheet.dart';
@@ -1094,6 +1096,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     showBriefNotice(context, restored ? appL10n.chatWithdrawnEditable : appL10n.chatWithdrawn);
   }
 
+  /// Selects one knowledge Skill as a visible `/name` composer word. The
+  /// plugin's static effect is intentionally not executed here: the picker
+  /// applies the same gesture directly so switching databases replaces the
+  /// old token instead of stacking two.
+  void _selectKnowledgeBase(NativeKnowledgeBase? base) {
+    final bases = ref.read(nativeKnowledgeBasesProvider);
+    if (base != null) _handedSkills.add(base.skill);
+    _input.value = withKnowledgeBase(_input.value, selected: base, bases: bases);
+    _focus.requestFocus();
+  }
+
   // ---------------------------------------------------------------------------
   // 附件
 
@@ -1138,6 +1151,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           final scope = DshGoScope(sessionId: ref.read(currentSessionProvider));
           unawaited(runNativeAction(context, ref, choice.action, scope: scope, composer: _nativeHost));
         }
+        return;
+      }
+      if (choice is KnowledgeBaseChoice) {
+        if (ownsDraft()) _selectKnowledgeBase(choice.base);
         return;
       }
       if (choice is! AttachChoice || !ownsDraft()) return;
@@ -1738,6 +1755,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             sessionsProvider.select((async) => async.value?.where((s) => s.sessionId == sessionId).firstOrNull?.title),
           );
     final pendingModel = ref.watch(pendingModelProvider);
+    final knowledgeBases = ref.watch(nativeKnowledgeBasesProvider);
     final newFolder = sessionId == null
         ? ref.watch(drawerViewProvider).byId(ref.watch(pendingSessionFolderProvider))
         : null;
@@ -2412,21 +2430,35 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                             onSelected: _modelTarget(),
                                           )
                                         : null,
-                                    tray: ComposerTrayStack.maybe(
-                                      quote: switch (quote) {
-                                        final quote? => QuoteChip(
-                                          quote: quote,
-                                          onRemove: () => ref.read(composerQuoteProvider.notifier).clear(_draftKey),
-                                        ),
-                                        null => null,
+                                    tray: ValueListenableBuilder<TextEditingValue>(
+                                      valueListenable: _input,
+                                      builder: (context, value, _) {
+                                        final knowledge = knowledgeBaseInText(value.text, knowledgeBases);
+                                        return ComposerTrayStack.maybe(
+                                              knowledge: knowledge == null
+                                                  ? null
+                                                  : KnowledgeBaseChip(
+                                                      base: knowledge,
+                                                      onRemove: () => _selectKnowledgeBase(null),
+                                                    ),
+                                              quote: switch (quote) {
+                                                final quote? => QuoteChip(
+                                                  quote: quote,
+                                                  onRemove: () =>
+                                                      ref.read(composerQuoteProvider.notifier).clear(_draftKey),
+                                                ),
+                                                null => null,
+                                              },
+                                              attachments: _drafts.isEmpty
+                                                  ? null
+                                                  : ComposerTray(
+                                                      items: _drafts,
+                                                      onRemove: _removeDraft,
+                                                      labels: frameLabels(generate, generateModel, _drafts.length),
+                                                    ),
+                                            ) ??
+                                            const SizedBox.shrink();
                                       },
-                                      attachments: _drafts.isEmpty
-                                          ? null
-                                          : ComposerTray(
-                                              items: _drafts,
-                                              onRemove: _removeDraft,
-                                              labels: frameLabels(generate, generateModel, _drafts.length),
-                                            ),
                                     ),
                                     accessory: sessionId == null || contextFraction == null
                                         ? null

@@ -4825,6 +4825,17 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get chatKnowledgeSection => '知识库';
+
+  @override
+  String chatKnowledgeSelected(String name) {
+    return '知识库「$name」';
+  }
+
+  @override
+  String get chatKnowledgeRemove => '取消选择知识库';
+
+  @override
   String get commonCancel => '取消';
 
   @override

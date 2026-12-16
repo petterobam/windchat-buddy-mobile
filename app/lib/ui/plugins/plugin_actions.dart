@@ -9,6 +9,7 @@ import '../../l10n/l10n.dart';
 import '../../state/engine_control.dart';
 import '../../state/hosts_state.dart';
 import '../../state/plugins_state.dart';
+import '../../windchat/mobile_product_state.dart';
 import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
 import '../theme/theme.dart';
@@ -62,6 +63,21 @@ Future<PluginInstallJob> runPluginInstall(BuildContext context, PluginInstallReq
 
 /// Installs [entry]'s pinned version on the active host. A medium or high
 /// risk asks first, listing what the checks found. Null when declined.
+/// Installs a plugin published to the 有风 Chat mobile scene. The catalogue
+/// pins package name and version; the current Host installs that exact npm
+/// release through the same plugin manager as every other plugin.
+Future<PluginInstallJob> installChatPlugin(BuildContext context, MobileBuddyPlugin plugin, {bool replace = false}) {
+  return runPluginInstall(
+    context,
+    PluginInstallRequest(
+      name: plugin.packageName,
+      spec: '${plugin.packageName}@${plugin.latestVersion}',
+      title: plugin.name,
+      replaceInstalled: replace,
+    ),
+  );
+}
+
 Future<PluginInstallJob?> installMarketEntry(BuildContext context, MarketEntry entry) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final host = container.read(pluginHostProvider);

@@ -324,9 +324,16 @@ class MobileProductApi {
         ]
       : const [];
 
-  Future<List<MobileBuddyPlugin>> loadBuddyPlugins(String token) async {
+  Future<List<MobileBuddyPlugin>> loadBuddyPlugins(String token, {String? platform}) async {
+    final targetPlatform =
+        platform ??
+        (Platform.isIOS
+            ? 'ios'
+            : Platform.isAndroid
+            ? 'android'
+            : null);
     final uri = Uri.parse(MobileProductConfig.buddyPluginsEndpoint)
-        .replace(queryParameters: const {'channel': 'stable'});
+        .replace(queryParameters: {'channel': 'stable', 'platform': ?targetPlatform});
     final response = await _client.get(uri, headers: _headers(token));
     final body = _check(response, '插件目录同步失败');
     final raw = body['plugins'];

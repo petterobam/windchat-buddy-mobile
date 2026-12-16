@@ -321,5 +321,15 @@
   "chatGoalStateSemantics": "Goal, {objective}, {state}",
   "chatTodoItemSemantics": "{content}, {state}",
   "chatMentionSemantics": "{kind}: {label}",
-  "chatArtifactSemantics": "{name}, {description}"
+  "chatArtifactSemantics": "{name}, {description}",
+  "chatKnowledgeSection": "Knowledge",
+  "chatKnowledgeSelected": "Knowledge base “{name}”",
+  "chatKnowledgeRemove": "Clear knowledge base",
+  "@chatKnowledgeSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -22,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
+import '../../../plugins/native/native_knowledge.dart';
 import '../../../plugins/native/native_model.dart';
 import '../../../plugins/native/native_state.dart';
 import '../../../runtime/runtime_state.dart';
@@ -75,6 +76,12 @@ final class CallChoice extends PlusChoice {
 final class NativeToolChoice extends PlusChoice {
   const NativeToolChoice(this.action);
   final NativeAction action;
+}
+
+/// A knowledge Skill exposed by an enabled plugin.
+final class KnowledgeBaseChoice extends PlusChoice {
+  const KnowledgeBaseChoice(this.base);
+  final NativeKnowledgeBase base;
 }
 
 /// The panel's measured geometry; `test/chat/plus_panel_test.dart` checks it.
@@ -164,6 +171,7 @@ class _PlusRoot extends ConsumerWidget {
           ),
         ),
         const _PluginTools(),
+        const _KnowledgeTools(),
         if (sessionId != null) ...[const SizedBox(height: 16), _ThisChatCard(sessionId: sessionId)],
         if (phoneOn) ...[const SizedBox(height: 24), const _PhoneCard()],
         if (ref.watch(operatingSystemProvider) == 'ohos' &&
@@ -185,7 +193,10 @@ class _PluginTools extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tools = ref.watch(nativeComposerToolsProvider);
+    final tools = ref
+        .watch(nativeComposerToolsProvider)
+        .where((tool) => tool.id != nativeKnowledgeToolId)
+        .toList(growable: false);
     if (tools.isEmpty) return const SizedBox.shrink();
     return Padding(
       key: const ValueKey('plus-plugin-tools'),
@@ -206,6 +217,53 @@ class _PluginTools extends ConsumerWidget {
                             label: tools[i].label,
                             tint: 1,
                             onTap: () => Navigator.pop(context, NativeToolChoice(tools[i])),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Installed knowledge bases, in their own grid under the plugin tools.
+class _KnowledgeTools extends ConsumerWidget {
+  const _KnowledgeTools();
+
+  static const _perRow = 4;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final local = ref.watch(activeHostProvider.select((host) => host.isLocal));
+    final bases = ref.watch(nativeKnowledgeBasesProvider);
+    if (!local || bases.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      key: const ValueKey('plus-knowledge-tools'),
+      padding: const EdgeInsets.fromLTRB(PlusPanelMetrics.side, 16, PlusPanelMetrics.side, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: PlusPanelMetrics.gap,
+        children: [
+          Text(
+            context.l10n.chatKnowledgeSection,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: DshColors.of(context).textTertiary, fontWeight: FontWeight.w600),
+          ),
+          for (var start = 0; start < bases.length; start += _perRow)
+            Row(
+              spacing: PlusPanelMetrics.gap,
+              children: [
+                for (var i = start; i < start + _perRow; i++)
+                  Expanded(
+                    child: i < bases.length
+                        ? PlusTile(
+                            key: ValueKey('plus-knowledge|${bases[i].package}|${bases[i].skill}'),
+                            icon: bases[i].icon ?? AppIcons.skill,
+                            label: bases[i].label,
+                            tint: 2,
+                            onTap: () => Navigator.pop(context, KnowledgeBaseChoice(bases[i])),
                           )
                         : const SizedBox.shrink(),
                   ),

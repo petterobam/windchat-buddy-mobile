@@ -5149,6 +5149,17 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get chatKnowledgeSection => 'Knowledge';
+
+  @override
+  String chatKnowledgeSelected(String name) {
+    return 'Knowledge base “$name”';
+  }
+
+  @override
+  String get chatKnowledgeRemove => 'Clear knowledge base';
+
+  @override
   String get commonCancel => 'Cancel';
 
   @override

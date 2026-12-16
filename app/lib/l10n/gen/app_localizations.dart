@@ -8876,6 +8876,24 @@ abstract class L10n {
   /// **'{name}，{description}'**
   String chatArtifactSemantics(String name, String description);
 
+  /// No description provided for @chatKnowledgeSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'知识库'**
+  String get chatKnowledgeSection;
+
+  /// No description provided for @chatKnowledgeSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'知识库「{name}」'**
+  String chatKnowledgeSelected(String name);
+
+  /// No description provided for @chatKnowledgeRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消选择知识库'**
+  String get chatKnowledgeRemove;
+
   /// No description provided for @commonCancel.
   ///
   /// In zh, this message translates to:
