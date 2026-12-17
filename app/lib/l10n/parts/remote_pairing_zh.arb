@@ -88,8 +88,22 @@
   "remotePairErrFailed": "配对没有完成，请重新扫码",
   "remotePairSwitchFailedTitle": "已和 {name} 配对",
   "remotePairSwitchFailedBody": "但没能切换到这台电脑。可以重试，或者回到「远程主机」里点这台电脑。",
+  "remotePairSuccessTitle": "已与 {name} 配对成功",
+  "remotePairReadyBody": "这台电脑已完成配对并保存信任，可随时从「远程主机」打开。",
+  "remotePairOpenHost": "打开远程主机",
+  "remotePairDiagnosticsTitle": "配对诊断信息",
+  "remotePairCopyDiagnostics": "复制诊断信息",
+  "remotePairDiagnosticsCopied": "诊断信息已复制。",
+  "remotePairJustAdded": "刚刚添加",
   "remotePairDone": "完成",
   "@remotePairSwitchFailedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@remotePairSuccessTitle": {
     "placeholders": {
       "name": {
         "type": "String"

@@ -25,7 +25,11 @@ class BuildNumberTest(unittest.TestCase):
         pubspec = (ROOT / "app" / "pubspec.yaml").read_text(encoding="utf-8")
         app_info = (ROOT / "app" / "lib" / "state" / "app_info.dart").read_text(encoding="utf-8")
         version = re.search(r"^version:\s*(\S+)", pubspec, re.MULTILINE)
-        fallback = re.search(r"String\.fromEnvironment\('DSH_APP_VERSION', defaultValue: '([^']+)'\)", app_info)
+        fallback = re.search(
+            r"String\.fromEnvironment\(\s*'DSH_APP_VERSION',\s*defaultValue:\s*'([^']+)'\s*,?\s*\)",
+            app_info,
+            re.DOTALL,
+        )
         self.assertIsNotNone(version)
         self.assertIsNotNone(fallback)
         self.assertEqual(fallback.group(1), version.group(1))

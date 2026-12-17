@@ -17,6 +17,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../l10n/l10n.dart';
+import '../../clipboard/paste_reader.dart';
 import '../../remote/relay/relay_backend.dart';
 import '../../windchat/windchat_auth.dart';
 import '../../state/android_features.dart' show operatingSystemProvider;
@@ -32,14 +33,22 @@ import 'relay_login_sheet.dart' show showSelfHostedLogin;
 
 /// The live camera that reports the text of a QR code. Tests swap in a
 /// stand-in (there is no camera there).
-typedef PairingScannerBuilder = Widget Function(BuildContext context, ValueChanged<String> onCode);
+class PairingScannerCallbacks {
+  const PairingScannerCallbacks({required this.onCode, required this.onImage, required this.onIssue});
+
+  final ValueChanged<String> onCode;
+  final ValueChanged<String> onImage;
+  final void Function(PairingScanSource source, String outcome) onIssue;
+}
+
+typedef PairingScannerBuilder = Widget Function(BuildContext context, PairingScannerCallbacks callbacks);
 
 final pairingScannerProvider = Provider<PairingScannerBuilder>((ref) {
   // HarmonyOS has no mobile_scanner: the system scan page reads the code there.
   if (ref.watch(operatingSystemProvider) == 'ohos') {
-    return (context, onCode) => _SystemScanner(onCode: onCode);
+    return (context, callbacks) => _SystemScanner(callbacks: callbacks);
   }
-  return (context, onCode) => _CameraScanner(onCode: onCode);
+  return (context, callbacks) => _CameraScanner(callbacks: callbacks);
 });
 
 /// Whether the current Remote Server pairs by scanning (the entry shows only
@@ -53,7 +62,7 @@ final relayPairingSupportProvider = FutureProvider.autoDispose<bool>((ref) async
 class RemotePairingPage extends ConsumerStatefulWidget {
   const RemotePairingPage({super.key});
 
-  static Route<void> route() => MaterialPageRoute<void>(builder: (_) => const RemotePairingPage());
+  static Route<RelayHost?> route() => MaterialPageRoute<RelayHost?>(builder: (_) => const RemotePairingPage());
 
   @override
   ConsumerState<RemotePairingPage> createState() => _RemotePairingPageState();
@@ -62,8 +71,11 @@ class RemotePairingPage extends ConsumerStatefulWidget {
 class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
   late final AppLifecycleListener _lifecycle;
   bool _finishing = false;
+  bool _connecting = false;
+  bool _popped = false;
 
-  /// Paired, but switching to the computer failed: offer to try again.
+  /// Paired, but switching to the computer failed: keep the paired state and
+  /// offer to retry or open it from Remote hosts.
   bool _switchFailed = false;
 
   @override
@@ -83,7 +95,7 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
     try {
       final response = await http.get(Uri.parse(url));
       if (response.statusCode == 200 && mounted) {
-        await ref.read(remotePairingProvider.notifier).scanned(response.body.trim());
+        await ref.read(remotePairingProvider.notifier).scanned(response.body.trim(), source: PairingScanSource.e2e);
       }
     } catch (_) {
       // The normal scanner remains available if the local E2E helper is down.
@@ -97,11 +109,17 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
   }
 
   /// Paired: refresh the account (this phone is signed in now) and connect.
+  /// This is a post-pairing action: a failure keeps the paired card visible
+  /// instead of turning the pairing itself into a failure.
   Future<void> _finish(RelayHost host) async {
-    if (_finishing) return;
+    if (_finishing || _popped) return;
     _finishing = true;
-    setState(() => _switchFailed = false);
-    final navigator = Navigator.of(context);
+    if (mounted) {
+      setState(() {
+        _connecting = true;
+        _switchFailed = false;
+      });
+    }
     var ok = false;
     try {
       ref.invalidate(relayAccountProvider);
@@ -114,12 +132,92 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
       ok = false;
     } finally {
       _finishing = false;
+      if (mounted) {
+        setState(() => _connecting = false);
+      }
     }
+    if (!mounted) return;
     if (ok) {
-      if (navigator.mounted) navigator.pop();
-    } else if (mounted) {
+      _openPairedHost(host);
+    } else {
       setState(() => _switchFailed = true);
     }
+  }
+
+  void _openPairedHost(RelayHost host) {
+    if (_popped) return;
+    final navigator = Navigator.of(context);
+    if (!navigator.mounted) return;
+    _popped = true;
+    navigator.pop(host);
+  }
+
+  Future<void> _pastePairingLink() async {
+    final read = ref.read(pasteReaderProvider).begin();
+    final result = await read.finish();
+    if (!mounted) return;
+    final notifier = ref.read(remotePairingProvider.notifier);
+    final text = result.text?.trim();
+    if (result.status == PasteStatus.text && text != null && text.isNotEmpty) {
+      if (ref.read(remotePairingProvider).step != PairingStep.scanning) {
+        notifier.restart();
+      }
+      await notifier.scanned(text, source: PairingScanSource.paste);
+      return;
+    }
+    notifier.noteEntry(PairingScanSource.paste, result.status.name);
+    final message =
+        result.status == PasteStatus.empty || (result.status == PasteStatus.text && (text == null || text.isEmpty))
+        ? context.l10n.remotePairPasteEmpty
+        : pasteFailureText(result);
+    if (message != null && mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _retryFromImage() async {
+    final result = await _pickAndReadPairingImage();
+    if (!mounted) return;
+    final notifier = ref.read(remotePairingProvider.notifier);
+    if (result.outcome == 'scanned' && result.code != null) {
+      if (ref.read(remotePairingProvider).step != PairingStep.scanning) {
+        notifier.restart();
+      }
+      await notifier.scanned(result.code!, source: PairingScanSource.image);
+      return;
+    }
+    notifier.noteEntry(PairingScanSource.image, result.outcome);
+    final l10n = context.l10n;
+    final message = switch (result.outcome) {
+      'no_qr' => l10n.remotePairImageNoCode,
+      'pick_failed' || 'decode_failed' => l10n.remotePairScannerFailed,
+      _ => null,
+    };
+    if (message != null && mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _copyDiagnostics(PairingFlowState flow) async {
+    final report = flow.diagnostics.report(remoteServer: ref.read(relayServerProvider) ?? defaultRelayServer);
+    await Clipboard.setData(ClipboardData(text: report));
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.remotePairDiagnosticsCopied)));
+  }
+
+  Widget _scanStep() {
+    final notifier = ref.read(remotePairingProvider.notifier);
+    final source = ref.read(operatingSystemProvider) == 'ohos'
+        ? PairingScanSource.systemScanner
+        : PairingScanSource.camera;
+    return _ScanStep(
+      callbacks: PairingScannerCallbacks(
+        onCode: (text) => unawaited(notifier.scanned(text, source: source)),
+        onImage: (text) => unawaited(notifier.scanned(text, source: PairingScanSource.image)),
+        onIssue: notifier.noteEntry,
+      ),
+      onPaste: () => unawaited(_pastePairingLink()),
+    );
   }
 
   @override
@@ -137,17 +235,25 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
     final Widget body = gated
         ? const _WindChatGate()
         : switch (flow.step) {
-            PairingStep.scanning => _ScanStep(onCode: ref.read(remotePairingProvider.notifier).scanned),
+            PairingStep.scanning => _scanStep(),
             PairingStep.resolving => _Busy(label: l10n.remotePairReading),
             PairingStep.confirming => _ConfirmStep(offer: flow.offer!),
             PairingStep.claiming => _Busy(label: l10n.remotePairClaiming),
             PairingStep.showingCode => _CodeStep(flow: flow),
-            PairingStep.done when _switchFailed => _SwitchFailed(
-              hostName: flow.host?.name ?? '',
+            PairingStep.paired => _PairedStep(
+              host: flow.host,
+              connecting: _connecting,
+              switchFailed: _switchFailed,
               onRetry: () => unawaited(_finish(flow.host!)),
+              onOpen: () => _openPairedHost(flow.host!),
             ),
-            PairingStep.done => _Busy(label: l10n.remotePairConnecting(flow.host?.name ?? '')),
-            PairingStep.failed => _FailedStep(error: flow.error!),
+            PairingStep.failed => _FailedStep(
+              error: flow.error!,
+              diagnostics: flow.diagnostics,
+              onImageRetry: _retryFromImage,
+              onPaste: _pastePairingLink,
+              onCopyDiagnostics: () => _copyDiagnostics(flow),
+            ),
           };
     return AppPage.list(
       title: l10n.remotePairTitle,
@@ -161,12 +267,22 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
     );
   }
 }
-
 // ── Pieces ──────────────────────────────────────────────────────────────────
 
 String _fingerprintLines(String fingerprint) {
   final groups = formatPairingFingerprint(fingerprint).split(' ');
   return [for (var i = 0; i < groups.length; i += 4) groups.skip(i).take(4).join(' ')].join('\n');
+}
+
+Future<void> _changePairingServer(BuildContext context, WidgetRef ref) async {
+  final changed = await showSelfHostedLogin(
+    context,
+    initialServer: ref.read(relayServerProvider) ?? defaultRelayServer,
+    title: context.l10n.remoteChangeServer,
+  );
+  if (changed != null && context.mounted) {
+    ref.read(remotePairingProvider.notifier).restart();
+  }
 }
 
 class _Card extends StatelessWidget {
@@ -241,9 +357,10 @@ class _WindChatGate extends ConsumerWidget {
 }
 
 class _ScanStep extends ConsumerWidget {
-  const _ScanStep({required this.onCode});
+  const _ScanStep({required this.callbacks, required this.onPaste});
 
-  final ValueChanged<String> onCode;
+  final PairingScannerCallbacks callbacks;
+  final VoidCallback onPaste;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -256,7 +373,7 @@ class _ScanStep extends ConsumerWidget {
           aspectRatio: 1,
           child: ClipRSuperellipse(
             borderRadius: AppShape.radiusLg,
-            child: ref.watch(pairingScannerProvider)(context, onCode),
+            child: ref.watch(pairingScannerProvider)(context, callbacks),
           ),
         ),
         const SizedBox(height: 14),
@@ -269,6 +386,13 @@ class _ScanStep extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
+        TextButton.icon(
+          key: const ValueKey('remote-pair-paste-link'),
+          onPressed: onPaste,
+          icon: const Icon(AppIcons.link, size: 18),
+          label: Text(l10n.remotePairPasteLink),
+        ),
+        const SizedBox(height: 4),
         const _PairingServerCard(),
       ],
     );
@@ -280,17 +404,6 @@ class _ScanStep extends ConsumerWidget {
 /// to find a separate settings page.
 class _PairingServerCard extends ConsumerWidget {
   const _PairingServerCard();
-
-  Future<void> _changeServer(BuildContext context, WidgetRef ref) async {
-    final changed = await showSelfHostedLogin(
-      context,
-      initialServer: ref.read(relayServerProvider) ?? defaultRelayServer,
-      title: context.l10n.remoteChangeServer,
-    );
-    if (changed != null && context.mounted) {
-      ref.read(remotePairingProvider.notifier).restart();
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -321,7 +434,7 @@ class _PairingServerCard extends ConsumerWidget {
           ),
           TextButton(
             key: const ValueKey('remote-pair-change-server'),
-            onPressed: () => unawaited(_changeServer(context, ref)),
+            onPressed: () => unawaited(_changePairingServer(context, ref)),
             child: Text(l10n.remoteChangeServer),
           ),
         ],
@@ -551,18 +664,29 @@ class _Digit extends StatelessWidget {
   }
 }
 
-/// Paired (this phone is signed in, the key pinned), but switching to the
-/// computer did not happen: try again, or leave and pick it from the list.
-class _SwitchFailed extends StatelessWidget {
-  const _SwitchFailed({required this.hostName, required this.onRetry});
+/// The pairing itself succeeded. Switching to the computer is a separate
+/// action: if it fails, the success card and the pinned Host stay available.
+class _PairedStep extends StatelessWidget {
+  const _PairedStep({
+    required this.host,
+    required this.connecting,
+    required this.switchFailed,
+    required this.onRetry,
+    required this.onOpen,
+  });
 
-  final String hostName;
+  final RelayHost? host;
+  final bool connecting;
+  final bool switchFailed;
   final VoidCallback onRetry;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final colors = DshColors.of(context);
+    final name = host?.name ?? l10n.remoteHostFallback;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -570,28 +694,68 @@ class _SwitchFailed extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.remotePairSwitchFailedTitle(hostName), style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Text(
-                l10n.remotePairSwitchFailedBody,
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.5),
+              Row(
+                children: [
+                  Icon(AppIcons.success, size: 22, color: theme.colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(l10n.remotePairSuccessTitle(name), style: theme.textTheme.titleMedium)),
+                ],
               ),
+              const SizedBox(height: 10),
+              if (connecting)
+                Row(
+                  children: [
+                    const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        l10n.remotePairConnecting(name),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  switchFailed ? l10n.remotePairSwitchFailedBody : l10n.remotePairReadyBody,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: switchFailed ? colors.warning : theme.colorScheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
+                ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton(onPressed: onRetry, child: Text(l10n.commonRetry)),
-        const SizedBox(height: 4),
-        TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l10n.remotePairDone)),
+        if (switchFailed) ...[
+          FilledButton(onPressed: onRetry, child: Text(l10n.commonRetry)),
+          const SizedBox(height: 4),
+          TextButton(onPressed: onOpen, child: Text(l10n.remotePairOpenHost)),
+        ] else if (!connecting) ...[
+          TextButton(onPressed: onOpen, child: Text(l10n.remotePairOpenHost)),
+        ],
       ],
     );
   }
 }
 
 class _FailedStep extends ConsumerWidget {
-  const _FailedStep({required this.error});
+  const _FailedStep({
+    required this.error,
+    required this.diagnostics,
+    required this.onImageRetry,
+    required this.onPaste,
+    required this.onCopyDiagnostics,
+  });
 
   final RelayPairingError error;
+  final PairingDiagnostics diagnostics;
+  final Future<void> Function() onImageRetry;
+  final Future<void> Function() onPaste;
+  final Future<void> Function() onCopyDiagnostics;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -600,7 +764,9 @@ class _FailedStep extends ConsumerWidget {
     final colors = DshColors.of(context);
     final notifier = ref.read(remotePairingProvider.notifier);
     final otherServer = error.kind == RelayPairingErrorKind.otherServer && error.server != null;
-    final code = _pairingErrorCode(error.detail);
+    final code = pairingErrorCode(error.detail);
+    final server = ref.watch(relayServerProvider) ?? defaultRelayServer;
+    final report = diagnostics.report(remoteServer: server);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -634,7 +800,52 @@ class _FailedStep extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
+        _Card(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.remotePairDiagnosticsTitle,
+                style: theme.textTheme.labelMedium?.copyWith(color: colors.textTertiary),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: ShapeDecoration(
+                  color: colors.codeWellBg,
+                  shape: Squircle.border(AppShape.md, side: BorderSide(color: colors.codeWellBorder, width: 0.5)),
+                ),
+                child: SelectableText(report, style: AppType.mono(size: 11, color: colors.codeWellFg, height: 1.55)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         const _PairingServerCard(),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => unawaited(onImageRetry()),
+              icon: const Icon(AppIcons.gallery, size: 18),
+              label: Text(l10n.remotePairFromImage),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => unawaited(onPaste()),
+              icon: const Icon(AppIcons.link, size: 18),
+              label: Text(l10n.remotePairPasteLink),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => unawaited(onCopyDiagnostics()),
+              icon: const Icon(AppIcons.copy, size: 18),
+              label: Text(l10n.remotePairCopyDiagnostics),
+            ),
+          ],
+        ),
         const SizedBox(height: 16),
         if (otherServer) ...[
           FilledButton(
@@ -649,18 +860,54 @@ class _FailedStep extends ConsumerWidget {
     );
   }
 }
-
-String? _pairingErrorCode(String? detail) {
-  if (detail == null) return null;
-  return RegExp(r'^[A-Z][A-Z0-9_]{2,79}').firstMatch(detail)?.group(0);
-}
-
 // ── The camera ──────────────────────────────────────────────────────────────
 
-class _CameraScanner extends StatefulWidget {
-  const _CameraScanner({required this.onCode});
+class _ImagePairingResult {
+  const _ImagePairingResult(this.outcome, {this.code});
+  final String outcome;
+  final String? code;
+}
 
-  final ValueChanged<String> onCode;
+/// Photo input used by the failure-page retry action, where no live camera
+/// widget is mounted. The live camera uses its own controller so its original
+/// initialization and disposal rules stay intact.
+Future<_ImagePairingResult> _pickAndReadPairingImage() async {
+  final XFile? picked;
+  try {
+    picked = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false);
+  } catch (_) {
+    return const _ImagePairingResult('pick_failed');
+  }
+  if (picked == null) return const _ImagePairingResult('cancelled');
+  MobileScannerController? controller;
+  try {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      await const MethodChannel('dsh/app').invokeMethod<void>('initializePairingScanner');
+    }
+    controller = MobileScannerController(formats: const [BarcodeFormat.qrCode]);
+    final capture = await controller.analyzeImage(picked.path, formats: const [BarcodeFormat.qrCode]);
+    for (final barcode in capture?.barcodes ?? const <Barcode>[]) {
+      final text = barcode.rawValue;
+      if (text != null && text.isNotEmpty) {
+        return _ImagePairingResult('scanned', code: text);
+      }
+    }
+    return const _ImagePairingResult('no_qr');
+  } catch (_) {
+    return const _ImagePairingResult('decode_failed');
+  } finally {
+    try {
+      await controller?.dispose();
+    } catch (_) {
+      // The decoding result is already known; cleanup cannot change it.
+    }
+  }
+}
+
+class _CameraScanner extends StatefulWidget {
+  const _CameraScanner({required this.callbacks});
+
+  final PairingScannerCallbacks callbacks;
 
   @override
   State<_CameraScanner> createState() => _CameraScannerState();
@@ -673,6 +920,8 @@ class _CameraScannerState extends State<_CameraScanner> {
   );
   bool _reported = false;
   bool _disposed = false;
+  bool _cameraIssueReported = false;
+  bool _initializationIssueReported = false;
   late final Future<void> _initialization;
   late final AppLifecycleListener _lifecycle;
 
@@ -684,6 +933,16 @@ class _CameraScannerState extends State<_CameraScanner> {
     _initialization = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
         ? const MethodChannel('dsh/app').invokeMethod<void>('initializePairingScanner')
         : Future<void>.value();
+    unawaited(
+      _initialization.then<void>(
+        (_) {},
+        onError: (Object _) {
+          if (_disposed || !mounted || _initializationIssueReported) return;
+          _initializationIssueReported = true;
+          widget.callbacks.onIssue(PairingScanSource.camera, 'unavailable');
+        },
+      ),
+    );
     _lifecycle = AppLifecycleListener(onHide: _pauseCamera, onShow: _resumeCamera);
   }
 
@@ -713,7 +972,7 @@ class _CameraScannerState extends State<_CameraScanner> {
       if (text == null || text.isEmpty) continue;
       _reported = true;
       unawaited(_controller.stop());
-      widget.onCode(text);
+      widget.callbacks.onCode(text);
       return;
     }
   }
@@ -726,25 +985,37 @@ class _CameraScannerState extends State<_CameraScanner> {
     try {
       picked = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false);
     } catch (_) {
+      widget.callbacks.onIssue(PairingScanSource.image, 'pick_failed');
       messenger?.showSnackBar(SnackBar(content: Text(l10n.remotePairImageNoCode)));
       return;
     }
-    if (picked == null || !mounted) return;
+    if (picked == null) {
+      widget.callbacks.onIssue(PairingScanSource.image, 'cancelled');
+      return;
+    }
+    if (!mounted) return;
     BarcodeCapture? capture;
     try {
       await _initialization;
       if (!mounted) return;
       capture = await _controller.analyzeImage(picked.path, formats: const [BarcodeFormat.qrCode]);
     } catch (_) {
+      widget.callbacks.onIssue(PairingScanSource.image, 'decode_failed');
       if (mounted) messenger?.showSnackBar(SnackBar(content: Text(l10n.remotePairScannerFailed)));
       return;
     }
     if (!mounted) return;
     if (capture == null || capture.barcodes.every((b) => (b.rawValue ?? '').isEmpty)) {
+      widget.callbacks.onIssue(PairingScanSource.image, 'no_qr');
       messenger?.showSnackBar(SnackBar(content: Text(l10n.remotePairImageNoCode)));
       return;
     }
-    _report(capture);
+    for (final barcode in capture.barcodes) {
+      final text = barcode.rawValue;
+      if (text == null || text.isEmpty) continue;
+      widget.callbacks.onImage(text);
+      return;
+    }
   }
 
   @override
@@ -765,11 +1036,23 @@ class _CameraScannerState extends State<_CameraScanner> {
             return MobileScanner(
               controller: _controller,
               onDetect: _report,
-              errorBuilder: (context, error) => _CameraUnavailable(
-                message: error.errorCode == MobileScannerErrorCode.permissionDenied
-                    ? l10n.remotePairCameraDenied
-                    : l10n.remotePairCameraFailed,
-              ),
+              errorBuilder: (context, error) {
+                if (!_cameraIssueReported) {
+                  _cameraIssueReported = true;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    widget.callbacks.onIssue(
+                      PairingScanSource.camera,
+                      error.errorCode == MobileScannerErrorCode.permissionDenied ? 'permission_denied' : 'failed',
+                    );
+                  });
+                }
+                return _CameraUnavailable(
+                  message: error.errorCode == MobileScannerErrorCode.permissionDenied
+                      ? l10n.remotePairCameraDenied
+                      : l10n.remotePairCameraFailed,
+                );
+              },
             );
           },
         ),
@@ -806,9 +1089,9 @@ class _CameraScannerState extends State<_CameraScanner> {
 /// `dsh/app.scanQrCode`). That page owns the camera and has its own album entry,
 /// so there is no camera permission and no 从相册识别 here. Closing it does nothing.
 class _SystemScanner extends StatefulWidget {
-  const _SystemScanner({required this.onCode});
+  const _SystemScanner({required this.callbacks});
 
-  final ValueChanged<String> onCode;
+  final PairingScannerCallbacks callbacks;
 
   @override
   State<_SystemScanner> createState() => _SystemScannerState();
@@ -827,11 +1110,13 @@ class _SystemScannerState extends State<_SystemScanner> {
     });
     String? text;
     var failed = false;
+    var busy = false;
     try {
       text = await _app.invokeMethod<String>('scanQrCode');
     } on PlatformException catch (e) {
       // 'busy': a scan page is already open and will answer for itself.
-      failed = e.code != 'busy';
+      busy = e.code == 'busy';
+      failed = !busy;
     } on MissingPluginException {
       failed = true;
     }
@@ -840,7 +1125,15 @@ class _SystemScannerState extends State<_SystemScanner> {
       _scanning = false;
       _failed = failed;
     });
-    if (text != null && text.isNotEmpty) widget.onCode(text);
+    if (text != null && text.isNotEmpty) {
+      widget.callbacks.onCode(text);
+    } else if (failed) {
+      widget.callbacks.onIssue(PairingScanSource.systemScanner, 'unavailable');
+    } else if (busy) {
+      widget.callbacks.onIssue(PairingScanSource.systemScanner, 'busy');
+    } else {
+      widget.callbacks.onIssue(PairingScanSource.systemScanner, 'cancelled');
+    }
   }
 
   @override

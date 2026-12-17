@@ -8,7 +8,7 @@ import '../l10n/l10n.dart';
 abstract final class AppInfo {
   static const version = String.fromEnvironment(
     'DSH_APP_VERSION',
-    defaultValue: '0.1.12+2030497596',
+    defaultValue: '0.1.19+2030504966',
   );
 
   /// Product-instance metadata shared with Buddy Remote.

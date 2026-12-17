@@ -20329,6 +20329,29 @@ class L10nEn extends L10n {
   String get remotePairSwitchFailedBody => 'But switching to it didn’t work. Try again, or pick it under Remote hosts.';
 
   @override
+  String remotePairSuccessTitle(String name) {
+    return 'Paired with $name';
+  }
+
+  @override
+  String get remotePairReadyBody => 'This computer is paired and pinned. Open it from Remote hosts anytime.';
+
+  @override
+  String get remotePairOpenHost => 'Open Remote host';
+
+  @override
+  String get remotePairDiagnosticsTitle => 'Pairing diagnostics';
+
+  @override
+  String get remotePairCopyDiagnostics => 'Copy diagnostics';
+
+  @override
+  String get remotePairDiagnosticsCopied => 'Diagnostics copied.';
+
+  @override
+  String get remotePairJustAdded => 'Just added';
+
+  @override
   String get remotePairDone => 'Done';
 
   @override

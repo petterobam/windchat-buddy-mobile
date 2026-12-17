@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dsh_app/remote/relay/relay_backend.dart';
+import 'package:dsh_app/state/app_info.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/remote_pairing_state.dart';
 import 'package:dsh_app/ui/remote/pairing_page.dart';
@@ -82,6 +84,25 @@ class _FixedWindChatAuth extends WindChatAuthController {
   Future<WindChatAuthState> build() async => auth;
 }
 
+class _PairingLauncher extends StatelessWidget {
+  const _PairingLauncher({required this.onResult});
+
+  final ValueChanged<RelayHost?> onResult;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: TextButton(
+        onPressed: () async {
+          final result = await Navigator.of(context).push(RemotePairingPage.route());
+          onResult(result);
+        },
+        child: const Text('open pairing'),
+      ),
+    ),
+  );
+}
+
 const _signedIn = WindChatAuthState(
   user: WindChatUser(id: 'windchat-42', nickname: 'Chimney'),
 );
@@ -125,9 +146,48 @@ void main() {
 
       backend.completed.complete(const RelayHost(id: 'host-1', name: 'Studio Mac', online: true));
       await pumpEventQueue();
-      expect(state().step, PairingStep.done);
+      expect(state().step, PairingStep.paired);
       expect(state().host!.id, 'host-1');
       expect(state().session, isNull, reason: 'the code is gone once paired');
+    });
+
+    test('diagnostics record safe scan metadata and never the code or ticket', () async {
+      await flow().scanned(_code, source: PairingScanSource.image);
+      final diagnostics = state().diagnostics;
+      expect(diagnostics.scanBytes, utf8.encode(_code).length);
+      expect(diagnostics.scanOrigin, 'https://dsh.r2049.cn');
+      expect(diagnostics.fragmentTicket, isTrue);
+      expect(diagnostics.scanSource, PairingScanSource.image);
+      expect(diagnostics.entryResults[PairingScanSource.image], 'resolved');
+
+      final report = diagnostics.report(remoteServer: 'https://dsh.r2049.cn');
+      expect(report, contains('app=${AppInfo.version}'));
+      expect(report, contains('build=${AppInfo.buildNumber}'));
+      expect(report, contains('remoteServer=https://dsh.r2049.cn'));
+      expect(report, contains('scanBytes=${utf8.encode(_code).length}'));
+      expect(report, contains('scanOrigin=https://dsh.r2049.cn'));
+      expect(report, contains('fragmentTicket=true'));
+      expect(report, contains('image=resolved'));
+      expect(report, isNot(contains('AAECAwQFBgc')));
+      expect(report, isNot(contains('00123456')));
+
+      flow().noteEntry(PairingScanSource.camera, 'permission_denied');
+      expect(state().diagnostics.entryResults[PairingScanSource.camera], 'permission_denied');
+    });
+
+    test('a resolve failure records the protocol code without the scanned secret', () async {
+      backend.resolveError = const RelayPairingError(
+        RelayPairingErrorKind.invalidCode,
+        'invalid code',
+        detail: 'PAIRING_SCAN_INVALID: This is not a pairing code.',
+      );
+      await flow().scanned(_code, source: PairingScanSource.paste);
+      expect(state().step, PairingStep.failed);
+      expect(state().diagnostics.errorCode, 'PAIRING_SCAN_INVALID');
+      expect(state().diagnostics.entryResults[PairingScanSource.paste], 'failed:PAIRING_SCAN_INVALID');
+      final report = state().diagnostics.report(remoteServer: 'https://dsh.r2049.cn');
+      expect(report, contains('errorCode=PAIRING_SCAN_INVALID'));
+      expect(report, isNot(contains('AAECAwQFBgc')));
     });
 
     test('a code claimed while the app is in the background starts paused', () async {
@@ -207,8 +267,8 @@ void main() {
         relayBackendProvider.overrideWithValue(backend),
         windChatAuthProvider.overrideWith(() => _FixedWindChatAuth(account)),
         pairingScannerProvider.overrideWithValue(
-          (context, onCode) => Center(
-            child: TextButton(onPressed: () => onCode(_code), child: const Text('stand-in camera')),
+          (context, callbacks) => Center(
+            child: TextButton(onPressed: () => callbacks.onCode(_code), child: const Text('stand-in camera')),
           ),
         ),
       ],
@@ -251,6 +311,15 @@ void main() {
 
     testWidgets('a failed scan keeps the Server switch visible and shows its error code', (tester) async {
       usePhoneView(tester);
+      final clipboard = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          final arguments = call.arguments as Map<Object?, Object?>;
+          clipboard.add(arguments['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
       final backend = _Backend()
         ..resolveError = const RelayPairingError(
           RelayPairingErrorKind.invalidCode,
@@ -264,6 +333,53 @@ void main() {
 
       expect(find.text('错误代码：PAIRING_SCAN_INVALID'), findsOneWidget);
       expect(find.byKey(const ValueKey('remote-pair-change-server')), findsOneWidget);
+      expect(find.textContaining('fragmentTicket=true'), findsOneWidget);
+      expect(find.textContaining('scanOrigin=https://dsh.r2049.cn'), findsOneWidget);
+      expect(find.text('从相册识别'), findsOneWidget);
+      expect(find.text('粘贴配对链接'), findsOneWidget);
+      expect(find.text('复制诊断信息'), findsOneWidget);
+      await tester.tap(find.text('复制诊断信息'));
+      await tester.pump();
+      expect(clipboard, hasLength(1));
+      expect(clipboard.single, contains('errorCode=PAIRING_SCAN_INVALID'));
+      expect(clipboard.single, contains('fragmentTicket=true'));
+      expect(clipboard.single, isNot(contains('AAECAwQFBgc')));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a successful pairing pops once and returns the pinned Host', (tester) async {
+      usePhoneView(tester);
+      final backend = _Backend();
+      final results = <RelayHost?>[];
+      await tester.pumpWidget(
+        testApp(
+          _PairingLauncher(onResult: results.add),
+          overrides: [
+            relayBackendProvider.overrideWithValue(backend),
+            windChatAuthProvider.overrideWith(() => _FixedWindChatAuth(_signedIn)),
+            pairingScannerProvider.overrideWithValue(
+              (context, callbacks) => Center(
+                child: TextButton(onPressed: () => callbacks.onCode(_code), child: const Text('stand-in camera')),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open pairing'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('stand-in camera'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认是这台电脑，开始配对'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      backend.completed.complete(const RelayHost(id: 'host-1', name: 'Studio Mac', online: true));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RemotePairingPage), findsNothing);
+      expect(find.text('open pairing'), findsOneWidget);
+      expect(results, hasLength(1));
+      expect(results.single?.id, 'host-1');
       expect(tester.takeException(), isNull);
     });
 

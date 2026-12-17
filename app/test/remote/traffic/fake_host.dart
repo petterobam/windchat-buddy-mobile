@@ -682,6 +682,7 @@ class TrafficRelayBackend implements RelayBackend {
 
   final FakeHost host;
   final clients = <DshClient>[];
+  RelayDeviceProfile _device = const RelayDeviceProfile(deviceId: 'phone', name: '测试手机', nameVersion: 1);
 
   static const muxOptions = MuxOptions(
     retryCaps: [
@@ -709,6 +710,18 @@ class TrafficRelayBackend implements RelayBackend {
 
   @override
   Future<RelayUser?> currentUser() async => const RelayUser(id: 'u1', displayName: 'chimney', provider: 'github');
+
+  @override
+  Future<RelayDeviceProfile?> currentDevice() async => _device;
+
+  @override
+  Future<RelayDeviceProfile> renameSelf(String name, {int? expectedNameVersion}) async {
+    if (expectedNameVersion != null && expectedNameVersion != _device.nameVersion) {
+      throw StateError('device name version changed');
+    }
+    _device = RelayDeviceProfile(deviceId: _device.deviceId, name: name, nameVersion: _device.nameVersion + 1);
+    return _device;
+  }
 
   @override
   Future<List<RelayAuthProvider>> loginProviders() async => const [];

@@ -12,11 +12,6 @@ import 'package:dsh_app/state/hosts_state.dart';
 
 import 'support/fake_plugin_host.dart';
 
-class _RemoteHost extends ActiveHostController {
-  @override
-  HostRef build() => const HostRef.ssh('remote');
-}
-
 void main() {
   setUpAll(loadTestFonts);
   tearDown(() => AppLocale.use(AppLocale.zhCN));

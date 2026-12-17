@@ -6,6 +6,7 @@
 // a wrong one on the computer ends the session and the scan starts over.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/l10n.dart';
 import '../remote/relay/relay_backend.dart';
 import '../windchat/mobile_product_state.dart';
+import 'app_info.dart';
 import 'hosts_state.dart';
 import 'read_list_epoch.dart';
 
@@ -32,9 +34,120 @@ enum PairingStep {
   /// Showing the code until the computer submitted it.
   showingCode,
 
-  /// Paired: [PairingFlowState.host] is the computer.
-  done,
+  /// Paired: [PairingFlowState.host] is the computer. Switching to it is a
+  /// separate page action and cannot turn this success back into a scan.
+  paired,
   failed,
+}
+
+/// Which input produced a pairing code. Used only for non-secret diagnostics.
+enum PairingScanSource {
+  camera('camera'),
+  image('image'),
+  systemScanner('system_scanner'),
+  paste('paste'),
+  e2e('e2e'),
+  unknown('unknown');
+
+  const PairingScanSource(this.wire);
+  final String wire;
+}
+
+/// Safe, copyable pairing diagnostics. It never stores the scanned code, QR
+/// ticket, verification code, token or identity key.
+@immutable
+class PairingDiagnostics {
+  const PairingDiagnostics({
+    this.scanBytes,
+    this.scanOrigin,
+    this.fragmentTicket = false,
+    this.scanSource,
+    this.entryResults = const {},
+    this.errorCode,
+  });
+
+  final int? scanBytes;
+  final String? scanOrigin;
+  final bool fragmentTicket;
+  final PairingScanSource? scanSource;
+  final Map<PairingScanSource, String> entryResults;
+  final String? errorCode;
+
+  PairingDiagnostics withScan(String text, PairingScanSource source) {
+    final summary = _describeScan(text);
+    return PairingDiagnostics(
+      scanBytes: summary.bytes,
+      scanOrigin: summary.origin,
+      fragmentTicket: summary.fragmentTicket,
+      scanSource: source,
+      entryResults: entryResults,
+      errorCode: null,
+    );
+  }
+
+  PairingDiagnostics withEntry(PairingScanSource source, String outcome) => PairingDiagnostics(
+    scanBytes: scanBytes,
+    scanOrigin: scanOrigin,
+    fragmentTicket: fragmentTicket,
+    scanSource: scanSource,
+    entryResults: {...entryResults, source: outcome},
+    errorCode: errorCode,
+  );
+
+  PairingDiagnostics withError(String? code) => PairingDiagnostics(
+    scanBytes: scanBytes,
+    scanOrigin: scanOrigin,
+    fragmentTicket: fragmentTicket,
+    scanSource: scanSource,
+    entryResults: entryResults,
+    errorCode: code,
+  );
+
+  String report({required String remoteServer}) {
+    final entries = entryResults.entries.toList()..sort((a, b) => a.key.index.compareTo(b.key.index));
+    return [
+      '有风 Buddy pairing diagnostics',
+      'app=${AppInfo.version}',
+      'build=${AppInfo.buildNumber}',
+      'remoteServer=$remoteServer',
+      if (scanBytes != null) 'scanBytes=$scanBytes',
+      if (scanOrigin != null) 'scanOrigin=$scanOrigin',
+      if (scanSource != null) 'scanSource=${scanSource!.wire}',
+      if (scanBytes != null) 'fragmentTicket=$fragmentTicket',
+      if (errorCode != null) 'errorCode=$errorCode',
+      ...entries.map((entry) => '${entry.key.wire}=${entry.value}'),
+    ].join('\n');
+  }
+}
+
+({int bytes, String? origin, bool fragmentTicket}) _describeScan(String text) {
+  final uri = Uri.tryParse(text.trim());
+  String? origin;
+  var fragmentTicket = false;
+  if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isNotEmpty) {
+    origin = uri.origin;
+    fragmentTicket = uri.fragment.startsWith('v1.');
+  } else if (text.trimLeft().startsWith('{')) {
+    try {
+      final decoded = jsonDecode(text);
+      final serverUrl = decoded is Map ? decoded['serverUrl'] : null;
+      if (serverUrl is String) {
+        final server = Uri.tryParse(serverUrl);
+        if (server != null && (server.scheme == 'http' || server.scheme == 'https') && server.host.isNotEmpty) {
+          origin = server.origin;
+        }
+      }
+    } catch (_) {
+      // Invalid legacy payloads still produce a byte count and source result.
+    }
+  }
+  return (bytes: utf8.encode(text).length, origin: origin, fragmentTicket: fragmentTicket);
+}
+
+/// Extracts the stable protocol code from a [RelayPairingError.detail] string.
+String? pairingErrorCode(String? detail) {
+  if (detail == null) return null;
+  return RegExp(r'^[A-Z][A-Z0-9_]{2,79}').firstMatch(detail)?.group(0);
 }
 
 @immutable
@@ -46,6 +159,7 @@ class PairingFlowState {
     this.approved = false,
     this.host,
     this.error,
+    this.diagnostics = const PairingDiagnostics(),
   });
 
   final PairingStep step;
@@ -58,6 +172,7 @@ class PairingFlowState {
   final bool approved;
   final RelayHost? host;
   final RelayPairingError? error;
+  final PairingDiagnostics diagnostics;
 }
 
 final remotePairingProvider = NotifierProvider.autoDispose<PairingFlowController, PairingFlowState>(
@@ -100,35 +215,65 @@ class PairingFlowController extends Notifier<PairingFlowState> {
 
   bool _current(int epoch) => ref.mounted && epoch == _epoch;
 
-  void _fail(int epoch, Object error) {
+  void _fail(int epoch, Object error, {PairingDiagnostics? diagnostics}) {
     if (!_current(epoch)) return;
     _shown = null;
     final e = error is RelayPairingError
         ? error
         : RelayPairingError(RelayPairingErrorKind.other, appL10n.remotePairErrFailed, detail: '$error');
-    state = PairingFlowState(step: PairingStep.failed, offer: state.offer, error: e);
+    final code = pairingErrorCode(e.detail);
+    var next = (diagnostics ?? state.diagnostics).withError(code);
+    final source = next.scanSource;
+    if (source != null) {
+      next = next.withEntry(source, code == null ? 'failed' : 'failed:$code');
+    }
+    state = PairingFlowState(step: PairingStep.failed, offer: state.offer, diagnostics: next, error: e);
+  }
+
+  /// Records a non-secret outcome from one scan input.
+  void noteEntry(PairingScanSource source, String outcome) {
+    if (!ref.mounted) return;
+    state = PairingFlowState(
+      step: state.step,
+      offer: state.offer,
+      session: state.session,
+      approved: state.approved,
+      host: state.host,
+      error: state.error,
+      diagnostics: state.diagnostics.withEntry(source, outcome),
+    );
   }
 
   /// A code was read (camera, image or paste). Ignored unless scanning.
-  Future<void> scanned(String text) async {
+  Future<void> scanned(String text, {PairingScanSource source = PairingScanSource.unknown}) async {
     if (state.step != PairingStep.scanning) return;
     final backend = _backend;
     final epoch = ++_epoch;
     if (backend == null) {
-      return _fail(epoch, RelayPairingError(RelayPairingErrorKind.unsupported, appL10n.remotePairErrUnsupported));
+      final diagnostics = state.diagnostics.withScan(text, source).withEntry(source, 'unsupported');
+      return _fail(
+        epoch,
+        RelayPairingError(RelayPairingErrorKind.unsupported, appL10n.remotePairErrUnsupported),
+        diagnostics: diagnostics,
+      );
     }
     _scanned = text;
+    final diagnostics = state.diagnostics.withScan(text, source).withEntry(source, 'scanning');
     ref.read(mobileAnalyticsProvider.notifier).track('mobile.pairing_scan_started');
-    state = const PairingFlowState(step: PairingStep.resolving);
+    state = PairingFlowState(step: PairingStep.resolving, diagnostics: diagnostics);
     try {
       final offer = await backend.resolvePairing(text);
       if (!_current(epoch)) return;
-      state = PairingFlowState(step: PairingStep.confirming, offer: offer);
+      state = PairingFlowState(
+        step: PairingStep.confirming,
+        offer: offer,
+        diagnostics: diagnostics.withEntry(source, 'resolved'),
+      );
     } catch (e) {
       ref
           .read(mobileAnalyticsProvider.notifier)
           .track('mobile.pairing_scan_failed', status: 'failed', errorCode: 'SCAN_RESOLVE');
-      _fail(epoch, e);
+      _fail(epoch, e, diagnostics: diagnostics.withEntry(source, 'resolve_failed'));
     }
   }
 
@@ -139,15 +284,21 @@ class PairingFlowController extends Notifier<PairingFlowState> {
     final text = _scanned;
     if (state.step != PairingStep.failed || server == null || text == null) return;
     final epoch = ++_epoch;
-    state = const PairingFlowState(step: PairingStep.resolving);
+    final source = state.diagnostics.scanSource ?? PairingScanSource.unknown;
+    final diagnostics = state.diagnostics.withEntry(source, 'switching_server');
+    state = PairingFlowState(step: PairingStep.resolving, diagnostics: diagnostics);
     try {
       await ref.read(relayServerProvider.notifier).useServer(server);
     } catch (e) {
-      return _fail(epoch, RelayPairingError(RelayPairingErrorKind.other, appL10n.remoteErrInvalidServer));
+      return _fail(
+        epoch,
+        RelayPairingError(RelayPairingErrorKind.other, appL10n.remoteErrInvalidServer),
+        diagnostics: diagnostics,
+      );
     }
     if (!_current(epoch)) return;
-    state = const PairingFlowState();
-    await scanned(text);
+    state = PairingFlowState(diagnostics: diagnostics);
+    await scanned(text, source: source);
   }
 
   /// The person confirmed the computer: claim and show the code.
@@ -158,7 +309,9 @@ class PairingFlowController extends Notifier<PairingFlowState> {
     final backend = _backend;
     if (state.step != PairingStep.confirming || offer == null || backend == null) return;
     final epoch = ++_epoch;
-    state = PairingFlowState(step: PairingStep.claiming, offer: offer);
+    final source = state.diagnostics.scanSource ?? PairingScanSource.unknown;
+    final diagnostics = state.diagnostics.withEntry(source, 'claiming');
+    state = PairingFlowState(step: PairingStep.claiming, offer: offer, diagnostics: diagnostics);
     // Pairing may sign this phone in: retire reads tied to the old sign-in,
     // as the other sign-in paths do.
     ref.read(readListCredentialEpochProvider.notifier).advance();
@@ -167,7 +320,7 @@ class PairingFlowController extends Notifier<PairingFlowState> {
       session = await backend.claimPairing(offer, deepseekUserId: deepseekUserId);
     } catch (e) {
       ref.read(mobileAnalyticsProvider.notifier).track('mobile.pairing_failed', status: 'failed', errorCode: 'CLAIM');
-      return _fail(epoch, e);
+      return _fail(epoch, e, diagnostics: diagnostics.withEntry(source, 'claim_failed'));
     }
     if (!_current(epoch)) {
       // Nobody waits for this one: its cancellation error is expected.
@@ -178,7 +331,13 @@ class PairingFlowController extends Notifier<PairingFlowState> {
     _scanned = null;
     _shown = session;
     if (_paused) session.paused = true;
-    state = PairingFlowState(step: PairingStep.showingCode, offer: offer, session: session);
+    final shownDiagnostics = diagnostics.withEntry(source, 'claimed');
+    state = PairingFlowState(
+      step: PairingStep.showingCode,
+      offer: offer,
+      session: session,
+      diagnostics: shownDiagnostics,
+    );
     await _phases?.cancel();
     _phases = session.phases.listen((phase) {
       if (!_current(epoch) || state.step != PairingStep.showingCode) return;
@@ -187,18 +346,25 @@ class PairingFlowController extends Notifier<PairingFlowState> {
         offer: offer,
         session: session,
         approved: phase == RelayPairingPhase.approved,
+        diagnostics: shownDiagnostics,
       );
     });
     try {
       final host = await session.completed;
       if (!_current(epoch)) return;
       _shown = null;
-      state = PairingFlowState(step: PairingStep.done, offer: offer, host: host);
+      state = PairingFlowState(
+        step: PairingStep.paired,
+        offer: offer,
+        host: host,
+        diagnostics: shownDiagnostics.withEntry(source, 'paired'),
+      );
       ref
           .read(mobileAnalyticsProvider.notifier)
           .track('mobile.pairing_succeeded', attributes: {'host_platform': host.platform ?? ''});
     } catch (e) {
-      _fail(epoch, e);
+      if (!_current(epoch)) return;
+      _fail(epoch, e, diagnostics: shownDiagnostics);
     }
   }
 
@@ -211,7 +377,7 @@ class PairingFlowController extends Notifier<PairingFlowState> {
     unawaited(_phases?.cancel());
     _phases = null;
     if (shown != null) unawaited(shown.cancel());
-    state = const PairingFlowState();
+    state = PairingFlowState(diagnostics: PairingDiagnostics(entryResults: state.diagnostics.entryResults));
   }
 
   /// Gives up a shown code (the Server is told) and ends in [PairingStep.failed].

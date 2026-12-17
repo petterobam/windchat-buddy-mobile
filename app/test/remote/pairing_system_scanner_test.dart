@@ -43,7 +43,14 @@ void main() {
   late Future<Object?> Function() answer;
 
   Widget app(String os) => testApp(
-    Scaffold(body: Consumer(builder: (context, ref, _) => ref.watch(pairingScannerProvider)(context, reported.add))),
+    Scaffold(
+      body: Consumer(
+        builder: (context, ref, _) => ref.watch(pairingScannerProvider)(
+          context,
+          PairingScannerCallbacks(onCode: reported.add, onImage: reported.add, onIssue: (_, _) {}),
+        ),
+      ),
+    ),
     overrides: [operatingSystemProvider.overrideWithValue(os)],
   );
 

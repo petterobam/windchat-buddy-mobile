@@ -35400,6 +35400,48 @@ abstract class L10n {
   /// **'但没能切换到这台电脑。可以重试，或者回到「远程主机」里点这台电脑。'**
   String get remotePairSwitchFailedBody;
 
+  /// No description provided for @remotePairSuccessTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'已与 {name} 配对成功'**
+  String remotePairSuccessTitle(String name);
+
+  /// No description provided for @remotePairReadyBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台电脑已完成配对并保存信任，可随时从「远程主机」打开。'**
+  String get remotePairReadyBody;
+
+  /// No description provided for @remotePairOpenHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开远程主机'**
+  String get remotePairOpenHost;
+
+  /// No description provided for @remotePairDiagnosticsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对诊断信息'**
+  String get remotePairDiagnosticsTitle;
+
+  /// No description provided for @remotePairCopyDiagnostics.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制诊断信息'**
+  String get remotePairCopyDiagnostics;
+
+  /// No description provided for @remotePairDiagnosticsCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'诊断信息已复制。'**
+  String get remotePairDiagnosticsCopied;
+
+  /// No description provided for @remotePairJustAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'刚刚添加'**
+  String get remotePairJustAdded;
+
   /// No description provided for @remotePairDone.
   ///
   /// In zh, this message translates to:

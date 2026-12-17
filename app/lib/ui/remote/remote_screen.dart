@@ -46,6 +46,8 @@ class RemoteScreen extends ConsumerStatefulWidget {
 }
 
 class _RemoteScreenState extends ConsumerState<RemoteScreen> {
+  String? _pairedHostId;
+
   @override
   void initState() {
     super.initState();
@@ -101,6 +103,15 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
       );
   }
 
+  /// The pairing page returns the new Host once it has been pinned and
+  /// activated. Refresh the account list and keep that row visibly marked.
+  Future<void> _openPairing() async {
+    final host = await Navigator.of(context).push<RelayHost?>(RemotePairingPage.route());
+    if (!mounted || host == null) return;
+    setState(() => _pairedHostId = host.id);
+    await ref.read(relayAccountProvider.notifier).refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -125,7 +136,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
       ],
       children: [
         const WindChatAccountCard(),
-        _ActiveCard(active: active),
+        _ActiveCard(active: active, onPair: _openPairing),
         if (active.kind == HostKind.relay) const CollaborationCard(),
         if (windChatSignedIn && hasLegacyRemote)
           SettingsSection(
@@ -136,7 +147,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
                 icon: AppIcons.qrCode,
                 tinted: false,
                 title: l10n.remotePairAddComputer,
-                onTap: () => Navigator.of(context).push(RemotePairingPage.route()),
+                onTap: () => unawaited(_openPairing()),
               ),
             ],
           ),
@@ -150,11 +161,17 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
                 tinted: false,
                 title: l10n.windChatSettingsConnectTitle,
                 subtitle: l10n.windChatSettingsConnectHint,
-                onTap: () => Navigator.of(context).push(RemotePairingPage.route()),
+                onTap: () => unawaited(_openPairing()),
               ),
             ],
           ),
-        if (signedIn) _RelayHostsSection(onUse: (h) => unawaited(_use(h)), onOffline: _useOffline),
+        if (signedIn)
+          _RelayHostsSection(
+            onUse: (h) => unawaited(_use(h)),
+            onOffline: _useOffline,
+            onPair: _openPairing,
+            highlightedHostId: _pairedHostId,
+          ),
         SettingsSection(
           title: l10n.remoteConnectionSettings,
           children: [
@@ -211,9 +228,10 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
 /// What the chat is talking to right now (only for a remote host), with live
 /// state, the way back to 本机, and the failure with its one fix.
 class _ActiveCard extends ConsumerWidget {
-  const _ActiveCard({required this.active});
+  const _ActiveCard({required this.active, required this.onPair});
 
   final HostRef active;
+  final Future<void> Function() onPair;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -271,7 +289,7 @@ class _ActiveCard extends ConsumerWidget {
                     ? (
                         l10n.remotePairScanAgain,
                         () async {
-                          await Navigator.of(context).push(RemotePairingPage.route());
+                          await onPair();
                           if (context.mounted &&
                               ref.read(activeHostProvider) == active &&
                               (ref.read(relayAccountProvider).value?.signedIn ?? false)) {
@@ -365,10 +383,17 @@ class _EdgeTextButton extends StatelessWidget {
 
 /// A trailing 20dp icon button whose glyph ends at the row's 16dp edge.
 class _RelayHostsSection extends ConsumerWidget {
-  const _RelayHostsSection({required this.onUse, required this.onOffline});
+  const _RelayHostsSection({
+    required this.onUse,
+    required this.onOffline,
+    required this.onPair,
+    required this.highlightedHostId,
+  });
 
   final ValueChanged<HostRef> onUse;
   final ValueChanged<RelayHost> onOffline;
+  final Future<void> Function() onPair;
+  final String? highlightedHostId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -425,6 +450,7 @@ class _RelayHostsSection extends ConsumerWidget {
             _RelayRow(
               host: h,
               active: active == HostRef.relay(h.id),
+              highlighted: highlightedHostId == h.id,
               onTap: h.online || active == HostRef.relay(h.id)
                   ? () => onUse(HostRef.relay(h.id, name: h.name))
                   : () => onOffline(h),
@@ -435,7 +461,7 @@ class _RelayHostsSection extends ConsumerWidget {
             icon: AppIcons.qrCode,
             tinted: false,
             title: l10n.remotePairAddComputer,
-            onTap: () => Navigator.of(context).push(RemotePairingPage.route()),
+            onTap: () => unawaited(onPair()),
           ),
       ],
     );
@@ -514,12 +540,19 @@ class _RelayHostsSection extends ConsumerWidget {
 }
 
 class _RelayRow extends ConsumerWidget {
-  const _RelayRow({required this.host, required this.active, required this.onTap, required this.onRemove});
+  const _RelayRow({
+    required this.host,
+    required this.active,
+    required this.onTap,
+    required this.onRemove,
+    this.highlighted = false,
+  });
 
   final RelayHost host;
   final bool active;
   final VoidCallback? onTap;
   final VoidCallback onRemove;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -527,43 +560,56 @@ class _RelayRow extends ConsumerWidget {
     final hostRef = HostRef.relay(host.id, name: host.name);
     final status = active ? ref.watch(hostLinkStatusProvider(hostRef)).value : null;
     final view = status == null ? HostStatusView.ofRelayHost(host) : HostStatusView.ofLink(status);
+    final tile = SettingsTile(
+      icon: hostKindIcon(HostKind.relay),
+      tinted: false,
+      title: host.name,
+      subtitle: highlighted
+          ? '${context.l10n.remotePairJustAdded} · ${host.sharedWithMe ? '${context.l10n.commonShare} · ' : ''}${host.subtitle}'
+          : host.sharedWithMe
+          ? '${context.l10n.commonShare} · ${host.subtitle}'
+          : host.subtitle,
+      onTap: onTap,
+      value: KeyedSubtree(
+        key: ValueKey('remote-status-${host.id}'),
+        child: status?.isConnected == true
+            ? Tooltip(
+                message: context.l10n.remoteNetworkDetails,
+                child: TextButton.icon(
+                  key: ValueKey('remote-network-${host.id}'),
+                  onPressed: () => showRemoteNetworkDetails(context, hostRef),
+                  icon: const Icon(AppIcons.info, size: 16),
+                  label: Text((status!.network?.path ?? status.path)?.label ?? context.l10n.remoteNetworkDetails),
+                ),
+              )
+            : _HostState(view),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(width: 20, child: active ? Icon(AppIcons.selected, size: 20, color: scheme.primary) : null),
+          PopupMenuButton<String>(
+            tooltip: context.l10n.remotePairRemove,
+            onSelected: (_) => onRemove(),
+            itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(context.l10n.remotePairRemove))],
+          ),
+        ],
+      ),
+      chevron: false,
+    );
     return Semantics(
       key: ValueKey('remote-row-${host.id}'),
       selected: active,
       inMutuallyExclusiveGroup: true,
-      child: SettingsTile(
-        icon: hostKindIcon(HostKind.relay),
-        tinted: false,
-        title: host.name,
-        subtitle: host.sharedWithMe ? '${context.l10n.commonShare} · ${host.subtitle}' : host.subtitle,
-        onTap: onTap,
-        value: KeyedSubtree(
-          key: ValueKey('remote-status-${host.id}'),
-          child: status?.isConnected == true
-              ? Tooltip(
-                  message: context.l10n.remoteNetworkDetails,
-                  child: TextButton.icon(
-                    key: ValueKey('remote-network-${host.id}'),
-                    onPressed: () => showRemoteNetworkDetails(context, hostRef),
-                    icon: const Icon(AppIcons.info, size: 16),
-                    label: Text((status!.network?.path ?? status.path)?.label ?? context.l10n.remoteNetworkDetails),
-                  ),
-                )
-              : _HostState(view),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(width: 20, child: active ? Icon(AppIcons.selected, size: 20, color: scheme.primary) : null),
-            PopupMenuButton<String>(
-              tooltip: context.l10n.remotePairRemove,
-              onSelected: (_) => onRemove(),
-              itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(context.l10n.remotePairRemove))],
-            ),
-          ],
-        ),
-        chevron: false,
-      ),
+      child: highlighted
+          ? DecoratedBox(
+              decoration: ShapeDecoration(
+                color: scheme.primary.withValues(alpha: 0.08),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: tile,
+            )
+          : tile,
     );
   }
 }

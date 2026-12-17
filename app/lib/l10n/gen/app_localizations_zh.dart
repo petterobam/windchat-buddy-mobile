@@ -19275,6 +19275,29 @@ class L10nZh extends L10n {
   String get remotePairSwitchFailedBody => '但没能切换到这台电脑。可以重试，或者回到「远程主机」里点这台电脑。';
 
   @override
+  String remotePairSuccessTitle(String name) {
+    return '已与 $name 配对成功';
+  }
+
+  @override
+  String get remotePairReadyBody => '这台电脑已完成配对并保存信任，可随时从「远程主机」打开。';
+
+  @override
+  String get remotePairOpenHost => '打开远程主机';
+
+  @override
+  String get remotePairDiagnosticsTitle => '配对诊断信息';
+
+  @override
+  String get remotePairCopyDiagnostics => '复制诊断信息';
+
+  @override
+  String get remotePairDiagnosticsCopied => '诊断信息已复制。';
+
+  @override
+  String get remotePairJustAdded => '刚刚添加';
+
+  @override
   String get remotePairDone => '完成';
 
   @override
