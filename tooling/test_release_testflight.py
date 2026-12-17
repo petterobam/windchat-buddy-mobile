@@ -129,7 +129,7 @@ class ReleaseTestFlightContract(unittest.TestCase):
             '"$FLUTTER_BIN" clean',
             '"$HOME/Library/Developer/Xcode/DerivedData"/Runner-*',
             'WorkspacePath',
-            'DSH_IOS_MIN_FREE_GB:-25',
+            'DSH_IOS_MIN_FREE_GB:-15',
             'not enough free space',
         ):
             self.assertIn(required, self.source)

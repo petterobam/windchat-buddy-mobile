@@ -74,7 +74,7 @@ RELEASE_COMMIT=""
 RELEASE_TAG=""
 PUSH_STATUS="not-requested"
 IPA_TMP=""
-MIN_FREE_GB="${DSH_IOS_MIN_FREE_GB:-25}"
+MIN_FREE_GB="${DSH_IOS_MIN_FREE_GB:-15}"
 
 cleanup() {
   if [[ -n "$IPA_TMP" ]]; then rm -rf "$IPA_TMP"; fi
