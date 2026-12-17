@@ -75,6 +75,7 @@ RELEASE_TAG=""
 PUSH_STATUS="not-requested"
 IPA_TMP=""
 MIN_FREE_GB="${DSH_IOS_MIN_FREE_GB:-15}"
+SQLITE3_ASSET_CACHE="${SQLITE3_ASSET_CACHE:-$HOME/Library/Caches/windchat-ios-native-assets/sqlite3}"
 
 cleanup() {
   if [[ -n "$IPA_TMP" ]]; then rm -rf "$IPA_TMP"; fi
@@ -353,6 +354,13 @@ MARKER="$RELEASE_DIR/build-start.marker"
 note "Preparing Flutter dependencies"
 if ! (cd "$APP" && "$FLUTTER_BIN" pub get --enforce-lockfile) 2>&1 | tee "$RELEASE_DIR/pub-get.log"; then
   die "Flutter dependencies do not match app/pubspec.lock. Update the lock with 'cd app && flutter pub get', review the diff, then rerun."
+fi
+
+note "Seeding pinned sqlite3 iOS device asset"
+if ! python3 -B "$ROOT/tooling/ios/seed_sqlite3_cache.py" \
+  --config "$APP/.dart_tool/package_config.json" \
+  --cache-root "$SQLITE3_ASSET_CACHE" 2>&1 | tee "$RELEASE_DIR/seed-sqlite3.log"; then
+  die "could not seed the pinned sqlite3 iOS asset; cache it under $SQLITE3_ASSET_CACHE or restore GitHub access"
 fi
 
 note "Patching pinned Darwin dependencies"

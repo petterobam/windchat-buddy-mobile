@@ -49,6 +49,14 @@ class ReleaseTestFlightContract(unittest.TestCase):
         block = self.source[build:build + 500]
         self.assertIn('--dart-define=DSH_APP_VERSION=$VERSION+$BUILD_NUMBER', block)
 
+    def test_release_seeds_the_pinned_sqlite3_ios_asset_before_archiving(self):
+        resolve = self.source.index('pub get --enforce-lockfile')
+        seed = self.source.index('seed_sqlite3_cache.py')
+        build = self.source.index('build ipa --release --no-pub')
+        self.assertLess(resolve, seed)
+        self.assertLess(seed, build)
+        self.assertIn('SQLITE3_ASSET_CACHE', self.source)
+
     def test_pinned_darwin_patch_runs_after_resolution_and_before_the_build(self):
         resolve = self.source.index('pub get --enforce-lockfile')
         patch = self.source.index('patch-pub-dependencies.py')
