@@ -61,12 +61,13 @@ mkdir -p "$2/DshGuestBridge.framework"
 printf '%s' "$1" >"$2/DshGuestBridge.framework/DshGuestBridge"
 ''')
 
-    def run_embed(self, sdk='iphoneos'):
+    def run_embed(self, sdk='iphoneos', *, action='build', code_signing_allowed='NO', expanded_identity=''):
         target = self.root / 'products' / sdk
         env = os.environ.copy()
         env.update(SRCROOT=str(self.root / 'app/ios'), PLATFORM_NAME=sdk,
                    TARGET_BUILD_DIR=str(target), FRAMEWORKS_FOLDER_PATH='Runner.app/Frameworks',
-                   UNLOCALIZED_RESOURCES_FOLDER_PATH='Runner.app', CODE_SIGNING_ALLOWED='NO')
+                   UNLOCALIZED_RESOURCES_FOLDER_PATH='Runner.app', CODE_SIGNING_ALLOWED=code_signing_allowed,
+                   EXPANDED_CODE_SIGN_IDENTITY=expanded_identity, ACTION=action)
         return subprocess.run(['sh', str(self.root / 'tooling/ios/embed-engine.sh')],
                               env=env, text=True, capture_output=True, timeout=20), target / 'Runner.app'
 
@@ -113,6 +114,15 @@ printf '%s' "$1" >"$2/DshGuestBridge.framework/DshGuestBridge"
                 self.assertIn("isn't prepared", result.stderr)
                 self.assertIn('no local DSH runtime', result.stderr)
                 self.assertFalse(app.exists())
+
+    def test_archive_keeps_nested_frameworks_unsigned_for_export_signing(self):
+        # The fixture executables are text, so any attempted codesign call would
+        # fail. Archive must leave signing to exportArchive instead of trying to
+        # replace an existing signature in this build phase.
+        result, app = self.run_embed(action='install', code_signing_allowed='YES', expanded_identity='fixture-identity')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for name in ('NodeMobile', 'DshNodeHost', 'DshFlock', 'DshRequireBuiltin', 'DshGuest', 'DshGuestBridge'):
+            self.assertFalse((app / f'Frameworks/{name}.framework/_CodeSignature').exists())
 
     def test_incompatible_runtime_is_rejected_before_guest_build(self):
         with zipfile.ZipFile(self.engine / 'runtime.zip', 'w') as archive:

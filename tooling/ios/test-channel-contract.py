@@ -136,6 +136,8 @@ class IOSLocalEnginePackagingContract(unittest.TestCase):
         self.assertIn('this build would have no local DSH runtime', script)
         self.assertIn('tooling/ios/prepare-engine.sh', script)
         self.assertNotIn('remote hosts only', script)
+        self.assertIn('Xcode export signs archive frameworks once', script)
+        self.assertIn('"${ACTION:-build}" != "install"', script)
 
     def test_package_and_archive_gates_verify_the_runtime_payload(self):
         for relative in ('tooling/ios/check-archive.sh', 'tooling/package-mobile.sh'):

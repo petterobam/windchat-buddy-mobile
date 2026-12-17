@@ -68,6 +68,11 @@ rm -f "$FRAMEWORKS/libdsh_flock.so" "$FRAMEWORKS/libdsh_require_builtin.so"
 cp -R "$ENGINE/NodeMobile.xcframework/$SLICE/NodeMobile.framework" "$FRAMEWORKS/"
 rm -rf "$FRAMEWORKS/NodeMobile.framework/Headers" "$FRAMEWORKS/NodeMobile.framework/Modules" \
   "$FRAMEWORKS/NodeMobile.framework/_CodeSignature"
+# Drop the upstream slice signature (the Simulator slice is ad-hoc signed).
+# Xcode export signs archive frameworks once. Pre-signing them here makes
+# exportArchive attempt to replace an existing signature while exporting a
+# TestFlight IPA, which fails on current Xcode releases.
+/usr/bin/codesign --remove-signature "$FRAMEWORKS/NodeMobile.framework" >/dev/null 2>&1 || true
 cp -R "$BUILT/DshNodeHost.framework" "$FRAMEWORKS/"
 cp -R "$BUILT/DshFlock.framework" "$BUILT/DshRequireBuiltin.framework" "$FRAMEWORKS/"
 cp -R "$GUEST_BUILT/DshGuest.framework" "$GUEST_BUILT/DshGuestBridge.framework" "$FRAMEWORKS/"
@@ -90,10 +95,14 @@ if [ -d "$ROOT/runtime/ios/system" ]; then
   done
 fi
 
-if [ "${CODE_SIGNING_ALLOWED:-YES}" = "NO" ] || [ -z "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
-  exit 0
+# Normal Xcode builds need script-copied frameworks signed here because the
+# project does not track them as Embed Frameworks. Archive uses ACTION=install
+# and defers nested signing to exportArchive; signing there would make the
+# export replace signatures that it just needs to create once.
+if [ "${ACTION:-build}" != "install" ] && [ "${CODE_SIGNING_ALLOWED:-YES}" != "NO" ] &&
+   [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
+  for item in NodeMobile.framework DshNodeHost.framework DshFlock.framework DshRequireBuiltin.framework DshGuest.framework DshGuestBridge.framework; do
+    /usr/bin/codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" ${OTHER_CODE_SIGN_FLAGS:-} \
+      --preserve-metadata=identifier,entitlements "$FRAMEWORKS/$item"
+  done
 fi
-for item in NodeMobile.framework DshNodeHost.framework DshFlock.framework DshRequireBuiltin.framework DshGuest.framework DshGuestBridge.framework; do
-  /usr/bin/codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" ${OTHER_CODE_SIGN_FLAGS:-} \
-    --preserve-metadata=identifier,entitlements "$FRAMEWORKS/$item"
-done
