@@ -7,7 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../chat/support/harness.dart';
+
+import 'package:dsh_app/state/hosts_state.dart';
+
 import 'support/fake_plugin_host.dart';
+
+class _RemoteHost extends ActiveHostController {
+  @override
+  HostRef build() => const HostRef.ssh('remote');
+}
 
 void main() {
   setUpAll(loadTestFonts);
@@ -30,7 +38,7 @@ void main() {
               child: const Scaffold(body: CustomScrollView(slivers: [MarketSliver()])),
             ),
           ),
-          overrides: pluginOverrides(fakeHost(client)),
+          overrides: pluginOverrides(fakeHost(client, kind: HostKind.ssh, label: '电脑')),
         ),
       );
       await tester.pumpAndSettle();
@@ -47,4 +55,21 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('local mode shows the mobile Chat catalog, not the PC dshfind market', (tester) async {
+    final carrier = FakePluginCarrier();
+    carrier.handlers['pluginManager/listBundles'] = (_) => sampleBundles;
+    final client = DshClient.withCarrier(carrier);
+    addTearDown(client.close);
+    usePhoneView(tester);
+    await tester.pumpWidget(
+      testApp(
+        const Scaffold(body: CustomScrollView(slivers: [MarketSliver()])),
+        overrides: pluginOverrides(fakeHost(client)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Agent 增强'), findsNothing);
+    expect(find.text('全部'), findsNothing);
+  });
 }

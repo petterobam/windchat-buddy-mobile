@@ -84,6 +84,27 @@ Future<PluginInstallJob?> installChatPlugin(
     messenger?.showBriefNotice(l10n.pluginsHostInstallBlocked);
     return null;
   }
+  if (!host.isLocal) {
+    final archiveUrl = plugin.archiveUrl;
+    final checksum = plugin.checksumSha256;
+    if (archiveUrl == null || archiveUrl.isEmpty || checksum == null || checksum.isEmpty) {
+      messenger?.showBriefNotice(l10n.pluginsMarketInvalid);
+      return null;
+    }
+    return runPluginInstall(
+      context,
+      PluginInstallRequest(
+        name: plugin.packageName,
+        spec: '${plugin.packageName}@${plugin.latestVersion}',
+        version: plugin.latestVersion,
+        title: plugin.name,
+        remoteArchive: true,
+        archiveUrl: archiveUrl,
+        checksumSha256: checksum,
+        replaceInstalled: replace,
+      ),
+    );
+  }
   final guest = await GuestFs.local();
   if (guest == null) {
     messenger?.showBriefNotice(l10n.pluginsImportLocalOnly);

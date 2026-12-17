@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dsh_app/state/connection_state.dart';
+import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/plugins_state.dart';
 import 'package:dsh_app/ui/plugins/market_disclaimer.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
@@ -45,6 +46,11 @@ class _Overrides extends HttpOverrides {
 
 /// HttpOverrides' own client is the real one.
 class _RealHttp extends HttpOverrides {}
+
+class _RemoteHost extends ActiveHostController {
+  @override
+  HostRef build() => const HostRef.ssh('fake-host');
+}
 
 void main() {
   test('a server that does not speak TLS: a network error, not a format error', () async {
@@ -100,8 +106,10 @@ void main() {
         const PluginsScreen(initialTab: PluginsTab.market),
         overrides: [
           marketDisclaimerProvider.overrideWithBuild((ref, notifier) => true),
-          activeConnectionProvider.overrideWithValue(AsyncData(fakeHost(client))),
+          activeHostProvider.overrideWith(_RemoteHost.new),
+          activeConnectionProvider.overrideWithValue(AsyncData(fakeHost(client, kind: HostKind.ssh, label: '电脑'))),
           localSafeModeProvider.overrideWithValue(false),
+          officialMarketFetcherProvider.overrideWithValue(() async => emptyOfficialMarket),
           marketIndexFetcherProvider.overrideWithValue((url) async {
             attempts++;
             return HttpOverrides.runZoned(

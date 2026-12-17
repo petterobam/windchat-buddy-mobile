@@ -463,18 +463,39 @@ void main() {
       expect(names, contains('novel-writer'));
     });
 
-    test('relay hosts cannot install', () async {
+    test('relay hosts install a catalog archive through the Remote Host', () async {
       final relayCarrier = FakePluginCarrier(allowInstall: false);
+      relayCarrier.handlers['remotePlugins/install'] = (_) => installResult(application: 'restart-required');
       final relayClient = DshClient.withCarrier(relayCarrier);
       addTearDown(relayClient.close);
       final relay = ProviderContainer(
         overrides: pluginOverrides(fakeHost(relayClient, kind: HostKind.relay, label: '家里的 Mac · 远程')),
       );
       addTearDown(relay.dispose);
-      expect(relay.read(pluginHostProvider)!.canInstall, isFalse);
-      final job = await relay.read(pluginInstallsProvider.notifier).install(request);
-      expect(job.failure!.kind, PluginFailureKind.unsupported);
+      expect(relay.read(pluginHostProvider)!.canInstall, isTrue);
+      final job = await relay
+          .read(pluginInstallsProvider.notifier)
+          .install(
+            PluginInstallRequest(
+              name: 'novel-writer',
+              spec: 'novel-writer@1.0.2',
+              version: '1.0.2',
+              remoteArchive: true,
+              archiveUrl: 'https://aigc-oss.huacemedia.com/upload/wind-chat/plugins/novel-writer/1.0.2.zip',
+              checksumSha256: 'a' * 64,
+            ),
+          );
+      expect(job.phase, PluginInstallPhase.succeeded);
+      expect(job.needsRestart, isTrue);
       expect(relayCarrier.argsOf('pluginManager/installBundle'), isEmpty);
+      expect(relayCarrier.argsOf('remotePlugins/install').single, {
+        'archiveUrl': 'https://aigc-oss.huacemedia.com/upload/wind-chat/plugins/novel-writer/1.0.2.zip',
+        'checksumSha256': 'a' * 64,
+        'name': 'novel-writer',
+        'version': '1.0.2',
+        'requestId': job.requestId,
+        'replaceInstalled': false,
+      });
       expect(pluginInstallCommand('novel-writer@1.0.2'), 'dsh plugin --profile web add novel-writer@1.0.2');
     });
   });

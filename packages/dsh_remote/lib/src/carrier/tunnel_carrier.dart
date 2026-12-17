@@ -57,6 +57,7 @@ const Set<String> harnessRemoteAllowlist = {
   'pluginManager/listPlugins',
   'pluginManager/setBundleEnabled',
   'pluginManager/setPluginEnabled',
+  'remotePlugins/install',
   'permissionPresets/catalog',
   'schedule/list',
   'schedule/catalog',

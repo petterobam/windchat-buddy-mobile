@@ -45,7 +45,7 @@ This option isn’t available on iOS. When connected to a remote host, the app d
 - **Uninstall**: in the details, tap **Uninstall** and confirm; you can tap **Undo** on the notice within 4 seconds, and leaving the app uninstalls it at once. The plugin is removed from the host; its data and settings are kept. Sometimes an engine restart is needed to remove it fully.
 - **DSH official** components can be turned on or off but not uninstalled, and the switch applies to every chat on that host.
 
-Over DSH Remote, plugins can only be turned on or off. To install or uninstall, tap **Get install command** or **Get uninstall command** and run it on that computer. Plugins can't be installed or uninstalled in Safe mode.
+Over DSH Remote, a Chat-plaza plugin can be installed on the remote computer when it runs a Remote host plugin version that supports `remotePlugins/install`. Older Remote hosts or unsupported packages still show the terminal install command. Plugins can't be installed or uninstalled in Safe mode.
 
 ## Edit plugin settings in the app
 

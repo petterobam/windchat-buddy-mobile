@@ -63,10 +63,11 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
     final filter = ref.watch(marketFilterProvider);
-    final catalog = ref.watch(marketAllProvider);
-    final official = ref.watch(officialMarketProvider);
-    final chatPlugins = ref.watch(chatPluginCatalogProvider);
     final host = ref.watch(pluginHostProvider);
+    final remote = host?.isLocal == false;
+    final catalog = remote ? ref.watch(marketAllProvider) : null;
+    final official = remote ? ref.watch(officialMarketProvider) : null;
+    final chatPlugins = ref.watch(chatPluginCatalogProvider);
     final bundles = ref.watch(installedPluginsProvider).value;
     final installs = ref.watch(pluginInstallsProvider);
     final searching = filter.terms.isNotEmpty;
@@ -79,7 +80,10 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
     // 官方 and 适配 DSH Go: the official index. Searching hides a section with
     // nothing to show; otherwise it says 暂无, or that it didn't load.
     List<Widget> section(MarketSection which, String title) {
-      final entries = official.whenOrNull(data: (c) => marketSection(c, which, filter));
+      if (!remote) return const [];
+      final officialState = official;
+      if (officialState == null) return const [];
+      final entries = officialState.whenOrNull(data: (c) => marketSection(c, which, filter));
       if (searching && (entries == null || entries.isEmpty)) return const [];
       return [
         SliverToBoxAdapter(child: _SectionTitle(title)),
@@ -87,7 +91,7 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
           _cards(entries)
         else
           SliverToBoxAdapter(
-            child: official.when(
+            child: officialState.when(
               skipLoadingOnRefresh: false,
               loading: () => _SectionNote(l10n.marketSectionLoading),
               error: (error, _) => _SectionNote(
@@ -101,97 +105,104 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
       ];
     }
 
-    final body = catalog.when<List<Widget>>(
-      skipLoadingOnRefresh: false,
-      loading: () => [SliverToBoxAdapter(child: PluginsLoading(l10n.pluginsMarketLoading))],
-      error: (error, _) => [
-        SliverToBoxAdapter(
-          child: PluginsErrorCard(
-            title: l10n.pluginsMarketLoadFailed,
-            message: error is MarketFetchException ? error.message : l10n.pluginsMarketInvalid,
-            onRetry: () => ref.invalidate(marketCatalogProvider),
-          ),
-        ),
-      ],
-      data: (catalog) {
-        final results = filterMarket(catalog, filter);
-        final hidden = hiddenWebOnlyCount(catalog, filter);
-        final categories = [
-          for (final c in catalog.categories)
-            if (filter.showWebOnly ||
-                filter.category == c.id ||
-                catalog.entries.any((e) => e.plugin.category == c.id && !e.webOnly))
-              c,
-        ];
-        return [
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 52,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                children: [
-                  _CategoryChip(
-                    label: l10n.pluginsAll,
-                    selected: filter.category == null,
-                    onSelected: () => ref.read(marketFilterProvider.notifier).setCategory(null),
-                  ),
-                  for (final c in categories)
-                    _CategoryChip(
-                      label: c.title.resolve(Localizations.localeOf(context).languageCode),
-                      selected: filter.category == c.id,
-                      onSelected: () =>
-                          ref.read(marketFilterProvider.notifier).setCategory(filter.category == c.id ? null : c.id),
-                    ),
-                ],
+    final body = catalog == null
+        ? const <Widget>[]
+        : catalog.when<List<Widget>>(
+            skipLoadingOnRefresh: false,
+            loading: () => [SliverToBoxAdapter(child: PluginsLoading(l10n.pluginsMarketLoading))],
+            error: (error, _) => [
+              SliverToBoxAdapter(
+                child: PluginsErrorCard(
+                  title: l10n.pluginsMarketLoadFailed,
+                  message: error is MarketFetchException ? error.message : l10n.pluginsMarketInvalid,
+                  onRetry: () => ref.invalidate(marketCatalogProvider),
+                ),
               ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      (official.value?.entries.isNotEmpty ?? false)
-                          ? l10n.marketCombinedCount(results.length)
-                          : l10n.pluginsMarketCount(results.length),
-                      style: AppType.tabular(theme.textTheme.bodySmall!.copyWith(color: colors.textTertiary)),
+            ],
+            data: (catalog) {
+              final results = filterMarket(catalog, filter);
+              final hidden = hiddenWebOnlyCount(catalog, filter);
+              final categories = [
+                for (final c in catalog.categories)
+                  if (filter.showWebOnly ||
+                      filter.category == c.id ||
+                      catalog.entries.any((e) => e.plugin.category == c.id && !e.webOnly))
+                    c,
+              ];
+              return [
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 52,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                      children: [
+                        _CategoryChip(
+                          label: l10n.pluginsAll,
+                          selected: filter.category == null,
+                          onSelected: () => ref.read(marketFilterProvider.notifier).setCategory(null),
+                        ),
+                        for (final c in categories)
+                          _CategoryChip(
+                            label: c.title.resolve(Localizations.localeOf(context).languageCode),
+                            selected: filter.category == c.id,
+                            onSelected: () => ref
+                                .read(marketFilterProvider.notifier)
+                                .setCategory(filter.category == c.id ? null : c.id),
+                          ),
+                      ],
                     ),
                   ),
-                  if (hidden > 0 || filter.showWebOnly)
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 32),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        textStyle: theme.textTheme.labelMedium,
-                      ),
-                      onPressed: () => ref.read(marketFilterProvider.notifier).setShowWebOnly(!filter.showWebOnly),
-                      child: Text(filter.showWebOnly ? l10n.pluginsHideWeb : l10n.pluginsShowWebCount(hidden)),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 4, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            (official?.value?.entries.isNotEmpty ?? false)
+                                ? l10n.marketCombinedCount(results.length)
+                                : l10n.pluginsMarketCount(results.length),
+                            style: AppType.tabular(theme.textTheme.bodySmall!.copyWith(color: colors.textTertiary)),
+                          ),
+                        ),
+                        if (hidden > 0 || filter.showWebOnly)
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              textStyle: theme.textTheme.labelMedium,
+                            ),
+                            onPressed: () =>
+                                ref.read(marketFilterProvider.notifier).setShowWebOnly(!filter.showWebOnly),
+                            child: Text(filter.showWebOnly ? l10n.pluginsHideWeb : l10n.pluginsShowWebCount(hidden)),
+                          ),
+                      ],
                     ),
-                ],
-              ),
-            ),
-          ),
-          if (results.isEmpty)
-            SliverToBoxAdapter(
-              child: EmptyView(
-                icon: AppIcons.noResults,
-                title: filter.query.trim().isEmpty
-                    ? l10n.pluginsNoCategoryPlugins
-                    : l10n.pluginsNoSearchResults(filter.query.trim()),
-                padding: const EdgeInsets.fromLTRB(32, 32, 32, 24),
-              ),
-            )
-          else
-            _cards(results),
-        ];
-      },
-    );
+                  ),
+                ),
+                if (results.isEmpty)
+                  SliverToBoxAdapter(
+                    child: EmptyView(
+                      icon: AppIcons.noResults,
+                      title: filter.query.trim().isEmpty
+                          ? l10n.pluginsNoCategoryPlugins
+                          : l10n.pluginsNoSearchResults(filter.query.trim()),
+                      padding: const EdgeInsets.fromLTRB(32, 32, 32, 24),
+                    ),
+                  )
+                else
+                  _cards(results),
+              ];
+            },
+          );
 
     List<Widget> chatSection(AsyncValue<List<MobileBuddyPlugin>> value) {
-      final plugins = value.value ?? const <MobileBuddyPlugin>[];
+      final plugins = [
+        for (final plugin in value.value ?? const <MobileBuddyPlugin>[])
+          if (filter.terms.isEmpty || _chatPluginMatches(plugin, filter.terms)) plugin,
+      ];
       if (plugins.isEmpty && !value.hasError) return const [];
       if (searching && plugins.isEmpty) return const [];
       return [
@@ -280,11 +291,13 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
       slivers: [
         SliverToBoxAdapter(child: searchField),
         ...chatSection(chatPlugins),
-        ...section(MarketSection.official, l10n.marketSectionOfficial),
-        ...section(MarketSection.adapted, l10n.marketSectionAdapted),
-        SliverToBoxAdapter(child: _SectionTitle(l10n.marketSectionAll)),
-        ...body,
-        const SliverToBoxAdapter(child: _SubmitPlugin()),
+        if (remote) ...[
+          ...section(MarketSection.official, l10n.marketSectionOfficial),
+          ...section(MarketSection.adapted, l10n.marketSectionAdapted),
+          SliverToBoxAdapter(child: _SectionTitle(l10n.marketSectionAll)),
+          ...body,
+          const SliverToBoxAdapter(child: _SubmitPlugin()),
+        ],
       ],
     );
   }
@@ -405,6 +418,11 @@ class _SubmitPlugin extends StatelessWidget {
       ),
     );
   }
+}
+
+bool _chatPluginMatches(MobileBuddyPlugin plugin, List<String> terms) {
+  final haystack = [plugin.name, plugin.summary, plugin.description, ...plugin.tags].join(' ').toLowerCase();
+  return terms.every((term) => haystack.contains(term.toLowerCase()));
 }
 
 class _CategoryChip extends StatelessWidget {

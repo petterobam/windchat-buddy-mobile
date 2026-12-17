@@ -1,19 +1,43 @@
 // The authenticated WindChat plugin catalogue. It is the product's canonical
 // official list, while dshfind remains the community-discovery index.
 
+import 'dart:io' show Platform;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../plugins/native/native_state.dart' show nativeContributionsProvider;
 import '../windchat/mobile_product_state.dart';
 import '../windchat/windchat_auth.dart';
+import 'hosts_state.dart' show activeHostProvider, activeRelayHostProvider;
 import 'plugins_state.dart';
+
+/// Platforms whose catalog belongs to the selected execution target.
+///
+/// A local DSH is the phone and uses its mobile scene. A Remote Host is a
+/// desktop machine: use its reported OS when available, otherwise query the
+/// three desktop scenes and merge their entries by package identity.
+final chatPluginCatalogPlatformsProvider = Provider<List<String>>((ref) {
+  final active = ref.watch(activeHostProvider);
+  if (active.isLocal) {
+    return [Platform.isIOS ? 'ios' : 'android'];
+  }
+  final relay = ref.watch(activeRelayHostProvider);
+  final desktop = switch (relay?.platform?.toLowerCase()) {
+    'darwin' || 'macos' || 'mac' => 'darwin',
+    'win32' || 'windows' => 'win32',
+    'linux' => 'linux',
+    _ => null,
+  };
+  return desktop == null ? const ['darwin', 'win32', 'linux'] : [desktop];
+});
 
 final chatPluginCatalogProvider = FutureProvider<List<MobileBuddyPlugin>>((ref) async {
   final auth = ref.watch(windChatAuthProvider).value;
   if (auth?.signedIn != true) return const [];
   final token = await ref.read(windChatAuthProvider.notifier).validAccessToken();
   if (token == null || token.isEmpty) return const [];
-  return ref.read(mobileProductApiProvider).loadBuddyPlugins(token);
+  final platforms = ref.watch(chatPluginCatalogPlatformsProvider);
+  return ref.read(mobileProductApiProvider).loadBuddyPlugins(token, platforms: platforms);
 }, retry: (_, _) => null);
 
 final chatPluginByPackageProvider = Provider<Map<String, MobileBuddyPlugin>>((ref) {

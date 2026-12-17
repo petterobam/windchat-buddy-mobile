@@ -35,9 +35,10 @@ class PluginHost {
   /// (HarmonyOS's own), so there is nothing to offer and no command to show.
   final bool installRefused;
 
-  /// The relay's allow-list has no install/remove; there the app shows the
-  /// command to run on that computer instead.
-  bool get canInstall => !safeMode && !installRefused && client.canInstallPlugins;
+  /// Relays use the fixed catalog-archive installer; local hosts use DSH's
+  /// native install and remove endpoints.
+  bool get canInstall =>
+      !safeMode && !installRefused && (client.canInstallPlugins || client.supportsEndpoint('remotePlugins/install'));
 }
 
 /// The on-device engine runs in safe mode. A seam of its own so plugin state

@@ -11,6 +11,10 @@ class PluginInstallRequest {
     this.title,
     this.registry,
     this.localArchive = false,
+    this.remoteArchive = false,
+    this.archiveUrl,
+    this.checksumSha256,
+    this.version,
     this.replaceInstalled = false,
     this.finishesUpdate = false,
     this.approvedBuilds = const [],
@@ -23,6 +27,12 @@ class PluginInstallRequest {
   final String? title;
   final String? registry;
   final bool localArchive;
+
+  /// A Chat-plaza ZIP the Remote Host downloads and installs itself.
+  final bool remoteArchive;
+  final String? archiveUrl;
+  final String? checksumSha256;
+  final String? version;
   final bool replaceInstalled;
 
   /// A retry of an update whose first attempt already removed the old copy.
@@ -47,6 +57,10 @@ class PluginInstallRequest {
     title: title,
     registry: registry,
     localArchive: localArchive,
+    remoteArchive: remoteArchive,
+    archiveUrl: archiveUrl,
+    checksumSha256: checksumSha256,
+    version: version,
     finishesUpdate: replaceInstalled || finishesUpdate,
     approvedBuilds: builds,
     published: published,
@@ -188,7 +202,10 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
       request: request,
       requestId: 'dsh-app-${DateTime.now().microsecondsSinceEpoch}-${_random.nextInt(1 << 32)}',
     );
-    if (host == null || !host.canInstall || (request.localArchive && !host.isLocal)) {
+    if (host == null ||
+        !host.canInstall ||
+        (request.localArchive && !host.isLocal) ||
+        (request.remoteArchive && host.isLocal)) {
       final failed = job.copyWith(
         phase: PluginInstallPhase.failed,
         failure: host == null
@@ -367,7 +384,7 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
           );
         }
       }
-      if (job.request.replaceInstalled) {
+      if (job.request.replaceInstalled && !job.request.remoteArchive) {
         _update(name, requestId, (j) => j.copyWith(phase: PluginInstallPhase.removing));
         final removed = await client.removeBundle(name);
         if (!removed.succeeded) {
@@ -403,16 +420,43 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
       );
       PluginOperationResult result;
       try {
-        result = await client.installBundle(
-          job.request.spec,
-          requestId: requestId,
-          enabled: true,
-          saveExact: true,
-          registry: job.request.registry,
-          approvedBuilds: job.request.approvedBuilds.isEmpty ? null : job.request.approvedBuilds,
-        );
+        if (job.request.remoteArchive) {
+          final archiveUrl = job.request.archiveUrl;
+          final checksum = job.request.checksumSha256;
+          final version = job.request.version;
+          if (archiveUrl == null || checksum == null || version == null) {
+            return finish(
+              (j) => j.copyWith(
+                phase: PluginInstallPhase.failed,
+                failure: PluginFailure(
+                  PluginFailureKind.network,
+                  appL10n.pluginsMarketInvalid,
+                  appL10n.marketVerificationUnavailableBody,
+                ),
+              ),
+            );
+          }
+          final value = await client.rpc.call('remotePlugins/install', {
+            'archiveUrl': archiveUrl,
+            'checksumSha256': checksum,
+            'name': name,
+            'version': version,
+            'requestId': requestId,
+            'replaceInstalled': job.request.replaceInstalled,
+          });
+          result = PluginOperationResult.fromJson(value);
+        } else {
+          result = await client.installBundle(
+            job.request.spec,
+            requestId: requestId,
+            enabled: true,
+            saveExact: true,
+            registry: job.request.registry,
+            approvedBuilds: job.request.approvedBuilds.isEmpty ? null : job.request.approvedBuilds,
+          );
+        }
       } on DshException catch (error) {
-        if (error is DshRemoteException) rethrow;
+        if (error is DshRemoteException || job.request.remoteArchive) rethrow;
         result = await _recover(
           client,
           requestId,

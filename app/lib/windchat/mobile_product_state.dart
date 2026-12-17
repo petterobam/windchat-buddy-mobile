@@ -15,6 +15,7 @@ import '../state/app_info.dart';
 import '../state/connection_state.dart';
 import '../state/engine_settings_state.dart' show engineSettingsProvider;
 import '../state/plugins_state.dart' show installedPluginsProvider;
+import '../update/version.dart';
 import '../usage/usage_ledger.dart' show UsageDevice;
 import '../usage/usage_net.dart' show UsageDeviceChannel;
 import 'windchat_auth.dart';
@@ -220,6 +221,30 @@ class MobileBuddyPlugin {
   }
 }
 
+MobileBuddyPlugin _mergeBuddyPlugin(MobileBuddyPlugin left, MobileBuddyPlugin right) {
+  final leftVersion = AppVersion.tryParse(left.latestVersion);
+  final rightVersion = AppVersion.tryParse(right.latestVersion);
+  final rightIsNewer = leftVersion == null || (rightVersion != null && rightVersion.compareTo(leftVersion) > 0);
+  final latest = rightIsNewer ? right : left;
+  return MobileBuddyPlugin(
+    id: latest.id,
+    name: latest.name,
+    summary: latest.summary,
+    description: latest.description,
+    packageName: latest.packageName,
+    category: latest.category,
+    kind: latest.kind,
+    latestVersion: latest.latestVersion,
+    publisherType: latest.publisherType,
+    iconUrl: latest.iconUrl,
+    archiveUrl: latest.archiveUrl,
+    checksumSha256: latest.checksumSha256,
+    platforms: {...left.platforms, ...right.platforms}.toList(growable: false),
+    tags: {...left.tags, ...right.tags}.toList(growable: false),
+    changelog: latest.changelog,
+  );
+}
+
 List<String> _mobileStringList(Object? value) => value is List
     ? [
         for (final item in value)
@@ -325,21 +350,46 @@ class MobileProductApi {
         ]
       : const [];
 
-  Future<List<MobileBuddyPlugin>> loadBuddyPlugins(String token, {String? platform}) async {
-    final targetPlatform =
-        platform ??
-        (Platform.isIOS
-            ? 'ios'
-            : Platform.isAndroid
-            ? 'android'
-            : null);
-    final uri = Uri.parse(MobileProductConfig.buddyPluginsEndpoint)
-        .replace(queryParameters: {'channel': 'stable', 'platform': ?targetPlatform});
-    final response = await _client.get(uri, headers: _headers(token));
-    final body = _check(response, '插件目录同步失败');
-    final raw = body['plugins'];
-    if (raw is! List) return const [];
-    return [for (final item in raw) ?MobileBuddyPlugin.tryFrom(item)];
+  Future<List<MobileBuddyPlugin>> loadBuddyPlugins(
+    String token, {
+    String? platform,
+    Iterable<String>? platforms,
+  }) async {
+    final inferred = Platform.isIOS
+        ? 'ios'
+        : Platform.isAndroid
+        ? 'android'
+        : null;
+    final requested = (platforms?.toList(growable: false) ?? <String>[?platform, if (platform == null) ?inferred])
+        .whereType<String>()
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (requested.isEmpty) return const [];
+    final byId = <String, MobileBuddyPlugin>{};
+    Object? lastError;
+    var succeeded = 0;
+    for (final targetPlatform in requested) {
+      final uri = Uri.parse(MobileProductConfig.buddyPluginsEndpoint)
+          .replace(queryParameters: {'channel': 'stable', 'platform': targetPlatform});
+      try {
+        final response = await _client.get(uri, headers: _headers(token));
+        final body = _check(response, '插件目录同步失败');
+        final raw = body['plugins'];
+        succeeded += 1;
+        if (raw is! List) continue;
+        for (final item in raw) {
+          final plugin = MobileBuddyPlugin.tryFrom(item);
+          if (plugin == null) continue;
+          final previous = byId[plugin.id];
+          byId[plugin.id] = previous == null ? plugin : _mergeBuddyPlugin(previous, plugin);
+        }
+      } on Object catch (error) {
+        lastError = error;
+      }
+    }
+    if (succeeded == 0 && lastError != null) throw lastError;
+    return byId.values.toList(growable: false);
   }
 
   Future<void> sendEvents(String token, MobileDeviceIdentity identity, List<Map<String, Object?>> events) async {
