@@ -123,6 +123,22 @@ class ReleaseTestFlightContract(unittest.TestCase):
         ):
             self.assertIn(required, self.source)
 
+    def test_release_cleans_generated_build_products_and_checks_free_space(self):
+        for required in (
+            'clean_stale_build_outputs',
+            '"$FLUTTER_BIN" clean',
+            '"$HOME/Library/Developer/Xcode/DerivedData"/Runner-*',
+            'WorkspacePath',
+            'DSH_IOS_MIN_FREE_GB:-25',
+            'not enough free space',
+        ):
+            self.assertIn(required, self.source)
+        cleanup = self.source.index('clean_stale_build_outputs\n  FREE_KB')
+        bump = self.source.index('BUMP_BACKUP="$(mktemp')
+        build = self.source.index('build ipa --release --no-pub')
+        self.assertLess(cleanup, bump)
+        self.assertLess(cleanup, build)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -74,6 +74,7 @@ RELEASE_COMMIT=""
 RELEASE_TAG=""
 PUSH_STATUS="not-requested"
 IPA_TMP=""
+MIN_FREE_GB="${DSH_IOS_MIN_FREE_GB:-25}"
 
 cleanup() {
   if [[ -n "$IPA_TMP" ]]; then rm -rf "$IPA_TMP"; fi
@@ -179,6 +180,40 @@ if [[ -z "$BUILD_NUMBER" ]]; then
   BUILD_NUMBER="$(python3 "$ROOT/tooling/build_number.py")"
 fi
 [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]] || die "build number must be numeric: $BUILD_NUMBER"
+[[ "$MIN_FREE_GB" =~ ^[0-9]+$ ]] || die "DSH_IOS_MIN_FREE_GB must be a non-negative integer"
+
+free_kb() {
+  df -Pk "$ROOT" | awk 'NR == 2 { print $4 }'
+}
+
+clean_stale_build_outputs() {
+  local before after app_real workspace
+  before="$(free_kb)"
+  note "Cleaning stale Flutter and Xcode build outputs"
+  # A failed App Store archive can leave tens of gigabytes behind. These are
+  # generated build products only; source, credentials, release ledgers and
+  # uploaded IPAs are not touched.
+  (cd "$APP" && "$FLUTTER_BIN" clean >/dev/null) || die "flutter clean failed"
+  app_real="$(cd "$APP" && pwd -P)"
+  for workspace in "$HOME/Library/Developer/Xcode/DerivedData"/Runner-*; do
+    [[ -d "$workspace" ]] || continue
+    info_workspace="$(plutil -extract WorkspacePath raw -o - "$workspace/info.plist" 2>/dev/null || true)"
+    if [[ "$info_workspace" == "$app_real/ios/Runner.xcworkspace" ]]; then
+      /bin/rm -rf "$workspace"
+    fi
+  done
+  after="$(free_kb)"
+  printf 'Free space after cleanup: %s GB\n' "$(awk -v kb="$after" 'BEGIN { printf "%.1f", kb / 1024 / 1024 }')"
+}
+
+if (( ! CHECK_ONLY )); then
+  clean_stale_build_outputs
+  FREE_KB="$(free_kb)"
+  MIN_FREE_KB="$(( MIN_FREE_GB * 1024 * 1024 ))"
+  if (( FREE_KB < MIN_FREE_KB )); then
+    die "not enough free space: need ${MIN_FREE_GB} GB, have $(awk -v kb="$FREE_KB" 'BEGIN { printf "%.1f", kb / 1024 / 1024 }') GB after cleaning generated build outputs; remove old IPAs under $OUTPUT_ROOT or free disk space"
+  fi
+fi
 
 if (( BUMP )); then
   [[ -z "$VERSION" ]] || die "--bump cannot be combined with --version"
