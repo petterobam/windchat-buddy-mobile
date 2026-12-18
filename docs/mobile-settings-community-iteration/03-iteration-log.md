@@ -290,3 +290,18 @@
 - `flutter analyze`（本次涉及文件）：无问题。
 - `tooling/ios/test-local-mode-contract.py`、`test-engine-payload.py`、
   `test-guest-embedding.py`：全部通过。
+
+## 2026-12-18 · 第 7 轮：账号卡常驻入口与防回归记忆
+
+- Provider 详情页的修复入口不足以覆盖真实故障：用户可能停留在账号设置页，
+  无法先找到 `huace-default` 渠道详情。`0b4f3c482` 在有效登录账号卡中增加
+  常驻「重新修复本机模型」，保留 Provider 详情页入口作为第二路径。
+- TestFlight `0.1.20+2030506245` 基于 `b12f11220`，只包含
+  `4def31c8c` 的凭据自愈，不包含后提交的账号卡入口
+  `0b4f3c482`。这验证了一个发布事实：构建流程成功不等于用户安装包包含
+  最新修复，必须以 tag/build 的提交祖先关系和安装包源码为准。
+- 验证：账号卡测试 2 项通过；账号卡、模型状态与 Provider 页面合计 41 项
+  通过；涉及文件 `flutter analyze` 无问题；iOS Simulator Debug 构建通过。
+- 防回归：`AGENTS.md` 新增本机托管模型自愈的发布阻断约束；新增
+  `wind-buddy-mobile-development` Codex skill，后续移动端研发必须在模型同步、
+  凭据写入、账号卡恢复入口和 TestFlight 来源核验上执行同一门禁。

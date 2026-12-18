@@ -40,6 +40,22 @@ This repository owns the 有风 Buddy iOS/Android mobile application.
 - For Android local-mode changes, verify a release APK with the bundled runtime. A debug APK without runtime assets is not evidence and must not be used to declare local mode working.
 - If any local-mode gate fails or cannot run, do not claim completion. Record the exact failed/skipped gate as the blocker for the owning task.
 
+## Important memory: managed local-model sync must be self-healing
+
+This is a release-blocking invariant for both iOS and Android. It exists because an installed local runtime can be healthy while the managed Huace model route or its short-lived credential is missing.
+
+- A missing managed model key is not evidence that the whole local database is corrupt. Diagnose the `llm-pi-ai` provider route `huace-default` and read `HUACE_MAAS_API_KEY` through `credentials/describe` before proposing any data reset.
+- The local runtime may connect before `llm-pi-ai` settings are available. A null provider/settings read is a retryable provisioning failure; it must never return as a silent success or leave the UI claiming that model setup completed.
+- A successful `credentials/set` is not proof that the credential exists. Read back `HUACE_MAAS_API_KEY.configured`; if it is false, rewrite the short-lived credential once and read it back again. If it is still missing, surface an actionable failure.
+- A valid signed-in account card must always expose `重新修复本机模型` on iOS and Android. Do not hide recovery only in the managed provider detail page or behind a particular provider error state.
+- The repair must stay targeted: overwrite only `huace-default`, `HUACE_MAAS_API_KEY`, the optional `WIND_CHAT_ACCESS_TOKEN`, and the default model when the user has not already chosen one. Preserve accounts, sessions, workspaces, other providers, plugins and media.
+- Reassert the managed route and credential when the app returns to the foreground. Serialize concurrent apply/repair operations so repair waits for an in-flight provisioning pass and then performs its own verified write.
+- Do not recommend erase-install, clear all app data, delete the workspace or recreate every provider as the normal fix. Those are destructive last resorts and require explicit evidence and user approval.
+- Changes touching model synchronization, local model credentials, provider provisioning, account-card recovery or model refresh must run the focused tests for `mobile_product_state`, `windchat_account_card` and provider pages, plus `flutter analyze --no-fatal-infos`. A real local-runtime simulator/device check must delete the managed credential and prove the repair restores it while preserving an unrelated provider.
+- TestFlight/Android artifacts are not evidence that a fix shipped. Verify the tag/build commit ancestry and confirm the installed package contains the recovery entry before asking the user to retest. `0.1.20+2030506245` contained the provider-detail repair (`4def31c8c`) but not the account-card entry (`0b4f3c482`), which produced a false "nothing changed" report.
+
+The incident record and regression detail live in [docs/mobile-settings-community-iteration/03-iteration-log.md](docs/mobile-settings-community-iteration/03-iteration-log.md). The reusable Codex checklist is the global `wind-buddy-mobile-development` skill.
+
 ## Required baseline
 
 - Flutter 3.50.1 for the mobile application
