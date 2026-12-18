@@ -14,6 +14,7 @@ import 'package:dsh_app/ui/providers/providers_page.dart';
 import 'package:dsh_app/ui/remote/remote_screen.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
+import 'package:dsh_app/windchat/mobile_product_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -31,6 +32,18 @@ Future<void> _pump(WidgetTester tester, Widget home, List<Override> overrides) a
   addTearDown(tester.view.reset);
   await tester.pumpWidget(goldenApp(home: home, brightness: Brightness.light, overrides: overrides));
   await settle(tester);
+}
+
+class _RecordingMobileModelAccess extends MobileModelAccessController {
+  int repairs = 0;
+
+  @override
+  Future<MobileModelAccessState> build() async => const MobileModelAccessState();
+
+  @override
+  Future<void> repairLocal() async {
+    repairs++;
+  }
 }
 
 void main() {
@@ -208,6 +221,32 @@ void main() {
       );
       expect(find.byTooltip('编辑'), findsNothing);
       expect(find.text('这个渠道在网页版里配置，这里只能查看和删除'), findsOneWidget);
+    });
+
+    testWidgets('the managed Huace route offers targeted repair instead of manual key editing', (tester) async {
+      const provider = ProviderProfile(
+        route: windChatManagedProviderRoute,
+        displayName: '华策默认模型',
+        api: 'openai-completions',
+        baseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+        apiKeyEnv: windChatManagedKeyRef,
+        models: [
+          ProviderModelSpec(id: 'deepseek-v4-flash', input: ['text']),
+        ],
+      );
+      final access = _RecordingMobileModelAccess();
+      await _pump(tester, const ProviderDetailPage(providerId: windChatManagedProviderRoute), [
+        ...providerOverrides(FakeProviderBackend(profiles: const [provider])),
+        mobileModelAccessProvider.overrideWith(() => access),
+      ]);
+
+      expect(find.widgetWithText(FilledButton, '重新修复本机模型'), findsOneWidget);
+      expect(find.text('填写 API Key'), findsNothing);
+      expect(find.byTooltip('编辑'), findsNothing);
+      expect(tester.widget<TextButton>(find.widgetWithText(TextButton, '删除渠道')).onPressed, isNull);
+      await tester.tap(find.widgetWithText(FilledButton, '重新修复本机模型'));
+      await settle(tester);
+      expect(access.repairs, 1);
     });
 
     testWidgets('missing key offers one primary edit action only when writable', (tester) async {

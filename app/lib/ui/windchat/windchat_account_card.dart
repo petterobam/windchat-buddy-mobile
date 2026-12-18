@@ -191,7 +191,7 @@ class _MobileModelTile extends ConsumerWidget {
       onTap: state.ready
           ? () => unawaited(_choose(context, ref, state))
           : state.phase == MobileModelPhase.failed
-          ? () => unawaited(ref.read(mobileModelAccessProvider.notifier).retry())
+          ? () => unawaited(ref.read(mobileModelAccessProvider.notifier).repairLocal())
           : null,
     );
   }

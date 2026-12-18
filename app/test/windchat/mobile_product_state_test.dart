@@ -90,7 +90,7 @@ void main() {
       }),
     );
 
-    final plugins = await api.loadBuddyPlugins('windchat-access');
+    final plugins = await api.loadBuddyPlugins('windchat-access', platform: 'ios');
 
     expect(captured.url.path, '/api/buddy/plugins');
     expect(captured.url.queryParameters['channel'], 'stable');
@@ -231,6 +231,147 @@ void main() {
     expect(writtenOps?.map((op) => op.value), containsAll([windChatManagedProviderRoute, 'deepseek-v4-flash']));
   });
 
+  test('missing pi-ai settings fail visibly instead of silently skipping route and key', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    var stored = 0;
+
+    await expectLater(
+      installWindChatManagedModels(
+        access: access,
+        readProviders: () async => null,
+        saveProvider: (profile) async => ProviderSettings(profiles: [profile], revision: 2),
+        storeKey: (_, _) async => stored++,
+        readSettings: (_) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 7),
+        writeSettings: (_, _, _) async => throw StateError('must not write'),
+      ),
+      throwsA(isA<MobileModelProvisioningException>()),
+    );
+    expect(stored, 0);
+  });
+
+  test('credential verification repairs a route whose key disappeared after a runtime reset', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    final profile = windChatManagedProviderProfile(access)!;
+    var providerWrites = 0;
+    var stores = 0;
+    var configured = false;
+
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: () async => ProviderSettings(profiles: [profile], revision: 1),
+      saveProvider: (profile) async {
+        providerWrites++;
+        return ProviderSettings(profiles: [profile], revision: 2);
+      },
+      storeKey: (_, ref) async {
+        if (ref == windChatManagedKeyRef) {
+          stores++;
+          configured = true;
+        }
+      },
+      readSettings: (_) async => const SettingsSection(
+        ns: 'agent-default-model',
+        value: {},
+        revision: 7,
+        user: {'provider': 'deepseek-official', 'model': 'deepseek-flash'},
+      ),
+      writeSettings: (_, _, _) async => throw StateError('must not write'),
+      // Simulate a stale first read after the credential file was reset; the
+      // targeted second write must restore the key rather than leave it missing.
+      readCredentials: (_) async {
+        if (stores == 1) configured = false;
+        return {windChatManagedKeyRef: CredentialStatus(configured: configured, writable: true)};
+      },
+    );
+
+    expect(providerWrites, 0);
+    expect(stores, 2);
+  });
+
+  test('credential verification fails when the managed key remains missing', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+
+    await expectLater(
+      installWindChatManagedModels(
+        access: access,
+        readProviders: () async => const ProviderSettings(profiles: [], revision: 1),
+        saveProvider: (profile) async => ProviderSettings(profiles: [profile], revision: 2),
+        storeKey: (_, _) async {},
+        readSettings: (_) async => const SettingsSection(ns: 'agent-default-model', value: {}, revision: 7),
+        writeSettings: (_, _, _) async => throw StateError('must not write'),
+        readCredentials: (_) async => const {
+          windChatManagedKeyRef: CredentialStatus(configured: false, writable: true),
+        },
+      ),
+      throwsA(isA<MobileModelProvisioningException>()),
+    );
+  });
+
+  test('targeted repair keeps unrelated providers and the user model choice', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    final existing = ProviderProfile(
+      route: 'custom-existing',
+      displayName: 'Existing route',
+      api: ProviderApi.openaiCompletions.wire,
+      baseUrl: 'https://existing.example/v1',
+      apiKeyEnv: 'CUSTOM_EXISTING_API_KEY',
+      models: const [
+        ProviderModelSpec(id: 'existing-model', input: ['text']),
+      ],
+    );
+    final saves = <ProviderProfile>[];
+    var defaultWrites = 0;
+
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: () async => ProviderSettings(profiles: [existing], revision: 1),
+      saveProvider: (profile) async {
+        saves.add(profile);
+        return ProviderSettings(profiles: [existing, profile], revision: 2);
+      },
+      storeKey: (_, _) async {},
+      readSettings: (_) async => const SettingsSection(
+        ns: 'agent-default-model',
+        value: {},
+        revision: 7,
+        user: {'provider': 'custom-existing', 'model': 'existing-model'},
+      ),
+      writeSettings: (_, _, _) async {
+        defaultWrites++;
+        return const SettingsSection(ns: 'agent-default-model', value: {}, revision: 8);
+      },
+      readCredentials: (_) async => const {windChatManagedKeyRef: CredentialStatus(configured: true, writable: true)},
+    );
+
+    expect(saves.single.route, windChatManagedProviderRoute);
+    expect(saves.single.models.single.id, 'deepseek-v4-flash');
+    expect(defaultWrites, 0);
+  });
+
   test('credential refresh leaves an identical provider profile untouched', () async {
     const access = MobileModelAccessState(
       phase: MobileModelPhase.ready,
@@ -260,6 +401,39 @@ void main() {
     );
 
     expect(providerWrites, 0);
+  });
+
+  test('targeted repair rewrites an identical managed profile', () async {
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'short-lived-proxy-token',
+      proxyBaseUrl: 'https://chat.example/api/mobile/model-proxy/v1',
+    );
+    final profile = windChatManagedProviderProfile(access)!;
+    var providerWrites = 0;
+
+    await installWindChatManagedModels(
+      access: access,
+      readProviders: () async => ProviderSettings(profiles: [profile], revision: 1),
+      saveProvider: (profile) async {
+        providerWrites++;
+        return ProviderSettings(profiles: [profile], revision: 2);
+      },
+      storeKey: (_, _) async {},
+      readSettings: (_) async => const SettingsSection(
+        ns: 'agent-default-model',
+        value: {},
+        revision: 7,
+        user: {'provider': 'deepseek-official', 'model': 'deepseek-flash'},
+      ),
+      writeSettings: (_, _, _) async => throw StateError('must not write'),
+      readCredentials: (_) async => const {windChatManagedKeyRef: CredentialStatus(configured: true, writable: true)},
+      forceProviderWrite: true,
+    );
+
+    expect(providerWrites, 1);
   });
 
   test('local installation falls back to the selected minimal model when the catalog is rejected', () async {

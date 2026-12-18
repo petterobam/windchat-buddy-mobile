@@ -30885,6 +30885,9 @@ class L10nEn extends L10n {
   String get windChatModelsWaiting => 'Syncs after sign-in';
 
   @override
+  String get windChatModelsRepair => 'Repair local model';
+
+  @override
   String get workshopTitle => 'Workshop';
 
   @override

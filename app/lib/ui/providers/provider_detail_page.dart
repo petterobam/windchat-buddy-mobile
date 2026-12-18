@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/providers_state.dart';
+import '../../windchat/mobile_product_state.dart';
 import '../common/app_dialog.dart';
 import '../common/expand_reveal.dart';
 import '../common/list_page_row.dart';
@@ -61,6 +62,7 @@ class _Failed extends _Probe {
 class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
   _Probe? _probe;
   bool _deleting = false;
+  bool _repairing = false;
 
   void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
@@ -72,6 +74,20 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
       onSave: (edited) => ref.read(providerActionsProvider).saveModel(provider, edited),
     ),
   );
+
+  Future<void> _repairManaged() async {
+    setState(() => _repairing = true);
+    try {
+      await ref.read(mobileModelAccessProvider.notifier).repairLocal();
+      if (!mounted) return;
+      ref.invalidate(customProvidersProvider);
+      if (ref.read(mobileModelAccessProvider).value?.ready != true) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.windChatModelsFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => _repairing = false);
+    }
+  }
 
   Future<void> _test(CustomProvider provider) async {
     setState(() => _probe = const _Testing());
@@ -153,8 +169,10 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
     final view = ProviderHealthView.of(health);
     final keyStored = snapshot.keyStored(provider);
     final diagnostic = snapshot.diagnostics[provider.id];
-    final canEdit = provider.editable && snapshot.writable;
-    final canDelete = provider.removable && snapshot.writable && !_deleting;
+    final managed = provider.id == windChatManagedProviderRoute;
+    final canEdit = provider.editable && snapshot.writable && !managed;
+    final canDelete = provider.removable && snapshot.writable && !_deleting && !managed;
+    final repairManaged = managed && health != ProviderHealth.ready && snapshot.writable;
     const gap = SizedBox(height: 24);
 
     return AppPage(
@@ -191,19 +209,26 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
       slivers: [
         SliverList.list(
           children: [
-            ExpandReveal(
-              open: health == ProviderHealth.missingKey && canEdit,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => _push(ProviderFormPage(existing: provider)),
-                    child: Text(l10n.engineProviderEnterKey),
+            if (repairManaged || (health == ProviderHealth.missingKey && canEdit))
+              ExpandReveal(
+                open: true,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _repairing
+                          ? null
+                          : repairManaged
+                          ? _repairManaged
+                          : () => _push(ProviderFormPage(existing: provider)),
+                      child: _repairing
+                          ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Text(repairManaged ? l10n.windChatModelsRepair : l10n.engineProviderEnterKey),
+                    ),
                   ),
                 ),
               ),
-            ),
             if (diagnostic != null) ...[
               ListPageCard(
                 title: l10n.engineProviderIssues,

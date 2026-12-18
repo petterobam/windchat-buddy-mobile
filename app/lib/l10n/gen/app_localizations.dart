@@ -53496,6 +53496,12 @@ abstract class L10n {
   /// **'登录后自动同步'**
   String get windChatModelsWaiting;
 
+  /// No description provided for @windChatModelsRepair.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新修复本机模型'**
+  String get windChatModelsRepair;
+
   /// No description provided for @workshopTitle.
   ///
   /// In zh, this message translates to:

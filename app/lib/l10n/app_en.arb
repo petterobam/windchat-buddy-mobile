@@ -8897,6 +8897,7 @@
   "windChatModelsSyncing": "Syncing Huace models…",
   "windChatModelsFailed": "Models are unavailable; tap to retry",
   "windChatModelsWaiting": "Syncs after sign-in",
+  "windChatModelsRepair": "Repair local model",
   "workshopTitle": "Workshop",
   "workshopSubtitle": "Themes, pets and companions made by others. Install the ones you like",
   "workshopEntrySubtitle": "Find pets and companions made by others",

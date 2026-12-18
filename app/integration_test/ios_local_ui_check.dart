@@ -7,6 +7,8 @@ import 'package:dsh_app/diagnostics/app_error_log.dart';
 import 'package:dsh_app/launch/launch_state.dart';
 import 'package:dsh_app/runtime/local_paths.dart';
 import 'package:dsh_app/state/locale_state.dart';
+import 'package:dsh_app/windchat/mobile_product_state.dart';
+import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,11 +18,7 @@ import 'package:integration_test/integration_test.dart';
 
 const _runtime = MethodChannel('dsh/runtime');
 
-Future<void> _pumpUntil(
-  WidgetTester tester,
-  Finder finder, {
-  Duration timeout = const Duration(seconds: 60),
-}) async {
+Future<void> _pumpUntil(WidgetTester tester, Finder finder, {Duration timeout = const Duration(seconds: 60)}) async {
   final deadline = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(deadline)) {
     await tester.pump(const Duration(milliseconds: 200));
@@ -40,6 +38,75 @@ Future<Map<Object?, Object?>> _untilRunning(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 500));
   }
   throw TestFailure('Local DSH runtime did not reach running: ${(await _status())['phase']}');
+}
+
+Future<void> _verifyManagedModelRepair(Map<Object?, Object?> runtime) async {
+  final client = await DshClient.connect(
+    baseUri: Uri.parse(runtime['baseUrl']! as String),
+    token: runtime['token']! as String,
+  );
+  try {
+    const preservedRoute = 'custom-ios-repair-preserve';
+    await client.saveProvider(
+      const ProviderProfile(
+        route: preservedRoute,
+        displayName: 'Preserved route',
+        api: 'openai-completions',
+        baseUrl: 'https://preserved.invalid/v1',
+        models: [
+          ProviderModelSpec(id: 'preserved-model', input: ['text']),
+        ],
+      ),
+    );
+
+    const access = MobileModelAccessState(
+      phase: MobileModelPhase.ready,
+      models: [MobileModelInfo(id: 'deepseek-v4-flash', name: 'V4 Flash')],
+      selectedModel: 'deepseek-v4-flash',
+      credential: 'ios-local-repair-token',
+      proxyBaseUrl: 'https://chat.invalid/api/mobile/model-proxy/v1',
+    );
+    Future<ProviderSettings?> readProviders() async {
+      try {
+        final settings = await client.providerSettings();
+        if (settings != null) return settings;
+      } catch (_) {
+        // The main RPC path below is the iOS-safe fallback.
+      }
+      final section = await client.settingsSection(piAiSettingsNs);
+      return section == null ? null : ProviderSettings.fromSection(section);
+    }
+
+    Future<void> install({bool force = false}) => installWindChatManagedModels(
+      access: access,
+      readProviders: readProviders,
+      saveProvider: client.saveProvider,
+      storeKey: (key, ref) => client.setProviderKey(key, ref: ref),
+      readSettings: client.settingsSection,
+      writeSettings: (ns, ops, revision) => client.mutateSettings(ns, ops, expectedRevision: revision),
+      readCredentials: client.describeCredentials,
+      forceProviderWrite: force,
+    );
+
+    await install();
+    var settings = await readProviders();
+    expect(settings?.byRoute(preservedRoute), isNotNull);
+    expect(settings?.byRoute(windChatManagedProviderRoute), isNotNull);
+    expect((await client.describeCredentials([windChatManagedKeyRef]))[windChatManagedKeyRef]?.configured, isTrue);
+
+    // Simulate the failing state: the provider profile survived, but the
+    // short-lived credential file did not. Repair must restore only the
+    // managed key/route and leave the unrelated provider in place.
+    await client.clearProviderKey(ref: windChatManagedKeyRef);
+    expect((await client.describeCredentials([windChatManagedKeyRef]))[windChatManagedKeyRef]?.configured, isFalse);
+    await install(force: true);
+    settings = await readProviders();
+    expect((await client.describeCredentials([windChatManagedKeyRef]))[windChatManagedKeyRef]?.configured, isTrue);
+    expect(settings?.byRoute(windChatManagedProviderRoute), isNotNull);
+    expect(settings?.byRoute(preservedRoute), isNotNull);
+  } finally {
+    await client.close();
+  }
 }
 
 void main() {
@@ -87,5 +154,7 @@ void main() {
 
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('有风').evaluate().isNotEmpty || find.text('本机').evaluate().isNotEmpty, isTrue);
+
+    await tester.runAsync(() => _verifyManagedModelRepair(runtime));
   }, timeout: const Timeout(Duration(minutes: 8)));
 }

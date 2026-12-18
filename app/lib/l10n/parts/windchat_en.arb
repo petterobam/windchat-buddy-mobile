@@ -31,5 +31,6 @@
   "windChatModelsReady": "Models are available; tap to switch",
   "windChatModelsSyncing": "Syncing Huace models…",
   "windChatModelsFailed": "Models are unavailable; tap to retry",
-  "windChatModelsWaiting": "Syncs after sign-in"
+  "windChatModelsWaiting": "Syncs after sign-in",
+  "windChatModelsRepair": "Repair local model"
 }

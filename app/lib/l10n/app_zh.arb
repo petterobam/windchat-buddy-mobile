@@ -18045,6 +18045,7 @@
   "windChatModelsSyncing": "正在同步华策模型…",
   "windChatModelsFailed": "模型暂不可用，点击重试",
   "windChatModelsWaiting": "登录后自动同步",
+  "windChatModelsRepair": "重新修复本机模型",
   "workshopTitle": "创意工坊",
   "workshopSubtitle": "大家做的主题、宠物和伙伴，挑喜欢的装上",
   "workshopEntrySubtitle": "找别人做的宠物和伙伴",

@@ -242,3 +242,51 @@
   仍存活且 startup trace 已完成；`ios_local_ui_check` 的调试连接在当前
   Xcode/Flutter 组合下不稳定，本次以正常 App 启动、payload 和 TestFlight
   归档校验为证据。
+
+## 2026-12-18 · 第 6 轮：iOS 本机模型凭据缺失与定向自愈
+
+### 现象与诊断边界
+
+- iPhone 本机模式提示缺少模型 Key，无法对话。
+- 用户提供的诊断包为 `0.1.17+2030503604`；生成时间早于
+  `fix(mobile): harden managed local model setup`（`88f037ccf`）。
+  对应 TestFlight `0.1.18-2030504652` 已上传、`VALID` 并加入
+  `Wind Buddy Internal`，但旧诊断包不能证明 `0.1.18` 仍失败。
+- 该诊断中的 `hasApiKey:false`、`customProviders:0` 不能直接判定底层数据损坏：
+  华策托管模式本来不把 MaaS Key 写进 App 的 DeepSeek Key 字段，也不把
+  `huace-default` 放进 App 的自定义渠道安全副本。真正证据应读取本机 DSH 的
+  `llm-pi-ai` 路由和 `HUACE_MAAS_API_KEY` 的 `configured` 状态。
+
+### 根因与修复
+
+1. 本机连接可能早于 `llm-pi-ai` 设置可用。旧实现遇到
+   `providerSettings()` / `settingsSection()` 返回 `null` 时直接返回，既没有写入
+   Provider，也没有写入短期凭据，但界面仍可能显示“模型已同步”。
+   现在缺失设置会明确作为可重试的 provisioning failure，进入 1s/3s 重试，
+   而不是静默成功。
+2. `credentials/set` 成功不再被视为最终成功。本机模型安装后会通过
+   `credentials/describe` 回读 `HUACE_MAAS_API_KEY.configured`；若 Provider 路由
+   仍在但凭据文件丢失，会定向重写一次短期凭据，仍失败才展示错误。
+3. 新增「重新修复本机模型」入口。修复只覆盖：
+   - `huace-default` Provider；
+   - `HUACE_MAAS_API_KEY` 和可选的 `WIND_CHAT_ACCESS_TOKEN`；
+   - 尚未设置过用户选择时的默认模型。
+   不清空账号、会话、工作区、其他 Provider、插件或媒体数据。
+4. 修复路径强制重写相同的 `huace-default` 配置，用于覆盖残留的损坏路由；
+   App 恢复前台时会重新断言托管路由与凭据。并发 apply 增加屏障，确保修复
+   等待正在运行的 provisioning 完成，而不是提前返回。
+
+### 验证
+
+- `flutter test test/windchat/mobile_product_state_test.dart`：25 项通过，
+  覆盖设置未就绪、缺失凭据二次写入、持续缺失失败、无关 Provider 与用户模型
+  选择保留、相同路由强制重写。
+- `flutter test test/providers/providers_pages_test.dart`：14 项通过，覆盖
+  `huace-default` 只提供“重新修复本机模型”，不暴露手工 Key 编辑或删除。
+- iOS 26.5 Simulator 真实本机运行时集成测试通过：实际创建无关 Provider，
+  写入 `HUACE_MAAS_API_KEY`，删除凭据后执行定向修复，回读确认凭据恢复，
+  且无关 Provider 仍存在。
+- `flutter build ios --simulator --debug --no-pub`：通过。
+- `flutter analyze`（本次涉及文件）：无问题。
+- `tooling/ios/test-local-mode-contract.py`、`test-engine-payload.py`、
+  `test-guest-embedding.py`：全部通过。

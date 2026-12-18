@@ -58,6 +58,17 @@ class MobileApiException implements Exception {
   String toString() => message;
 }
 
+/// A local managed-model write completed without leaving a usable route or
+/// credential. The message is user-safe; it never contains the credential.
+class MobileModelProvisioningException implements Exception {
+  const MobileModelProvisioningException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class MobileDeviceIdentity {
   const MobileDeviceIdentity({required this.installationId, required this.deviceId, required this.device});
 
@@ -642,9 +653,10 @@ Future<void> _saveManagedProvider({
   required ProviderProfile profile,
   required ProviderSettings? providers,
   required Future<ProviderSettings> Function(ProviderProfile profile) saveProvider,
+  bool force = false,
 }) async {
   final existing = providers?.byRoute(windChatManagedProviderRoute);
-  if (existing != null && _managedProfileFingerprint(existing) == _managedProfileFingerprint(profile)) return;
+  if (!force && existing != null && _managedProfileFingerprint(existing) == _managedProfileFingerprint(profile)) return;
   try {
     await _retryManagedLocal(() => saveProvider(profile));
   } on Object catch (error) {
@@ -665,6 +677,26 @@ Future<void> _storeManagedCredential(
     // The launch environment already owns this reference, so the Host can use
     // it without receiving another copy. Do not turn that into a model failure.
     if (error.code != 'credential/rejected') rethrow;
+  }
+}
+
+/// Reads back only the configured/writable bit; the credential value remains
+/// inside the Host. A successful `credentials/set` is not enough evidence when
+/// an older runtime or a damaged credential file silently dropped the value.
+Future<void> _verifyManagedCredential({
+  required Future<void> Function(String key, String ref) storeKey,
+  required Future<Map<String, CredentialStatus>> Function(List<String> refs) readCredentials,
+  required String key,
+  required String ref,
+}) async {
+  var status = await _retryManagedLocal(() => readCredentials([ref]));
+  if (status[ref]?.configured == true) return;
+  // Re-apply the short-lived value once. This is the targeted repair path for
+  // a provider profile that survived while its credential file did not.
+  await _storeManagedCredential(storeKey, key, ref);
+  status = await _retryManagedLocal(() => readCredentials([ref]));
+  if (status[ref]?.configured != true) {
+    throw const MobileModelProvisioningException('华策本机模型凭据写入后仍缺失，请重新同步');
   }
 }
 
@@ -720,13 +752,35 @@ Future<void> installWindChatManagedModels({
   required Future<void> Function(String key, String ref) storeKey,
   required Future<SettingsSection?> Function(String ns) readSettings,
   required Future<SettingsSection> Function(String ns, List<SettingsOp> ops, int revision) writeSettings,
+  Future<Map<String, CredentialStatus>> Function(List<String> refs)? readCredentials,
+  bool forceProviderWrite = false,
   String? windChatAccessToken,
 }) async {
   final profile = windChatManagedProviderProfile(access);
   if (profile == null) return;
   final providers = await _retryManagedLocal(readProviders);
-  await _saveManagedProvider(access: access, profile: profile, providers: providers, saveProvider: saveProvider);
+  if (providers == null) {
+    // A local connection can be visible before the pi-ai settings section is
+    // ready. Treat that as a retryable provisioning failure instead of
+    // returning as if the route and key were installed.
+    throw const MobileModelProvisioningException('本机模型设置尚未准备好');
+  }
+  await _saveManagedProvider(
+    access: access,
+    profile: profile,
+    providers: providers,
+    saveProvider: saveProvider,
+    force: forceProviderWrite,
+  );
   await _storeManagedCredential(storeKey, access.credential, windChatManagedKeyRef);
+  if (readCredentials != null) {
+    await _verifyManagedCredential(
+      storeKey: storeKey,
+      readCredentials: readCredentials,
+      key: access.credential,
+      ref: windChatManagedKeyRef,
+    );
+  }
   if (windChatAccessToken != null && windChatAccessToken.isNotEmpty) {
     // Built-in media uploads reference workspace files through Chat's file
     // service. The rotating account token stays in the local Host credential
@@ -779,8 +833,10 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
   Completer<void>? _syncBarrier;
   bool _applyingLocal = false;
   bool _applyAgain = false;
+  Completer<void>? _applyBarrier;
   bool _builtinGenerationReady = false;
   bool _builtinGenerationStarting = false;
+  bool _forceProviderWrite = false;
   bool _hooked = false;
   AppLifecycleListener? _lifecycle;
   Timer? _refreshTimer;
@@ -890,12 +946,22 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
     }
   }
 
-  Future<void> retry() async {
+  /// Fetches a fresh short-lived credential and overwrites only the managed
+  /// route, its credential and the first-use managed default. Account,
+  /// conversations, workspaces, other providers and plugins are untouched.
+  Future<void> repairLocal() async {
     await _awaitCurrentSync();
     final user = _userId;
     if (user == null) return;
-    await _sync(user, waitForLocal: true);
+    _forceProviderWrite = true;
+    try {
+      await _sync(user, waitForLocal: true);
+    } finally {
+      _forceProviderWrite = false;
+    }
   }
+
+  Future<void> retry() => repairLocal();
 
   /// Renews the short-lived proxy token before the local engine needs it. A
   /// foreground timer handles an open app; the lifecycle hook catches a timer
@@ -909,7 +975,12 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       return;
     }
     final expires = current.credentialExpiresAt;
-    if (!force && expires != null && expires.difference(DateTime.now()) > const Duration(seconds: 60)) return;
+    if (!force && expires != null && expires.difference(DateTime.now()) > const Duration(seconds: 60)) {
+      // Re-assert the route and key on resume. This catches a local runtime
+      // reset or a credential-file loss without waiting for a new expiry.
+      await _applyToLocal();
+      return;
+    }
     final user = _userId;
     if (user != null) await _sync(user, waitForLocal: true);
   }
@@ -953,9 +1024,11 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
   Future<void> _applyToLocal([HostConnection? connection]) async {
     if (_applyingLocal) {
       _applyAgain = true;
+      await _applyBarrier?.future;
       return;
     }
     _applyingLocal = true;
+    _applyBarrier = Completer<void>();
     try {
       do {
         _applyAgain = false;
@@ -969,11 +1042,14 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       appErrorLog.record(AppErrorSource.session, error, stack);
       final current = state.value;
       if (ref.mounted && current != null) {
-        state = AsyncData(current.copyWith(phase: MobileModelPhase.failed, error: '华策模型已同步，但本机模型配置失败，请重试'));
+        state = AsyncData(current.copyWith(phase: MobileModelPhase.failed, error: '华策模型已同步，但本机模型配置失败，请点击重试修复'));
         _scheduleLocalRetry();
       }
     } finally {
       _applyingLocal = false;
+      final barrier = _applyBarrier;
+      _applyBarrier = null;
+      if (barrier != null && !barrier.isCompleted) barrier.complete();
     }
   }
 
@@ -1028,6 +1104,8 @@ class MobileModelAccessController extends AsyncNotifier<MobileModelAccessState> 
       storeKey: (key, ref) => client.setProviderKey(key, ref: ref),
       readSettings: client.settingsSection,
       writeSettings: (ns, ops, revision) => client.mutateSettings(ns, ops, expectedRevision: revision),
+      readCredentials: client.describeCredentials,
+      forceProviderWrite: _forceProviderWrite,
       windChatAccessToken: windChatAccessToken,
     );
     final current = state.value;

@@ -31,5 +31,6 @@
   "windChatModelsReady": "模型可用，点击切换",
   "windChatModelsSyncing": "正在同步华策模型…",
   "windChatModelsFailed": "模型暂不可用，点击重试",
-  "windChatModelsWaiting": "登录后自动同步"
+  "windChatModelsWaiting": "登录后自动同步",
+  "windChatModelsRepair": "重新修复本机模型"
 }

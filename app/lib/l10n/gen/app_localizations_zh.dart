@@ -29271,6 +29271,9 @@ class L10nZh extends L10n {
   String get windChatModelsWaiting => '登录后自动同步';
 
   @override
+  String get windChatModelsRepair => '重新修复本机模型';
+
+  @override
   String get workshopTitle => '创意工坊';
 
   @override
