@@ -64,6 +64,7 @@ FLUTTER_BIN="${FLUTTER_BIN:-}"
 CHECK_ONLY=0
 BUILD_ONLY=0
 GROUP_ONLY=0
+PUSH_VERSION=0
 REQUIRE_CLEAN=0
 BUMP=0
 BUMP_ACTIVE=0
@@ -97,6 +98,7 @@ Usage:
   ./tooling/release-testflight.sh --version 0.1.4 --build-number 2030491000
   ./tooling/release-testflight.sh --build-only
   ./tooling/release-testflight.sh --group-only --build-number 2030491000
+  ./tooling/release-testflight.sh --push-version --build-number 2030491000
   ./tooling/release-testflight.sh --check
 
 Options:
@@ -108,6 +110,7 @@ Options:
   --check                 Run preflight and local-mode guards only
   --build-only            Build and verify the IPA, but do not upload
   --group-only            Resume only the TestFlight group assignment for an uploaded build
+  --push-version          Push an existing local release bump/tag without rebuilding or uploading
   --require-clean         Fail when git status is not clean
 
 Authentication (required for uploads; also checked by --check):
@@ -156,6 +159,7 @@ while (($#)); do
     --check) CHECK_ONLY=1; shift ;;
     --build-only) BUILD_ONLY=1; shift ;;
     --group-only) GROUP_ONLY=1; shift ;;
+    --push-version) PUSH_VERSION=1; shift ;;
     --require-clean) REQUIRE_CLEAN=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown option: $1 (run --help)" ;;
@@ -163,15 +167,18 @@ while (($#)); do
 done
 
 if (( GROUP_ONLY )); then
-  (( ! CHECK_ONLY && ! BUILD_ONLY && ! BUMP )) || die "--group-only cannot be combined with --check, --build-only or --bump."
+  (( ! CHECK_ONLY && ! BUILD_ONLY && ! BUMP && ! PUSH_VERSION )) || die "--group-only cannot be combined with --check, --build-only, --bump or --push-version."
   [[ -n "$BUILD_NUMBER" ]] || die "--group-only requires --build-number."
+fi
+if (( PUSH_VERSION )); then
+  (( ! CHECK_ONLY && ! BUILD_ONLY && ! BUMP && ! GROUP_ONLY )) || die "--push-version cannot be combined with --check, --build-only, --bump or --group-only."
 fi
 
 [[ "$(uname -s)" == Darwin ]] || die "TestFlight builds require macOS."
 [[ -d "$APP/ios/Runner.xcodeproj" ]] || die "missing app/ios/Runner.xcodeproj"
 [[ -f "$EXPORT_OPTIONS" ]] || die "missing tooling/ios/ExportOptions.plist"
 
-if (( ! GROUP_ONLY )); then
+if (( ! GROUP_ONLY && ! PUSH_VERSION )); then
   if [[ -z "$FLUTTER_BIN" ]]; then
     if command -v flutter >/dev/null 2>&1; then
       FLUTTER_BIN="$(command -v flutter)"
@@ -184,7 +191,7 @@ if (( ! GROUP_ONLY )); then
   [[ -x "$FLUTTER_BIN" ]] || die "Flutter is not executable: $FLUTTER_BIN"
 fi
 
-if (( GROUP_ONLY )); then
+if (( GROUP_ONLY || PUSH_VERSION )); then
   for command in xcrun python3; do
     command -v "$command" >/dev/null 2>&1 || die "required command not found: $command"
   done
@@ -195,6 +202,7 @@ else
 fi
 
 if [[ -z "$BUILD_NUMBER" ]]; then
+  (( PUSH_VERSION == 0 )) || die "--push-version requires --build-number."
   BUILD_NUMBER="$(python3 "$ROOT/tooling/build_number.py")"
 fi
 [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]] || die "build number must be numeric: $BUILD_NUMBER"
@@ -224,7 +232,7 @@ clean_stale_build_outputs() {
   printf 'Free space after cleanup: %s GB\n' "$(awk -v kb="$after" 'BEGIN { printf "%.1f", kb / 1024 / 1024 }')"
 }
 
-if (( ! CHECK_ONLY && ! GROUP_ONLY )); then
+if (( ! CHECK_ONLY && ! GROUP_ONLY && ! PUSH_VERSION )); then
   clean_stale_build_outputs
   FREE_KB="$(free_kb)"
   MIN_FREE_KB="$(( MIN_FREE_GB * 1024 * 1024 ))"
@@ -254,7 +262,7 @@ else
 fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "invalid marketing version: $VERSION"
 
-if (( ! GROUP_ONLY )); then
+if (( ! GROUP_ONLY && ! PUSH_VERSION )); then
   xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1 || die "Xcode first-launch tasks are incomplete; run xcodebuild -runFirstLaunch."
   xcrun --sdk iphoneos --show-sdk-version >/dev/null || die "iOS device SDK is not installed."
   plutil -lint "$EXPORT_OPTIONS" >/dev/null || die "invalid ExportOptions.plist"
@@ -300,7 +308,7 @@ select_auth() {
   die "ASC_API_KEY_ID and ASC_API_ISSUER_ID are required for automatic TestFlight group assignment."
 }
 
-if (( ! BUILD_ONLY )); then
+if (( ! BUILD_ONLY && ! PUSH_VERSION )); then
   select_auth
   [[ -n "$SELECTED_API_KEY_ID" ]] || die "automatic TestFlight group assignment requires App Store Connect API-key authentication."
   [[ -n "$APPSTORE_APP_ID" ]] || die "ASC_APP_ID is required for automatic TestFlight group assignment."
@@ -363,12 +371,14 @@ if (( BUMP )); then
   fi
 fi
 
-note "Running local-mode release guards"
-python3 -B "$ROOT/tooling/ios/test-channel-contract.py" -v
-python3 -B "$ROOT/tooling/ios/test-guest-embedding.py" -v
-python3 -B "$ROOT/tooling/ios/test-local-mode-contract.py" -v
-python3 -B "$ROOT/tooling/ios/test-engine-payload.py" -v
-git --no-pager -C "$ROOT" diff --check
+if (( ! PUSH_VERSION )); then
+  note "Running local-mode release guards"
+  python3 -B "$ROOT/tooling/ios/test-channel-contract.py" -v
+  python3 -B "$ROOT/tooling/ios/test-guest-embedding.py" -v
+  python3 -B "$ROOT/tooling/ios/test-local-mode-contract.py" -v
+  python3 -B "$ROOT/tooling/ios/test-engine-payload.py" -v
+  git --no-pager -C "$ROOT" diff --check
+fi
 
 if (( CHECK_ONLY )); then
   note "Checking locked Flutter dependencies"
@@ -383,6 +393,97 @@ if (( CHECK_ONLY )); then
     "$(xcodebuild -version | tr '\n' ' ')" \
     "$(xcrun --sdk iphoneos --show-sdk-version)" \
     "$("$FLUTTER_BIN" --version | head -n 1)"
+  exit 0
+fi
+
+push_release_version_atomic() {
+  local success_state="$1"
+  local branch upstream remote merge tag attempt bump_commit bump_base remote_tip remote_tag
+  branch="$(git -C "$ROOT" branch --show-current)"
+  upstream="$(git -C "$ROOT" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+  [[ -n "$branch" && -n "$upstream" ]] || die "release push requires a checked-out branch with an upstream."
+  remote="${upstream%%/*}"
+  merge="$(git -C "$ROOT" config --get "branch.$branch.merge")"
+  [[ -n "$remote" && -n "$merge" ]] || die "cannot resolve the upstream branch for $branch."
+
+  tag="$RELEASE_TAG"
+  bump_commit="$(git -C "$ROOT" rev-parse HEAD)"
+  bump_base="$(git -C "$ROOT" rev-parse "$bump_commit^")"
+  PUSH_STATUS="failed"
+  for attempt in 1 2 3; do
+    note "Atomically pushing release commit and tag to $remote/$branch (attempt $attempt/3)"
+    if git -C "$ROOT" push --atomic "$remote" "HEAD:$merge" "refs/tags/$tag"; then
+      PUSH_STATUS="pushed"
+      COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
+      RELEASE_COMMIT="$COMMIT"
+      return 0
+    fi
+
+    (( attempt < 3 )) || break
+    note "Push rejected; checking whether $remote/$branch advanced during the build"
+    if ! git -C "$ROOT" fetch --quiet "$remote" "$branch"; then
+      sleep 2
+      continue
+    fi
+    remote_tip="$(git -C "$ROOT" rev-parse "$remote/$branch")"
+    remote_tag="$(git -C "$ROOT" ls-remote --tags "$remote" "refs/tags/$tag" 2>/dev/null || true)"
+    if [[ -n "$remote_tag" ]]; then
+      [[ -z "${RELEASE_DIR:-}" ]] || write_ledger "${success_state}-push-tag-conflict"
+      die "release tag $tag already exists on $remote; refusing to move or overwrite it"
+    fi
+    if ! git -C "$ROOT" merge-base --is-ancestor "$bump_base" "$remote_tip"; then
+      [[ -z "${RELEASE_DIR:-}" ]] || write_ledger "${success_state}-push-diverged"
+      die "$remote/$branch diverged from the release commit; refusing history rewrite"
+    fi
+    if [[ "$remote_tip" == "$bump_base" ]]; then
+      sleep 2
+      continue
+    fi
+
+    note "Rebasing only the release version commit onto $remote/$branch"
+    if ! git -C "$ROOT" rebase --onto "$remote_tip" "$bump_base" "$bump_commit"; then
+      git -C "$ROOT" rebase --abort >/dev/null 2>&1 || true
+      [[ -z "${RELEASE_DIR:-}" ]] || write_ledger "${success_state}-push-rebase-failed"
+      die "could not rebase the release version commit onto $remote/$branch; local commit and tag were kept"
+    fi
+    bump_commit="$(git -C "$ROOT" rev-parse HEAD)"
+    bump_base="$(git -C "$ROOT" rev-parse "$bump_commit^")"
+    COMMIT="$bump_commit"
+    RELEASE_COMMIT="$bump_commit"
+    if ! git -C "$ROOT" tag -d "$tag" >/dev/null 2>&1; then
+      [[ -z "${RELEASE_DIR:-}" ]] || write_ledger "${success_state}-push-tag-rebind-failed"
+      die "release commit was rebased, but the local tag $tag could not be replaced"
+    fi
+    if ! git -C "$ROOT" tag -a "$tag" -m "Mobile release $VERSION+$BUILD_NUMBER"; then
+      [[ -z "${RELEASE_DIR:-}" ]] || write_ledger "${success_state}-push-tag-rebind-failed"
+      die "release commit was rebased, but recreating tag $tag failed"
+    fi
+  done
+  [[ -z "${RELEASE_DIR:-}" ]] || write_ledger "${success_state}-push-failed"
+  die "build succeeded; commit and tag are local, but the atomic push failed after retries. Run: $ROOT/tooling/release-testflight.sh --push-version --build-number $BUILD_NUMBER"
+}
+
+resume_release_push() {
+  local tag tag_commit actual_version actual_build
+  [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || die "--push-version requires a clean worktree."
+  [[ -n "$VERSION" && -n "$BUILD_NUMBER" ]] || die "--push-version requires --version and --build-number, or a valid pubspec."
+  tag="v$VERSION"
+  git -C "$ROOT" rev-parse -q --verify "refs/tags/$tag" >/dev/null || die "local release tag $tag does not exist."
+  tag_commit="$(git -C "$ROOT" rev-parse "$tag^{commit}")"
+  COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
+  [[ "$tag_commit" == "$COMMIT" ]] || die "local release tag $tag does not point at HEAD."
+  actual_version="$(sed -n 's/^version:[[:space:]]*\([0-9][^+[:space:]]*\).*/\1/p' "$APP/pubspec.yaml")"
+  actual_build="$(sed -n 's/^version:[[:space:]]*[^+]*+\([0-9][^[:space:]]*\).*/\1/p' "$APP/pubspec.yaml")"
+  [[ "$actual_version" == "$VERSION" && "$actual_build" == "$BUILD_NUMBER" ]] || die "HEAD pubspec version $actual_version+$actual_build does not match --version $VERSION --build-number $BUILD_NUMBER."
+  RELEASE_TAG="$tag"
+  RELEASE_COMMIT="$COMMIT"
+  note "Pushing existing release commit $COMMIT and tag $tag without rebuilding"
+  push_release_version_atomic "push-version"
+  printf 'Release commit: %s\nRelease tag: %s\n' "$RELEASE_COMMIT" "$RELEASE_TAG"
+}
+
+if (( PUSH_VERSION )); then
+  resume_release_push
   exit 0
 fi
 
@@ -510,15 +611,8 @@ PY
 
 commit_release_version() {
   local success_state="$1"
-  local branch upstream remote merge tag
+  local tag tag_commit
   (( BUMP )) || return 0
-
-  branch="$(git -C "$ROOT" branch --show-current)"
-  upstream="$(git -C "$ROOT" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
-  [[ -n "$branch" && -n "$upstream" ]] || die "--bump requires a checked-out branch with an upstream."
-  remote="${upstream%%/*}"
-  merge="$(git -C "$ROOT" config --get "branch.$branch.merge")"
-  [[ -n "$remote" && -n "$merge" ]] || die "cannot resolve the upstream branch for $branch."
 
   note "Committing version bump $OLD_VERSION -> $VERSION+$BUILD_NUMBER"
   git --no-pager -C "$ROOT" diff --check -- app/pubspec.yaml
@@ -532,23 +626,21 @@ commit_release_version() {
 
   tag="$RELEASE_TAG"
   if git -C "$ROOT" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-    write_ledger "${success_state}-tag-exists"
-    die "release tag $tag already exists; refusing to move or overwrite it"
-  fi
-  note "Tagging release $tag"
-  if ! git -C "$ROOT" tag -a "$tag" -m "Mobile release $VERSION+$BUILD_NUMBER"; then
-    write_ledger "${success_state}-tag-failed"
-    die "build succeeded and the version commit is local, but creating tag $tag failed"
+    tag_commit="$(git -C "$ROOT" rev-parse "$tag^{commit}")"
+    if [[ "$tag_commit" != "$COMMIT" ]]; then
+      write_ledger "${success_state}-tag-exists"
+      die "release tag $tag already exists at another commit; refusing to move or overwrite it"
+    fi
+    note "Reusing local release tag $tag from the interrupted push"
+  else
+    note "Tagging release $tag"
+    if ! git -C "$ROOT" tag -a "$tag" -m "Mobile release $VERSION+$BUILD_NUMBER"; then
+      write_ledger "${success_state}-tag-failed"
+      die "build succeeded and the version commit is local, but creating tag $tag failed"
+    fi
   fi
   RELEASE_TAG="$tag"
-
-  note "Atomically pushing release commit and tag to $remote/$branch"
-  if ! git -C "$ROOT" push --atomic "$remote" "HEAD:$merge" "refs/tags/$tag"; then
-    PUSH_STATUS="failed"
-    write_ledger "${success_state}-push-failed"
-    die "build succeeded; commit and tag are local, but the atomic push failed"
-  fi
-  PUSH_STATUS="pushed"
+  push_release_version_atomic "$success_state"
 }
 
 PROCESSING_STATE="not-uploaded"

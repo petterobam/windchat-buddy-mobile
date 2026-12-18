@@ -21,6 +21,7 @@ class ReleaseTestFlightContract(unittest.TestCase):
         self.assertIn('Build one iOS release IPA, upload it, and add it', result.stdout)
         self.assertIn('--build-only', result.stdout)
         self.assertIn('--group-only', result.stdout)
+        self.assertIn('--push-version', result.stdout)
 
     def test_default_flow_builds_verifies_and_uploads(self):
         for required in (
@@ -37,6 +38,22 @@ class ReleaseTestFlightContract(unittest.TestCase):
             'ls-remote --tags',
         ):
             self.assertIn(required, self.source)
+
+    def test_push_version_rebases_only_the_release_commit_after_remote_advance(self):
+        for required in (
+            'PUSH_VERSION=1',
+            '--push-version requires --build-number',
+            'push_release_version_atomic',
+            'git -C "$ROOT" fetch --quiet "$remote" "$branch"',
+            'rebase --onto "$remote_tip" "$bump_base" "$bump_commit"',
+            'git -C "$ROOT" tag -d "$tag"',
+            'Reusing local release tag',
+            'resume_release_push',
+        ):
+            self.assertIn(required, self.source)
+        push = self.source.index('if (( PUSH_VERSION )); then')
+        processing = self.source.index('PROCESSING_STATE="not-uploaded"')
+        self.assertLess(push, processing)
 
     def test_group_only_resumes_without_rebuilding_or_reuploading(self):
         for required in (
@@ -62,7 +79,7 @@ class ReleaseTestFlightContract(unittest.TestCase):
         )
 
     def test_auth_is_selected_before_the_long_build(self):
-        auth = self.source.index('if (( ! BUILD_ONLY )); then\n  select_auth')
+        auth = self.source.index('if (( ! BUILD_ONLY && ! PUSH_VERSION )); then\n  select_auth')
         build = self.source.index('build ipa --release --no-pub')
         self.assertLess(auth, build)
         self.assertIn('automatic TestFlight group assignment requires', self.source)
