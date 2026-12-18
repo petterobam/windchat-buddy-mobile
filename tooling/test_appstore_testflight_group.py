@@ -48,6 +48,43 @@ class TestFlightGroupTests(unittest.TestCase):
             {'data': [{'type': 'builds', 'id': 'build-id'}]},
         )
 
+    def test_group_assignment_retries_a_dropped_connection_until_readback_succeeds(self):
+        processing = {'id': 'build-id', 'attributes': {'processingState': 'PROCESSING'}}
+        valid = {'id': 'build-id', 'attributes': {'processingState': 'VALID'}}
+        group = {'id': 'group-id', 'attributes': {'name': 'Wind Buddy Internal'}}
+        with mock.patch.object(
+            MODULE,
+            'find_build',
+            side_effect=[MODULE.TransientGroupAssignmentError('network reset'), processing, valid],
+        ), mock.patch.object(
+            MODULE,
+            'verify_group',
+            side_effect=[MODULE.GroupAssignmentError('build build-id is not attached'), group],
+        ), mock.patch.object(MODULE, 'attach_group') as attach, mock.patch.object(MODULE.time, 'sleep') as sleep:
+            build, actual_group = MODULE.ensure_group_assignment(
+                mock.Mock(),
+                app_id='app-id',
+                build_number='2030492000',
+                group_id='group-id',
+                group_name='Wind Buddy Internal',
+                deadline=MODULE.time.monotonic() + 30,
+                poll_seconds=15,
+                sleep=sleep,
+            )
+
+        self.assertEqual(build['id'], 'build-id')
+        self.assertEqual(actual_group['id'], 'group-id')
+        attach.assert_called_once_with(mock.ANY, 'build-id', 'group-id')
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_transient_and_relationship_not_ready_errors_are_retryable(self):
+        self.assertTrue(
+            MODULE.is_retryable_assignment_error(MODULE.TransientGroupAssignmentError('HTTP 503'))
+        )
+        self.assertTrue(MODULE.is_retryable_assignment_error(MODULE.GroupAssignmentError('HTTP 409: exists')))
+        self.assertTrue(MODULE.is_retryable_assignment_error(MODULE.GroupAssignmentError('build is not attached')))
+        self.assertFalse(MODULE.is_retryable_assignment_error(MODULE.GroupAssignmentError('expected name')))
+
     def test_verify_group_requires_the_expected_name(self):
         client = mock.Mock()
         client.request.side_effect = [

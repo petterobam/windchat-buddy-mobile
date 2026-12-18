@@ -63,6 +63,7 @@ OUTPUT_ROOT="$ROOT/dist/testflight"
 FLUTTER_BIN="${FLUTTER_BIN:-}"
 CHECK_ONLY=0
 BUILD_ONLY=0
+GROUP_ONLY=0
 REQUIRE_CLEAN=0
 BUMP=0
 BUMP_ACTIVE=0
@@ -95,6 +96,7 @@ Usage:
   ./tooling/release-testflight.sh --bump
   ./tooling/release-testflight.sh --version 0.1.4 --build-number 2030491000
   ./tooling/release-testflight.sh --build-only
+  ./tooling/release-testflight.sh --group-only --build-number 2030491000
   ./tooling/release-testflight.sh --check
 
 Options:
@@ -105,6 +107,7 @@ Options:
   --bump                  Increment patch version, commit pubspec.yaml, tag it, and push after success
   --check                 Run preflight and local-mode guards only
   --build-only            Build and verify the IPA, but do not upload
+  --group-only            Resume only the TestFlight group assignment for an uploaded build
   --require-clean         Fail when git status is not clean
 
 Authentication (required for uploads; also checked by --check):
@@ -152,30 +155,44 @@ while (($#)); do
     --bump) BUMP=1; shift ;;
     --check) CHECK_ONLY=1; shift ;;
     --build-only) BUILD_ONLY=1; shift ;;
+    --group-only) GROUP_ONLY=1; shift ;;
     --require-clean) REQUIRE_CLEAN=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown option: $1 (run --help)" ;;
   esac
 done
 
+if (( GROUP_ONLY )); then
+  (( ! CHECK_ONLY && ! BUILD_ONLY && ! BUMP )) || die "--group-only cannot be combined with --check, --build-only or --bump."
+  [[ -n "$BUILD_NUMBER" ]] || die "--group-only requires --build-number."
+fi
+
 [[ "$(uname -s)" == Darwin ]] || die "TestFlight builds require macOS."
 [[ -d "$APP/ios/Runner.xcodeproj" ]] || die "missing app/ios/Runner.xcodeproj"
 [[ -f "$EXPORT_OPTIONS" ]] || die "missing tooling/ios/ExportOptions.plist"
 
-if [[ -z "$FLUTTER_BIN" ]]; then
-  if command -v flutter >/dev/null 2>&1; then
-    FLUTTER_BIN="$(command -v flutter)"
-  elif [[ -x "$HOME/tools/flutter/bin/flutter" ]]; then
-    FLUTTER_BIN="$HOME/tools/flutter/bin/flutter"
-  else
-    die "Flutter not found; set FLUTTER_BIN or pass --flutter /path/to/flutter"
+if (( ! GROUP_ONLY )); then
+  if [[ -z "$FLUTTER_BIN" ]]; then
+    if command -v flutter >/dev/null 2>&1; then
+      FLUTTER_BIN="$(command -v flutter)"
+    elif [[ -x "$HOME/tools/flutter/bin/flutter" ]]; then
+      FLUTTER_BIN="$HOME/tools/flutter/bin/flutter"
+    else
+      die "Flutter not found; set FLUTTER_BIN or pass --flutter /path/to/flutter"
+    fi
   fi
+  [[ -x "$FLUTTER_BIN" ]] || die "Flutter is not executable: $FLUTTER_BIN"
 fi
-[[ -x "$FLUTTER_BIN" ]] || die "Flutter is not executable: $FLUTTER_BIN"
 
-for command in xcodebuild xcrun security python3 plutil unzip codesign shasum; do
-  command -v "$command" >/dev/null 2>&1 || die "required command not found: $command"
-done
+if (( GROUP_ONLY )); then
+  for command in xcrun python3; do
+    command -v "$command" >/dev/null 2>&1 || die "required command not found: $command"
+  done
+else
+  for command in xcodebuild xcrun security python3 plutil unzip codesign shasum; do
+    command -v "$command" >/dev/null 2>&1 || die "required command not found: $command"
+  done
+fi
 
 if [[ -z "$BUILD_NUMBER" ]]; then
   BUILD_NUMBER="$(python3 "$ROOT/tooling/build_number.py")"
@@ -207,7 +224,7 @@ clean_stale_build_outputs() {
   printf 'Free space after cleanup: %s GB\n' "$(awk -v kb="$after" 'BEGIN { printf "%.1f", kb / 1024 / 1024 }')"
 }
 
-if (( ! CHECK_ONLY )); then
+if (( ! CHECK_ONLY && ! GROUP_ONLY )); then
   clean_stale_build_outputs
   FREE_KB="$(free_kb)"
   MIN_FREE_KB="$(( MIN_FREE_GB * 1024 * 1024 ))"
@@ -237,11 +254,13 @@ else
 fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "invalid marketing version: $VERSION"
 
-xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1 || die "Xcode first-launch tasks are incomplete; run xcodebuild -runFirstLaunch."
-xcrun --sdk iphoneos --show-sdk-version >/dev/null || die "iOS device SDK is not installed."
-plutil -lint "$EXPORT_OPTIONS" >/dev/null || die "invalid ExportOptions.plist"
-[[ "$(plutil -extract method raw -o - "$EXPORT_OPTIONS")" == app-store-connect ]] || die "ExportOptions method must be app-store-connect."
-security find-identity -v -p codesigning 2>/dev/null | grep -q '"Apple Distribution:' || die "no Apple Distribution signing identity is available."
+if (( ! GROUP_ONLY )); then
+  xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1 || die "Xcode first-launch tasks are incomplete; run xcodebuild -runFirstLaunch."
+  xcrun --sdk iphoneos --show-sdk-version >/dev/null || die "iOS device SDK is not installed."
+  plutil -lint "$EXPORT_OPTIONS" >/dev/null || die "invalid ExportOptions.plist"
+  [[ "$(plutil -extract method raw -o - "$EXPORT_OPTIONS")" == app-store-connect ]] || die "ExportOptions method must be app-store-connect."
+  security find-identity -v -p codesigning 2>/dev/null | grep -q '"Apple Distribution:' || die "no Apple Distribution signing identity is available."
+fi
 
 ALT_AUTH=()
 AUTH_LABEL=""
@@ -288,6 +307,29 @@ if (( ! BUILD_ONLY )); then
   [[ -n "$BETA_GROUP_ID" ]] || die "ASC_BETA_GROUP_ID is required for automatic TestFlight group assignment."
   [[ -n "$BETA_GROUP_NAME" ]] || die "ASC_BETA_GROUP_NAME is required for automatic TestFlight group assignment."
   [[ "$BETA_GROUP_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || die "ASC_BETA_GROUP_TIMEOUT_SECONDS must be a positive integer."
+fi
+
+if (( GROUP_ONLY )); then
+  GROUP_DIR="$OUTPUT_ROOT/group-$BUILD_NUMBER"
+  mkdir -p "$GROUP_DIR"
+  GROUP_RESULT="$GROUP_DIR/testflight-group.json"
+  GROUP_LOG="$GROUP_DIR/testflight-group.log"
+  note "Resuming TestFlight group assignment for build $BUILD_NUMBER"
+  if ! "$PYTHON" -B "$ROOT/tooling/appstore_testflight_group.py" \
+    --app-id "$APPSTORE_APP_ID" \
+    --build-number "$BUILD_NUMBER" \
+    --group-id "$BETA_GROUP_ID" \
+    --group-name "$BETA_GROUP_NAME" \
+    --key-id "$SELECTED_API_KEY_ID" \
+    --issuer-id "$SELECTED_API_ISSUER_ID" \
+    --key-path "$SELECTED_API_KEY_PATH" \
+    --timeout-seconds "$BETA_GROUP_TIMEOUT" \
+    --output "$GROUP_RESULT" 2>&1 | tee "$GROUP_LOG"; then
+    die "TestFlight group assignment failed; see $GROUP_LOG. The uploaded build was not changed."
+  fi
+  printf '\nTestFlight build %s is in group %s (%s).\n' "$BUILD_NUMBER" "$BETA_GROUP_NAME" "$BETA_GROUP_ID"
+  printf 'Group receipt: %s\n' "$GROUP_RESULT"
+  exit 0
 fi
 
 if [[ -d "$ROOT/.git" ]]; then
@@ -550,7 +592,7 @@ if ! "$PYTHON" -B "$ROOT/tooling/appstore_testflight_group.py" \
   --timeout-seconds "$BETA_GROUP_TIMEOUT" \
   --output "$GROUP_RESULT" 2>&1 | tee "$RELEASE_DIR/testflight-group.log"; then
   write_ledger "uploaded-group-failed"
-  die "build uploaded and version metadata persisted, but TestFlight group assignment failed; see $RELEASE_DIR/testflight-group.log"
+  die "build uploaded and version metadata persisted, but TestFlight group assignment failed; rerun group assignment with: $ROOT/tooling/release-testflight.sh --group-only --build-number $BUILD_NUMBER"
 fi
 PROCESSING_STATE="VALID"
 GROUP_ASSIGNED=true

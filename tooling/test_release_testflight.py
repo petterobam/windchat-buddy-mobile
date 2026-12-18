@@ -20,6 +20,7 @@ class ReleaseTestFlightContract(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('Build one iOS release IPA, upload it, and add it', result.stdout)
         self.assertIn('--build-only', result.stdout)
+        self.assertIn('--group-only', result.stdout)
 
     def test_default_flow_builds_verifies_and_uploads(self):
         for required in (
@@ -36,6 +37,29 @@ class ReleaseTestFlightContract(unittest.TestCase):
             'ls-remote --tags',
         ):
             self.assertIn(required, self.source)
+
+    def test_group_only_resumes_without_rebuilding_or_reuploading(self):
+        for required in (
+            'GROUP_ONLY=0',
+            '--group-only) GROUP_ONLY=1',
+            '--group-only requires --build-number',
+            'if (( GROUP_ONLY )); then',
+            'group-$BUILD_NUMBER',
+            'Resuming TestFlight group assignment',
+            'The uploaded build was not changed',
+        ):
+            self.assertIn(required, self.source)
+        group_only = self.source.index('GROUP_DIR="$OUTPUT_ROOT/group-$BUILD_NUMBER"')
+        build = self.source.index('build ipa --release --no-pub')
+        upload = self.source.index('altool --upload-package')
+        self.assertLess(group_only, build)
+        self.assertLess(group_only, upload)
+
+    def test_group_failure_tells_the_operator_how_to_resume(self):
+        self.assertIn(
+            'release-testflight.sh --group-only --build-number $BUILD_NUMBER',
+            self.source,
+        )
 
     def test_auth_is_selected_before_the_long_build(self):
         auth = self.source.index('if (( ! BUILD_ONLY )); then\n  select_auth')

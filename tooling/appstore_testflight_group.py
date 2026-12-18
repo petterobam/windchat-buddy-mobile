@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -22,6 +23,10 @@ API = 'https://api.appstoreconnect.apple.com'
 
 class GroupAssignmentError(RuntimeError):
     pass
+
+
+class TransientGroupAssignmentError(GroupAssignmentError):
+    """A retryable transport, rate-limit or server error."""
 
 
 class AppStoreConnect:
@@ -73,7 +78,26 @@ class AppStoreConnect:
             if error.code == 401 and retry_auth:
                 self._refresh()
                 return self.request(method, path, body, retry_auth=False)
-            raise GroupAssignmentError(f'App Store Connect API {method} {path}: HTTP {error.code}: {detail}') from None
+            error_type = TransientGroupAssignmentError if error.code in {408, 425, 429, 500, 502, 503, 504} else GroupAssignmentError
+            raise error_type(f'App Store Connect API {method} {path}: HTTP {error.code}: {detail}') from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as error:
+            raise TransientGroupAssignmentError(
+                f'App Store Connect API {method} {path}: transient transport error: {error}'
+            ) from None
+
+
+def is_retryable_assignment_error(error: BaseException) -> bool:
+    if isinstance(error, TransientGroupAssignmentError):
+        return True
+    text = str(error)
+    # A build/group relationship can be briefly unavailable after VALID, and an
+    # idempotent retry can receive a conflict because another poll already added
+    # it. Verification on the next iteration decides whether we are done.
+    return any(marker in text for marker in ('HTTP 404', 'HTTP 409', 'not attached'))
+
+
+def _next_poll(deadline: float, poll_seconds: int) -> float:
+    return max(0.05, min(float(poll_seconds), max(0.05, deadline - time.monotonic())))
 
 
 def find_build(client: AppStoreConnect, app_id: str, build_number: str) -> dict:
@@ -134,6 +158,63 @@ def verify_group(client: AppStoreConnect, build_id: str, group_id: str, group_na
     return data
 
 
+def ensure_group_assignment(
+    client: AppStoreConnect,
+    *,
+    app_id: str,
+    build_number: str,
+    group_id: str,
+    group_name: str,
+    deadline: float,
+    poll_seconds: int,
+    sleep=time.sleep,
+) -> tuple[dict, dict]:
+    """Wait for VALID, attach the group, and verify it, retrying until deadline.
+
+    A dropped HTTP connection or a temporary App Store Connect error must not
+    leave a valid uploaded build stranded outside the tester group. The
+    operation is idempotent: an already-attached build succeeds by verification
+    alone, and an ambiguous relationship write is checked before retrying.
+    """
+    last_state = 'not-found'
+    last_error = ''
+    while time.monotonic() < deadline:
+        try:
+            build = find_build(client, app_id, build_number)
+            if build:
+                last_state = build.get('attributes', {}).get('processingState', 'UNKNOWN')
+                if last_state in {'FAILED', 'INVALID'}:
+                    raise GroupAssignmentError(
+                        f'build {build_number} processing state is {last_state}'
+                    )
+                if last_state == 'VALID':
+                    build_id = build['id']
+                    try:
+                        return build, verify_group(client, build_id, group_id, group_name)
+                    except GroupAssignmentError as error:
+                        if not is_retryable_assignment_error(error):
+                            raise
+                        # The build may already be grouped but the relationship
+                        # projection is stale. Attach idempotently and verify
+                        # again; a conflict is retried and resolved by readback.
+                        attach_group(client, build_id, group_id)
+                        return build, verify_group(client, build_id, group_id, group_name)
+        except GroupAssignmentError as error:
+            if not is_retryable_assignment_error(error):
+                raise
+            last_error = str(error)
+        if last_state == 'VALID' and last_error:
+            print(f'TestFlight build {build_number}: VALID; group assignment retrying: {last_error}', file=sys.stderr, flush=True)
+        else:
+            print(f'TestFlight build {build_number}: {last_state}', file=sys.stderr, flush=True)
+        sleep(_next_poll(deadline, poll_seconds))
+    detail = f' (last error: {last_error})' if last_error else ''
+    raise GroupAssignmentError(
+        f'build {build_number} could not be grouped within the deadline '
+        f'(state: {last_state}){detail}'
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--app-id', required=True)
@@ -155,26 +236,16 @@ def main() -> int:
 
     client = AppStoreConnect(args.key_id, args.issuer_id, args.key_path)
     deadline = time.monotonic() + args.timeout_seconds
-    build = None
-    last_state = 'not-found'
-    while time.monotonic() < deadline:
-        build = find_build(client, args.app_id, args.build_number)
-        if build:
-            last_state = build.get('attributes', {}).get('processingState', 'UNKNOWN')
-            if last_state == 'VALID':
-                break
-            if last_state in {'FAILED', 'INVALID'}:
-                raise GroupAssignmentError(f'build {args.build_number} processing state is {last_state}')
-        print(f'TestFlight build {args.build_number}: {last_state}', file=sys.stderr, flush=True)
-        time.sleep(args.poll_seconds)
-    else:
-        raise GroupAssignmentError(
-            f'build {args.build_number} did not reach VALID within {args.timeout_seconds}s (last: {last_state})'
-        )
-
+    build, group = ensure_group_assignment(
+        client,
+        app_id=args.app_id,
+        build_number=args.build_number,
+        group_id=args.group_id,
+        group_name=args.group_name,
+        deadline=deadline,
+        poll_seconds=args.poll_seconds,
+    )
     build_id = build['id']
-    attach_group(client, build_id, args.group_id)
-    group = verify_group(client, build_id, args.group_id, args.group_name)
     result = {
         'schema': 1,
         'build_id': build_id,
@@ -186,7 +257,9 @@ def main() -> int:
     }
     encoded = json.dumps(result, ensure_ascii=False, indent=2) + '\n'
     if args.output:
-        args.output.write_text(encoded, encoding='utf-8')
+        temporary = args.output.with_name(args.output.name + '.tmp')
+        temporary.write_text(encoded, encoding='utf-8')
+        os.replace(temporary, args.output)
     print(encoded, end='')
     return 0
 

@@ -69,6 +69,27 @@ If a build or upload fails before commit, the original `pubspec.yaml` is
 restored. If the commit succeeds but push is rejected, the commit stays local
 and the script exits with an explicit error; history is never rewritten.
 
+## Group assignment recovery
+
+The release flow polls the exact build until Apple reports `VALID`, attaches it
+to the configured group, and verifies the relationship before declaring success.
+Transient network failures, rate limits (`429`) and App Store Connect `5xx`
+responses are retried until `ASC_BETA_GROUP_TIMEOUT_SECONDS`; transient errors
+do not strand a valid build outside the tester group.
+
+If the release process itself is interrupted after upload, do not rebuild or
+upload the same build again. Resume only the group-assignment stage:
+
+```sh
+./tooling/release-testflight.sh --group-only --build-number 2030504652
+```
+
+This mode does not clean, build, sign, validate or upload an IPA. It finds the
+uploaded build by its exact build number, waits for `VALID` if necessary,
+attaches `Wind Buddy Internal`, and writes
+`dist/testflight/group-<build>/testflight-group.json` after readback succeeds.
+It is safe to run repeatedly.
+
 ## Output
 
 Each run writes to `dist/testflight/<version>-<build>/`:
