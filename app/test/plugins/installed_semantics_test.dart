@@ -4,6 +4,7 @@ import 'package:dsh_app/ui/plugins/installed_tab.dart';
 import 'package:dsh_app/ui/plugins/plugin_detail_sheet.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
 import 'package:dsh_client/dsh_client.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,10 +28,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder toggleFor(String title) =>
-      find.descendant(of: find.widgetWithText(BundleTile, title), matching: find.byType(Switch));
+  final toggle = find.byWidgetPredicate((widget) => widget is Switch || widget is CupertinoSwitch);
 
-  for (final (title, enabled) in [('dsh-approval-gate', true), ('会话搜索', false)]) {
+  Finder toggleFor(String title) => find.descendant(of: find.widgetWithText(BundleTile, title), matching: toggle);
+
+  for (final (title, enabled) in [('Approval Gate', true), ('会话搜索', false)]) {
     testWidgets('installed switch is named $title and reports its state', (tester) async {
       final semantics = tester.ensureSemantics();
       try {
@@ -57,9 +59,9 @@ void main() {
         'application': 'applied',
       };
       await pumpScreen(tester);
-      final row = find.widgetWithText(BundleTile, 'dsh-approval-gate');
+      final row = find.widgetWithText(BundleTile, 'Approval Gate');
       final rowNode = tester.getSemantics(row);
-      final switchNode = tester.getSemantics(toggleFor('dsh-approval-gate'));
+      final switchNode = tester.getSemantics(toggleFor('Approval Gate'));
       expect(switchNode.id, isNot(rowNode.id));
       expect(rowNode.getSemanticsData().label, contains('dsh-approval-gate'));
       expect(rowNode.getSemanticsData().flagsCollection.isButton, isTrue);
@@ -89,13 +91,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final data = tester.getSemantics(find.byType(Switch)).getSemanticsData();
+      final data = tester.getSemantics(toggle).getSemanticsData();
       expect(data.label, contains('保存的插件'));
       expect('保存的插件'.allMatches(data.label), hasLength(1));
       expect(data.flagsCollection.isToggled, ui.Tristate.isTrue);
       expect(data.flagsCollection.isEnabled, ui.Tristate.isFalse);
       expect(data.hasAction(ui.SemanticsAction.tap), isFalse);
-      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
+      final toggleWidget = tester.widget(toggle);
+      expect(toggleWidget is Switch ? toggleWidget.onChanged : (toggleWidget as CupertinoSwitch).onChanged, isNull);
       expect(carrier.argsOf('pluginManager/setBundleEnabled'), isEmpty);
       expect(tester.takeException(), isNull);
     } finally {

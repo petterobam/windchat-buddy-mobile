@@ -100,7 +100,7 @@
  				stage: "install", target: spec, enabled: options?.enabled !== false,
  				changed: false, application: "failed",
 -				error: { code: "operation-error", diagnostic: OHOS_PLUGIN_INSTALL_MESSAGE }
-+				error: { code: "operation-error", diagnostic: backend === void 0 ? OHOS_PLUGIN_INSTALL_MESSAGE : "[OHOS_PLUGIN_UNSUPPORTED] 鸿蒙本机仅支持注册表纯 JS 包，不运行安装脚本；其他包请交给已连接的电脑安装。" }
++				error: { code: "operation-error", diagnostic: backend === void 0 ? OHOS_PLUGIN_INSTALL_MESSAGE : "[OHOS_PLUGIN_UNSUPPORTED] 鸿蒙本机仅支持注册表或手机已校验的本地纯 JS 包，不运行安装脚本。" }
  			});
  			const requestId = options?.requestId;
  			const control = {

@@ -4,8 +4,8 @@
 // `flutter test --update-goldens test/plugins/plugins_golden_test.dart`.
 
 import 'package:dsh_app/ui/plugins/market_tab.dart';
-import 'package:dsh_app/ui/plugins/plugin_widgets.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
+import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +31,7 @@ void main() {
       testApp(
         PluginsScreen(initialTab: tab),
         brightness: brightness,
-        overrides: pluginOverrides(fakeHost(client)),
+        overrides: pluginOverrides(fakeHost(client, kind: tab == PluginsTab.market ? HostKind.ssh : HostKind.local)),
       ),
     );
     await tester.pumpAndSettle();
@@ -52,12 +52,7 @@ void main() {
 
       testWidgets('detail sheet', (tester) async {
         await pump(tester, PluginsTab.market, brightness);
-        await tester.tap(
-          find.descendant(
-            of: find.widgetWithText(MarketCard, 'novel-writer'),
-            matching: find.byType(PluginInstallButton),
-          ),
-        );
+        await tester.tap(find.widgetWithText(MarketCard, 'novel-writer'));
         await tester.pumpAndSettle();
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/plugins_detail_$mode.png'));
       });
@@ -66,7 +61,7 @@ void main() {
       // for the undo window (nothing has reached the Host yet).
       testWidgets('uninstall undo', (tester) async {
         await pump(tester, PluginsTab.installed, brightness);
-        await tester.tap(find.text('dsh-approval-gate'));
+        await tester.tap(find.text('Approval Gate'));
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(OutlinedButton, '卸载'));
         await tester.pumpAndSettle();

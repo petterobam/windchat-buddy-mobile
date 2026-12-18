@@ -4,7 +4,6 @@ import 'package:dsh_app/state/plugins_state.dart';
 import 'package:dsh_app/state/read_list_identity.dart';
 import 'package:dsh_app/ui/plugins/market_disclaimer.dart';
 import 'package:dsh_app/ui/plugins/market_tab.dart';
-import 'package:dsh_app/ui/plugins/plugin_widgets.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
-import '../state/read_list_refresh_test.dart' show FixedHost, SwitchConnection, switchConnectionProvider;
+import '../state/read_list_refresh_test.dart' show SwitchConnection, switchConnectionProvider;
 import 'support/fake_plugin_host.dart';
 import 'support/notice_on_top.dart';
 
@@ -48,15 +47,15 @@ void main() {
         };
         carrier.handlers['pluginManager/installBundle'] = (_) => installResult(target: 'dsh-approval-gate');
       }
-      final ah = fakeHost(ac, label: 'A');
-      final bh = fakeHost(bc, kind: HostKind.ssh, label: 'B');
+      final ah = fakeHost(ac, kind: HostKind.ssh, label: 'A', hostId: 'a');
+      final bh = fakeHost(bc, kind: HostKind.ssh, label: 'B', hostId: 'b');
       usePhoneView(tester);
       await tester.pumpWidget(
         testApp(
           const PluginsScreen(initialTab: PluginsTab.market),
           overrides: [
             marketDisclaimerProvider.overrideWithBuild((ref, notifier) => true),
-            activeHostProvider.overrideWith(FixedHost.new),
+            activeHostProvider.overrideWith(() => FakeSelectedHost(ah)),
             switchConnectionProvider.overrideWith(() => SwitchConnection(ah)),
             activeConnectionProvider.overrideWith((ref) => ref.watch(switchConnectionProvider)),
             readListIdentityProvider.overrideWithValue(null),
@@ -67,26 +66,21 @@ void main() {
       );
       await tester.pumpAndSettle();
       final c = ProviderScope.containerOf(tester.element(find.byType(PluginsScreen)));
-      await tester.tap(
-        find.descendant(
-          of: find.widgetWithText(MarketCard, 'Approval Gate'),
-          matching: find.byType(PluginInstallButton),
-        ),
-      );
+      await tester.tap(find.widgetWithText(MarketCard, 'Approval Gate'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, '更新到 0.4.0'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.textContaining('会先卸载 0.3.0，再安装 0.4.0'), findsOneWidget);
       if (['other', 'roundtrip', 'no-frame'].contains(mode)) {
-        c.read(activeHostProvider.notifier).select(HostRef.ssh('fake-host'));
+        c.read(activeHostProvider.notifier).select(HostRef.ssh(bh.hostId!));
         c.read(switchConnectionProvider.notifier).set(bh);
         if (mode != 'no-frame') {
           await tester.pumpAndSettle();
           expect(c.read(pluginHostProvider)!.client, same(bc));
         }
         if (mode != 'other') {
-          c.read(activeHostProvider.notifier).select(HostRef.local);
+          c.read(activeHostProvider.notifier).select(HostRef.ssh(ah.hostId!));
           c.read(switchConnectionProvider.notifier).set(ah);
           if (mode != 'no-frame') await tester.pumpAndSettle();
         }
@@ -117,8 +111,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('更新「Approval Gate」？'), findsNothing);
-      // A dispatched update on the phone ends in the restart offer; nothing else opens one.
-      expect(find.text('需要重启引擎'), ['same', 'refresh'].contains(mode) ? findsOneWidget : findsNothing);
+      // A dispatched update on a remote host asks the person to restart DSH there.
+      expect(
+        find.text('已安装「Approval Gate」，重启A上的 DSH 后生效'),
+        ['same', 'refresh'].contains(mode) ? findsOneWidget : findsNothing,
+      );
       expect(
         find.text('主机已切换，未执行'),
         !['same', 'refresh', 'cancel', 'version-changed', 'removed'].contains(mode) ? findsOneWidget : findsNothing,

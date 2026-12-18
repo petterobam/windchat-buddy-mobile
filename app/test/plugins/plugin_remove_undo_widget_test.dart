@@ -7,7 +7,6 @@ import 'package:dsh_app/state/read_list_identity.dart';
 import 'package:dsh_app/ui/plugins/plugin_detail_sheet.dart';
 import 'package:dsh_app/ui/plugins/plugin_actions.dart';
 import 'package:dsh_app/ui/plugins/market_tab.dart';
-import 'package:dsh_app/ui/plugins/plugin_widgets.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -39,16 +38,14 @@ void main() {
       };
       usePhoneView(tester);
       await tester.pumpWidget(
-        testApp(const PluginsScreen(initialTab: PluginsTab.market), overrides: pluginOverrides(fakeHost(client))),
+        testApp(
+          const PluginsScreen(initialTab: PluginsTab.market),
+          overrides: pluginOverrides(fakeHost(client, kind: HostKind.ssh, label: '本机')),
+        ),
       );
       await tester.pumpAndSettle();
       final container = ProviderScope.containerOf(tester.element(find.byType(PluginsScreen)));
-      await tester.tap(
-        find.descendant(
-          of: find.widgetWithText(MarketCard, 'Approval Gate'),
-          matching: find.byType(PluginInstallButton),
-        ),
-      );
+      await tester.tap(find.widgetWithText(MarketCard, 'Approval Gate'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, '管理'));
       await tester.pumpAndSettle();

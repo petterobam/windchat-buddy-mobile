@@ -26,8 +26,11 @@ class LocalPluginArchive {
   final String name;
   final String version;
 
-  // Android direct launch sees the physical rootfs, unlike PRoot/tawcroot.
-  String specFor({required bool direct}) => direct ? '${_dir.path}/package.tgz' : spec;
+  // Direct and embedded runtimes see the physical rootfs; PRoot/tawcroot sees
+  // the guest path. The OHOS backend accepts this app-owned local tarball.
+  String get physicalSpec => '${_dir.path}/package.tgz';
+
+  String specFor({required bool direct}) => direct ? physicalSpec : spec;
 
   static Future<LocalPluginArchive> stage(File source, GuestFs guest) async {
     final length = await source.length();

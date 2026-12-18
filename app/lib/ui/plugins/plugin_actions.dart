@@ -119,7 +119,10 @@ Future<PluginInstallJob?> installChatPlugin(
       messenger?.showBriefNotice(l10n.pluginsOperationHostChanged);
       return null;
     }
-    final direct = container.read(localRuntimeProvider).status.directEngineActive;
+    final direct =
+        container.read(localRuntimeProvider).status.directEngineActive ||
+        Platform.isIOS ||
+        Platform.operatingSystem == 'ohos';
     final spec = staged.specFor(direct: direct);
     final job = await runPluginInstall(
       context,

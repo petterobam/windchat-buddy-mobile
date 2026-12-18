@@ -4,7 +4,8 @@ import { dirname, join, relative } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { createRegistry, parseRegistrySpec, registryError, secureUrl } from './registry.mjs';
 import { resolveGraph } from './graph.mjs';
-import { ARCHIVE_LIMITS, extractPackage } from './archive.mjs';
+import { ARCHIVE_LIMITS, archiveIntegrity, extractPackage } from './archive.mjs';
+import { isLocalArchiveSpec, resolveLocalArchive } from './spec.mjs';
 import { transactionFor } from './store.mjs';
 
 const generationBytes = 256 * 1024 * 1024;
@@ -103,7 +104,8 @@ export async function runProfileOperation(context, args, options) {
     if (!['add', 'remove'].includes(action) || typeof spec !== 'string' ||
         flags.some(flag => flag !== '--save-exact' && !/^--(?:config\.)?registry=/.test(flag)))
       throw registryError('Unsupported OHOS package operation');
-    const parsed = parseRegistrySpec(spec);
+    const local = action === 'add' && isLocalArchiveSpec(spec);
+    const parsed = local ? undefined : parseRegistrySpec(spec);
     const registryFlags = flags.filter(flag => /^--(?:config\.)?registry=/.test(flag));
     if (registryFlags.length > 1) throw registryError('Multiple registry arguments are unsupported');
     const registry = registryFlags[0]?.slice(registryFlags[0].indexOf('=') + 1);
@@ -119,20 +121,36 @@ export async function runProfileOperation(context, args, options) {
     } else {
       const client = createRegistry({ registry, fetchImpl: options.fetchImpl,
         signal: options.signal, timeoutMs: options.lookupTimeoutMs ?? 30000 });
-      const graph = await resolveGraph({ spec, registryClient: client, hostPackages: options.hostPackages,
-        signal: options.signal });
       const generation = tx.newGeneration();
-      const directories = new Map();
       const budget = { downloaded: 0, expanded: 0 };
+      let localRoot;
+      if (local) {
+        const archivePath = await resolveLocalArchive(context, spec);
+        const integrity = await archiveIntegrity({ archivePath, signal: options.signal });
+        localRoot = await extractPackage({ archivePath, integrity, stagingRoot: generation,
+          signal: options.signal });
+      }
+      const graph = await resolveGraph({ spec: local ? `${localRoot.manifest.name}@${localRoot.manifest.version}` : spec,
+        rootManifest: local ? localRoot.manifest : undefined, registryClient: client,
+        hostPackages: options.hostPackages, signal: options.signal });
+      const directories = new Map();
       for (const [index, node] of graph.nodes.entries()) {
         options.signal?.throwIfAborted();
-        await emit(`Downloading ${node.id}\n`, 'stdout');
-        const archivePath = join(generation, `archive-${index}.tgz`);
-        await download(node, archivePath, options, budget);
-        const extracted = await extractPackage({ archivePath, integrity: node.integrity,
-          stagingRoot: generation, name: node.name, version: node.version, signal: options.signal });
-        checkManifest(node.manifest, extracted.manifest);
-        await rm(archivePath);
+        let extracted;
+        if (node.source === 'local') {
+          if (localRoot === undefined || node.name !== localRoot.manifest.name || node.version !== localRoot.manifest.version)
+            throw registryError('Local plugin archive identity changed during installation');
+          extracted = localRoot;
+          await emit(`Using local archive ${node.id}\n`, 'stdout');
+        } else {
+          await emit(`Downloading ${node.id}\n`, 'stdout');
+          const archivePath = join(generation, `archive-${index}.tgz`);
+          await download(node, archivePath, options, budget);
+          extracted = await extractPackage({ archivePath, integrity: node.integrity,
+            stagingRoot: generation, name: node.name, version: node.version, signal: options.signal });
+          checkManifest(node.manifest, extracted.manifest);
+          await rm(archivePath);
+        }
         const destination = join(generation, `package-${index}`, 'node_modules', node.name);
         await directory(dirname(destination));
         await rename(extracted.directory, destination);

@@ -48,12 +48,15 @@ function hostEdge(name, range, hostPackages) {
 }
 
 /** Resolve a complete fixed graph without writing profile files or importing package code. */
-export async function resolveGraph({ spec, registryClient, hostPackages = new Map(), signal }) {
+export async function resolveGraph({ spec, rootManifest, registryClient, hostPackages = new Map(), signal }) {
   const nodes = new Map();
-  async function visit(request, optional = false) {
+  async function visitManifest(manifest, optional = false, local = false) {
     signal?.throwIfAborted();
-    const manifest = await registryClient.readManifest(request);
-    signal?.throwIfAborted();
+    if (!object(manifest) || typeof manifest.name !== 'string' || typeof manifest.version !== 'string' ||
+        !semver.valid(manifest.version)) {
+      throw registryError('Invalid package manifest');
+    }
+    parseRegistrySpec(`${manifest.name}@${manifest.version}`);
     if (!compatiblePlatform(manifest)) {
       if (optional) return;
       throw registryError(`${manifest.name}: incompatible OHOS arm64 platform`);
@@ -66,7 +69,9 @@ export async function resolveGraph({ spec, registryClient, hostPackages = new Ma
       throw registryError(`${manifest.name}: installation script is unsupported`);
     if (manifest.gypfile === true) throw registryError(`${manifest.name}: native build is unsupported`);
     const node = { id, name: manifest.name, version: manifest.version,
-      resolved: secureUrl(manifest.dist?.tarball).href, integrity: integrityOf(manifest), manifest,
+      resolved: local ? null : secureUrl(manifest.dist?.tarball).href,
+      integrity: local ? null : integrityOf(manifest), manifest,
+      source: local ? 'local' : 'registry',
       dependencies: {}, peers: {}, omitted: {} };
     nodes.set(id, node);
     const peerMeta = fields(manifest, 'peerDependenciesMeta');
@@ -91,6 +96,12 @@ export async function resolveGraph({ spec, registryClient, hostPackages = new Ma
     }
     return id;
   }
-  const root = await visit(spec);
+  async function visit(request, optional = false) {
+    signal?.throwIfAborted();
+    return visitManifest(await registryClient.readManifest(request), optional, false);
+  }
+  const root = rootManifest === undefined
+    ? await visit(spec)
+    : await visitManifest(structuredClone(rootManifest), false, true);
   return { schema: 1, root, nodes: [...nodes.values()] };
 }

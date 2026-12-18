@@ -107,13 +107,19 @@ class _PluginsScreenState extends ConsumerState<PluginsScreen> {
     final mux = host.client.mux;
     final generation = mux.generation;
     final ready = mux.lastReadyGenerationNumber;
-    final direct = ref.read(localRuntimeProvider).status.directEngineActive;
+    final direct =
+        ref.read(localRuntimeProvider).status.directEngineActive ||
+        Platform.isIOS ||
+        Platform.operatingSystem == 'ohos';
     bool currentHost() =>
         mounted &&
         identical(host, ref.read(pluginHostProvider)) &&
         mux.generation == generation &&
         mux.lastReadyGenerationNumber == ready &&
-        ref.read(localRuntimeProvider).status.directEngineActive == direct;
+        (ref.read(localRuntimeProvider).status.directEngineActive ||
+                Platform.isIOS ||
+                Platform.operatingSystem == 'ohos') ==
+            direct;
 
     setState(() => _importing = true);
     LocalPluginArchive? archive;

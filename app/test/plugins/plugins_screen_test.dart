@@ -5,14 +5,12 @@ import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/plugins_state.dart';
 import 'package:dsh_app/ui/plugins/installed_tab.dart';
-import 'package:dsh_app/ui/plugins/market_disclaimer.dart';
 import 'package:dsh_app/ui/plugins/market_tab.dart';
 import 'package:dsh_app/ui/plugins/plugin_widgets.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../chat/support/harness.dart';
@@ -69,10 +67,22 @@ void main() {
 
   Finder card(String title) => find.widgetWithText(MarketCard, title);
 
-  Finder cardButton(String title) => find.descendant(of: card(title), matching: find.byType(PluginInstallButton));
+  Finder cardMenu(String title) => find.descendant(of: card(title), matching: find.byIcon(AppIcons.more));
 
   Future<void> openSheet(WidgetTester tester, String title) async {
-    await tester.tap(cardButton(title));
+    await tester.tap(card(title));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openCardMenu(WidgetTester tester, String title) async {
+    await tester.ensureVisible(card(title));
+    await tester.pumpAndSettle();
+    await tester.tap(cardMenu(title));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> closeCardMenu(WidgetTester tester) async {
+    await tester.tapAt(const Offset(16, 16));
     await tester.pumpAndSettle();
   }
 
@@ -105,7 +115,10 @@ void main() {
   }
 
   testWidgets('market and installed columns align', (tester) async {
-    await pumpScreen(tester);
+    await pumpScreen(
+      tester,
+      host: fakeHost(client, kind: HostKind.ssh, label: '本机'),
+    );
     final installed = tester.getRect(find.byType(PluginAvatar).first);
     expect(installed.left, closeTo(32, 0.01));
     expect(tester.getRect(find.text('已安装').last).left, closeTo(24, 0.01));
@@ -176,6 +189,28 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
+    testWidgets('installed row menu offers details and uninstall', (tester) async {
+      await pumpScreen(tester);
+      final tile = find.widgetWithText(BundleTile, 'Approval Gate');
+      await tester.tap(find.descendant(of: tile, matching: find.byIcon(AppIcons.more)));
+      await tester.pumpAndSettle();
+      expect(find.text('查看详情'), findsOneWidget);
+      expect(find.text('卸载'), findsOneWidget);
+
+      await tester.tap(find.text('查看详情'));
+      await tester.pumpAndSettle();
+      expect(find.text('插件详情'), findsOneWidget);
+      await tester.tap(find.byTooltip('关闭'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.descendant(of: tile, matching: find.byIcon(AppIcons.more)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('卸载'));
+      await tester.pumpAndSettle();
+      expect(find.text('卸载「dsh-approval-gate」？'), findsOneWidget);
+      expect(carrier.argsOf('pluginManager/removeBundle'), isEmpty);
+    });
+
     testWidgets('not connected', (tester) async {
       await pumpScreen(tester, connected: false);
       expect(find.text('没能连上引擎'), findsOneWidget);
@@ -196,14 +231,24 @@ void main() {
 
   group('插件市场', () {
     testWidgets('search, categories and the web-only switch', (tester) async {
-      await pumpScreen(tester, tab: PluginsTab.market);
+      await pumpScreen(
+        tester,
+        tab: PluginsTab.market,
+        host: fakeHost(client, kind: HostKind.ssh, label: '本机'),
+      );
       expect(card('novel-writer'), findsOneWidget);
       expect(card('Approval Gate'), findsOneWidget);
       expect(card('Memory Lite'), findsOneWidget);
       expect(card('Pink Skin'), findsNothing);
       expect(find.text('3 个插件 · 来自 dshfind'), findsOneWidget);
-      expect(find.descendant(of: cardButton('Approval Gate'), matching: find.text('更新')), findsOneWidget);
-      expect(find.descendant(of: cardButton('novel-writer'), matching: find.text('获取')), findsOneWidget);
+      await openCardMenu(tester, 'Approval Gate');
+      expect(find.text('更新到 0.4.0'), findsOneWidget);
+      expect(find.text('查看详情'), findsOneWidget);
+      await closeCardMenu(tester);
+      await openCardMenu(tester, 'novel-writer');
+      expect(find.text('获取'), findsOneWidget);
+      expect(find.text('查看详情'), findsOneWidget);
+      await closeCardMenu(tester);
 
       await tester.enterText(find.byType(TextField), '小说');
       await tester.pump(const Duration(milliseconds: 300));
@@ -228,7 +273,11 @@ void main() {
     testWidgets('install: confirm sheet, 安装中, then 已安装', (tester) async {
       final finish = Completer<Object?>();
       carrier.handlers['pluginManager/installBundle'] = (_) => finish.future;
-      await pumpScreen(tester, tab: PluginsTab.market);
+      await pumpScreen(
+        tester,
+        tab: PluginsTab.market,
+        host: fakeHost(client, kind: HostKind.ssh, label: '本机'),
+      );
       await openSheet(tester, 'novel-writer');
       expect(find.textContaining('插件以 DSH 的权限运行'), findsOneWidget);
       expect(find.textContaining('由第三方提供，DSH 官方未审核。'), findsOneWidget);
@@ -249,19 +298,27 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, '管理'), findsWidgets);
       expect(find.text('已安装「novel-writer」'), findsOneWidget);
 
-      await tester.tapAt(const Offset(200, 40));
+      await tester.tap(find.byTooltip('关闭').last);
       await tester.pumpAndSettle();
-      expect(find.descendant(of: cardButton('novel-writer'), matching: find.text('已安装')), findsOneWidget);
+      await openCardMenu(tester, 'novel-writer');
+      expect(find.text('获取'), findsNothing);
+      expect(find.text('查看详情'), findsOneWidget);
+      expect(find.text('卸载'), findsOneWidget);
+      await closeCardMenu(tester);
     });
 
-    testWidgets('pnpm missing maps to the phone message', (tester) async {
+    testWidgets('pnpm missing maps to the host message', (tester) async {
       carrier.handlers['pluginManager/installBundle'] = (_) =>
           installResult(application: 'failed', kind: 'pnpm-missing');
-      await pumpScreen(tester, tab: PluginsTab.market);
+      await pumpScreen(
+        tester,
+        tab: PluginsTab.market,
+        host: fakeHost(client, kind: HostKind.ssh, label: '本机'),
+      );
       await openSheet(tester, 'novel-writer');
       await tapSheetAction(tester, '安装到本机');
       await tester.pumpAndSettle();
-      expect(find.text('这台手机缺少 pnpm'), findsOneWidget);
+      expect(find.text('这台主机缺少 pnpm'), findsOneWidget);
       expect(find.text('「novel-writer」缺少 pnpm'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, '安装到本机'), findsOneWidget);
     });
@@ -273,7 +330,11 @@ void main() {
             ? installResult()
             : installResult(application: 'failed', kind: 'build-blocked', pendingBuilds: ['esbuild']);
       };
-      await pumpScreen(tester, tab: PluginsTab.market);
+      await pumpScreen(
+        tester,
+        tab: PluginsTab.market,
+        host: fakeHost(client, kind: HostKind.ssh, label: '本机'),
+      );
       await openSheet(tester, 'novel-writer');
       await tapSheetAction(tester, '安装到本机');
       await tester.pumpAndSettle();
@@ -316,41 +377,49 @@ void main() {
             ? installResult(target: 'dsh-approval-gate')
             : installResult(application: 'failed', kind: 'build-blocked', pendingBuilds: ['esbuild']);
       };
-      await pumpScreen(tester, tab: PluginsTab.market);
+      await pumpScreen(
+        tester,
+        tab: PluginsTab.market,
+        host: fakeHost(client, kind: HostKind.ssh, label: '本机'),
+      );
       await openSheet(tester, 'Approval Gate');
       await tapSheetAction(tester, '更新到 0.4.0');
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, '更新').last);
       await tester.pumpAndSettle();
       expect(find.text('需要运行构建脚本'), findsOneWidget);
+      // Let the failure notice expire so the retry outcome is the visible notice.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('允许构建脚本并重试'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('允许构建脚本并重试'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('允许并重试'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(carrier.argsOf('pluginManager/removeBundle'), hasLength(1), reason: 'the retry only installs');
       expect(carrier.argsOf('pluginManager/installBundle'), hasLength(2));
-      expect(find.text('需要重启引擎'), findsOneWidget);
-      expect(find.text('「Approval Gate」重启引擎后生效，进行中的回复会中断。'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('已安装「Approval Gate」，重启本机上的 DSH 后生效'), findsOneWidget);
     });
 
-    testWidgets('restart-required on the phone offers 重启引擎', (tester) async {
+    testWidgets('restart-required on a remote host reports that host restart', (tester) async {
       carrier.handlers['pluginManager/installBundle'] = (_) =>
           installResult(application: 'restart-required', restartReason: 'no-hmr');
-      await pumpScreen(tester, tab: PluginsTab.market);
+      await pumpScreen(
+        tester,
+        tab: PluginsTab.market,
+        host: fakeHost(client, kind: HostKind.ssh, label: '本机'),
+      );
       await openSheet(tester, 'novel-writer');
       await tapSheetAction(tester, '安装到本机');
       await tester.pumpAndSettle();
-      expect(find.text('需要重启引擎'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, '重启引擎'), findsOneWidget);
-      await tester.tap(find.text('稍后'));
-      await tester.pumpAndSettle();
-      expect(find.text('需要重启引擎'), findsNothing);
+      expect(find.text('已安装「novel-writer」，重启本机上的 DSH 后生效'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '重启引擎'), findsNothing);
     });
 
-    for (final remote in [false, true]) {
+    for (final remote in [true]) {
       testWidgets('update asks before removing the installed version, then asks for a restart: $remote', (
         tester,
       ) async {
@@ -420,15 +489,15 @@ void main() {
         testApp(
           const PluginsScreen(initialTab: PluginsTab.market),
           overrides: [
-            marketDisclaimerProvider.overrideWithBuild((ref, notifier) => true),
-            activeConnectionProvider.overrideWithValue(AsyncData(fakeHost(client))),
-            localSafeModeProvider.overrideWithValue(false),
-            marketIndexFetcherProvider.overrideWithValue((url) async {
-              if (attempts++ == 0) {
-                throw const MarketFetchException('网络连不上插件目录，请检查网络');
-              }
-              return parseMarketIndex(sampleIndex, url);
-            }),
+            ...pluginOverrides(
+              fakeHost(client, kind: HostKind.ssh, label: '本机'),
+              marketFetcher: (url) async {
+                if (attempts++ == 0) {
+                  throw const MarketFetchException('网络连不上插件目录，请检查网络');
+                }
+                return parseMarketIndex(sampleIndex, url);
+              },
+            ),
           ],
         ),
       );

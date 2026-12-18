@@ -4,7 +4,6 @@ import 'package:dsh_app/state/plugins_state.dart';
 import 'package:dsh_app/state/read_list_identity.dart';
 import 'package:dsh_app/ui/plugins/market_disclaimer.dart';
 import 'package:dsh_app/ui/plugins/market_tab.dart';
-import 'package:dsh_app/ui/plugins/plugin_widgets.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
-import '../state/read_list_refresh_test.dart' show FixedHost, SwitchConnection, switchConnectionProvider;
+import '../state/read_list_refresh_test.dart' show SwitchConnection, switchConnectionProvider;
 import 'support/fake_plugin_host.dart';
 import 'support/notice_on_top.dart';
 
@@ -36,15 +35,15 @@ void main() {
               : installResult(application: 'failed', kind: 'build-blocked', pendingBuilds: ['esbuild']);
         };
       }
-      final ah = fakeHost(ac, label: 'A');
-      final bh = fakeHost(bc, kind: HostKind.ssh, label: 'B');
+      final ah = fakeHost(ac, kind: HostKind.ssh, label: 'A', hostId: 'a');
+      final bh = fakeHost(bc, kind: HostKind.ssh, label: 'B', hostId: 'b');
       usePhoneView(tester);
       await tester.pumpWidget(
         testApp(
           const PluginsScreen(initialTab: PluginsTab.market),
           overrides: [
             marketDisclaimerProvider.overrideWithBuild((ref, notifier) => true),
-            activeHostProvider.overrideWith(FixedHost.new),
+            activeHostProvider.overrideWith(() => FakeSelectedHost(ah)),
             switchConnectionProvider.overrideWith(() => SwitchConnection(ah)),
             activeConnectionProvider.overrideWith((ref) => ref.watch(switchConnectionProvider)),
             readListIdentityProvider.overrideWithValue(null),
@@ -55,12 +54,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final c = ProviderScope.containerOf(tester.element(find.byType(PluginsScreen)));
-      await tester.tap(
-        find.descendant(
-          of: find.widgetWithText(MarketCard, 'novel-writer'),
-          matching: find.byType(PluginInstallButton),
-        ),
-      );
+      await tester.tap(find.widgetWithText(MarketCard, 'novel-writer'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, '安装到A'));
       await tester.pumpAndSettle();
@@ -73,14 +67,14 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.text('• esbuild'), findsOneWidget);
       if (['other', 'roundtrip', 'no-frame'].contains(mode)) {
-        c.read(activeHostProvider.notifier).select(HostRef.ssh('fake-host'));
+        c.read(activeHostProvider.notifier).select(HostRef.ssh(bh.hostId!));
         c.read(switchConnectionProvider.notifier).set(bh);
         if (mode != 'no-frame') {
           await tester.pumpAndSettle();
           expect(c.read(pluginHostProvider)!.client, same(bc));
         }
         if (mode != 'other') {
-          c.read(activeHostProvider.notifier).select(HostRef.local);
+          c.read(activeHostProvider.notifier).select(HostRef.ssh(ah.hostId!));
           c.read(switchConnectionProvider.notifier).set(ah);
           if (mode != 'no-frame') await tester.pumpAndSettle();
         }

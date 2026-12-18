@@ -351,6 +351,8 @@
   "pluginsInstallDuration": "约需一两分钟，可以先离开",
   "pluginsViewInstallLogs": "查看安装日志",
   "pluginsViewDetails": "查看详情",
+  "pluginsPlatforms": "支持平台",
+  "pluginsChangelog": "更新内容",
   "pluginsCopyCommand": "复制命令",
   "pluginsCommandCopied": "命令已复制",
   "pluginsMissingFiles": "插件文件缺失，重新安装可修复",

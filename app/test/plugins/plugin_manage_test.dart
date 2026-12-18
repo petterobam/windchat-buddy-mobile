@@ -1,7 +1,7 @@
 import 'package:dsh_app/ui/plugins/plugin_detail_sheet.dart';
 import 'package:dsh_app/ui/plugins/market_tab.dart';
-import 'package:dsh_app/ui/plugins/plugin_widgets.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
+import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,15 +20,13 @@ void main() {
       ];
       usePhoneView(tester);
       await tester.pumpWidget(
-        testApp(const PluginsScreen(initialTab: PluginsTab.market), overrides: pluginOverrides(fakeHost(client))),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.widgetWithText(MarketCard, 'Approval Gate'),
-          matching: find.byType(PluginInstallButton),
+        testApp(
+          const PluginsScreen(initialTab: PluginsTab.market),
+          overrides: pluginOverrides(fakeHost(client, kind: HostKind.ssh, label: '本机')),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(MarketCard, 'Approval Gate'));
       await tester.pumpAndSettle();
       final manage = find.widgetWithText(OutlinedButton, '管理');
       expect(tester.widget<OutlinedButton>(manage).onPressed, isNotNull);

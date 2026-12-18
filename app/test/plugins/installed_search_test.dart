@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
+import 'package:dsh_app/state/chat_plugin_catalog.dart';
 import 'package:dsh_app/state/plugins_state.dart';
 import 'package:dsh_app/ui/plugins/installed_tab.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
+import 'package:dsh_app/windchat/mobile_product_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -57,12 +60,16 @@ void main() {
   });
   tearDown(() => client.close());
 
-  Future<ProviderContainer> pump(WidgetTester tester) async {
+  Future<ProviderContainer> pump(WidgetTester tester, {List<Override> overrides = const []}) async {
     usePhoneView(tester);
     await tester.pumpWidget(
       testApp(
         const PluginsScreen(),
-        overrides: [...pluginOverrides(fakeHost(client)), nativeBridgeProvider.overrideWithValue(bridge)],
+        overrides: [
+          ...pluginOverrides(fakeHost(client)),
+          nativeBridgeProvider.overrideWithValue(bridge),
+          ...overrides,
+        ],
       ),
     );
     await tester.pumpAndSettle();
@@ -189,7 +196,27 @@ void main() {
 
   testWidgets('an actually empty installed list keeps its browse action', (tester) async {
     carrier.handlers['pluginManager/listBundles'] = (_) => <Object?>[];
-    await pump(tester);
+    await pump(
+      tester,
+      overrides: [
+        chatPluginCatalogProvider.overrideWith(
+          (ref) async => const [
+            MobileBuddyPlugin(
+              id: 'novel-writer',
+              name: 'novel-writer',
+              summary: '写作知识库',
+              description: '写作知识库',
+              packageName: 'novel-writer',
+              category: 'knowledge',
+              kind: 'skill',
+              latestVersion: '1.0.0',
+              publisherType: 'official',
+              platforms: ['ios'],
+            ),
+          ],
+        ),
+      ],
+    );
     expect(find.text(appL10n.pluginsNoThirdParty), findsOneWidget);
     await _query(tester, 'example');
     expect(find.text(appL10n.pluginsNoMatchingPlugins), findsOneWidget);

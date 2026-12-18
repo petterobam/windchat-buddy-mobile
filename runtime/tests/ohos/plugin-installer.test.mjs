@@ -11,6 +11,7 @@ import { installPluginResolution } from '../../ohos/plugins/resolution.mjs';
 installPluginResolution();
 import { beginTransaction } from '../../ohos/plugins/store.mjs';
 import { runProfileOperation } from '../../ohos/plugins/installer.mjs';
+import { createPluginBackend } from '../../ohos/plugins/backend.mjs';
 
 const prefix = resolve(process.env.DSH_PREFIX);
 const { Context } = await import(pathToFileURL(join(prefix, 'node_modules/@deepseek-ai/cordis/lib/index.js')));
@@ -64,6 +65,14 @@ async function selected(dir, name = 'root') {
 }
 const opts = fetchImpl => ({ fetchImpl, outputBytes: 8192, lookupTimeoutMs: 1000 });
 
+async function localArchive(dir, manifest, files = {}) {
+  const target = join(dir, '.dsh-go-imports', manifest.name.replaceAll('/', '__'));
+  await mkdir(target, { recursive: true });
+  const archivePath = join(target, 'package.tgz');
+  await writeFile(archivePath, tar({ 'package.json': JSON.stringify(manifest), ...files }));
+  return archivePath;
+}
+
 test('installs actual archives, pins conflicts and resolves locked dependencies through Node without links', async t => {
   const dir = await fixture(t);
   const fetchImpl = packages({ root: { '1.0.0': { manifest: { dependencies: { a: '1', b: '2' } },
@@ -78,8 +87,45 @@ test('installs actual archives, pins conflicts and resolves locked dependencies 
   assert.equal(JSON.parse(await readFile(join(dir, 'package.json'))).dependencies.root, '1.0.0');
   tx.finish(true);
   const target = await selected(dir);
-  const lock = JSON.parse(await readFile(join(target, '../../..', 'lock.json')));
+  const lock = JSON.parse(await readFile(join(target, '../../../..', 'lock.json')));
   assert.equal(lock.nodes.length, 4);
+});
+
+test('accepts and installs a verified local tarball while resolving its registry dependencies', async t => {
+  const dir = await fixture(t);
+  const fetchImpl = packages({ dep: { '1.0.0': { files: { 'index.js': 'module.exports = 7;' } } } });
+  const archivePath = await localArchive(dir, {
+    name: '@fixture/local-bundle', version: '1.2.3', dependencies: { dep: '1' },
+    dsh: { bundle: { patch: './cordis.patch.yml' } },
+  }, { 'index.js': "module.exports = require('dep');", 'cordis.patch.yml': '[]\n' });
+  assert.equal(createPluginBackend().accepts(archivePath), true);
+  const tx = beginTransaction(dir);
+  const result = await runProfileOperation({ dir }, ['add', archivePath, '--save-exact'], opts(fetchImpl));
+  assert.equal(result.exitCode, 0, result.output);
+  assert.equal(JSON.parse(await readFile(join(dir, 'package.json'))).dependencies['@fixture/local-bundle'], '1.2.3');
+  const target = await selected(dir, '@fixture/local-bundle');
+  assert.equal(await readFile(join(target, 'index.js'), 'utf8'), "module.exports = require('dep');");
+  const lock = JSON.parse(await readFile(join(target, '../../../..', 'lock.json')));
+  const dep = lock.nodes.find(node => node.id === 'dep@1.0.0');
+  assert.equal(dep.source, 'registry');
+  assert.equal(await readFile(join(target, '../../../..', dep.directory, 'index.js'), 'utf8'), 'module.exports = 7;');
+  tx.finish(true);
+});
+
+test('rejects a local tarball outside the app-owned import directory', async t => {
+  const dir = await fixture(t);
+  const outside = await mkdtemp(join(tmpdir(), 'ohos-outside-'));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  const archivePath = join(outside, 'package.tgz');
+  await writeFile(archivePath, tar({
+    'package.json': JSON.stringify({ name: 'outside-root', version: '1.0.0' }),
+  }));
+  const tx = beginTransaction(dir);
+  const result = await runProfileOperation({ dir }, ['add', archivePath, '--save-exact'], opts(packages({})));
+  assert.equal(result.exitCode, 1);
+  assert.match(result.output, /ERR_OHOS_PLUGIN_ARCHIVE_INVALID/);
+  assert.deepEqual(JSON.parse(await readFile(join(dir, 'package.json'))).dependencies, {});
+  tx.finish(false);
 });
 
 test('update rollback preserves the old physical tree and manifest; remove retains generation', async t => {

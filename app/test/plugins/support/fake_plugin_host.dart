@@ -30,6 +30,8 @@ class FakePluginCarrier extends DshCarrier {
     'pluginManager/inspect',
     'pluginManager/cancelInstall',
     'pluginManager/waitForInstall',
+    'remotePlugins/install',
+    'remotePlugins/remove',
   };
 
   List<Map<String, Object?>> argsOf(String endpoint) => [
@@ -112,16 +114,21 @@ class FakeMuxLink implements DshMuxLink {
   Future<void> close(int code, String reason) async {}
 }
 
-HostConnection fakeHost(DshClient client, {HostKind kind = HostKind.local, String label = '本机'}) => HostConnection(
+HostConnection fakeHost(
+  DshClient client, {
+  HostKind kind = HostKind.local,
+  String label = '本机',
+  String? hostId,
+}) => HostConnection(
   client: client,
   label: label,
   isLocal: kind == HostKind.local,
   kind: kind,
-  hostId: kind == HostKind.local ? null : 'fake-host',
+  hostId: kind == HostKind.local ? null : hostId ?? 'fake-host',
 );
 
-class _SelectedHost extends ActiveHostController {
-  _SelectedHost(this.host);
+class FakeSelectedHost extends ActiveHostController {
+  FakeSelectedHost(this.host);
   final HostConnection? host;
   @override
   HostRef build() => switch (host?.kind) {
@@ -140,19 +147,22 @@ List<Override> pluginOverrides(
   HostConnection? host, {
   Map<String, Object?>? index,
   OfficialMarketFetcher? official,
+  MarketIndexFetcher? marketFetcher,
   NpmIntegrityReader? npmIntegrity,
   bool safeMode = false,
   bool selectHost = true,
   bool bypassMarketDisclaimer = true,
 }) => [
-  if (selectHost) activeHostProvider.overrideWith(() => _SelectedHost(host)),
+  if (selectHost) activeHostProvider.overrideWith(() => FakeSelectedHost(host)),
   activeConnectionProvider.overrideWithValue(AsyncData(host)),
   // These existing tests exercise live plugin authority, not a platform root
   // or credential identity. Dedicated read_list_* tests cover cache admission.
   readListIdentityProvider.overrideWithValue(null),
   localSafeModeProvider.overrideWithValue(safeMode),
   if (bypassMarketDisclaimer) marketDisclaimerProvider.overrideWithBuild((ref, notifier) => true),
-  marketIndexFetcherProvider.overrideWithValue((url) async => parseMarketIndex(index ?? sampleIndex, url)),
+  marketIndexFetcherProvider.overrideWithValue(
+    marketFetcher ?? (url) async => parseMarketIndex(index ?? sampleIndex, url),
+  ),
   officialMarketFetcherProvider.overrideWithValue(official ?? () async => emptyOfficialMarket),
   npmIntegrityProvider.overrideWithValue(npmIntegrity ?? (_, _) async => null),
 ];

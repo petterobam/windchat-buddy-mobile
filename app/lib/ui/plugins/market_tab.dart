@@ -8,7 +8,6 @@ import '../../l10n/l10n.dart';
 import '../../state/chat_plugin_catalog.dart';
 import '../../state/plugins_state.dart';
 import '../../windchat/mobile_product_state.dart';
-import '../community/community_widgets.dart' show openCommunityLink;
 import '../common/app_sheet.dart' show groupTitleStyle;
 import '../common/capsule_chip.dart';
 import '../common/list_page_row.dart';
@@ -18,9 +17,12 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'market_widgets.dart';
 import 'plugin_actions.dart';
+import 'chat_plugin_detail_sheet.dart';
 import 'plugin_detail_sheet.dart';
 import 'plugin_widgets.dart';
 import 'plugins_screen.dart';
+
+enum _MarketPluginMenuAction { install, details, uninstall }
 
 /// 「插件市场」: search, then three sections (docs/design/plugin-market.md
 /// §2) — 官方 and 适配 DSH Go from the official index, 全部 (dshfind's
@@ -221,26 +223,11 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
                         final installing = job?.isActive ?? false;
                         final current = installed != null && installed.version == plugin.latestVersion;
                         final update = installed != null && !current;
-                        final Widget action;
-                        if (installing) {
-                          action = const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          );
-                        } else if (current) {
-                          action = Text(l10n.commonInstalled);
-                        } else if (host?.canInstall ?? false) {
-                          action = TextButton(
-                            onPressed: () => unawaited(installChatPlugin(context, plugin, replace: update)),
-                            child: Text(
-                              update
-                                  ? l10n.hubPluginUpdateTo(plugin.latestVersion)
-                                  : l10n.hubPluginInstallOn(host!.label),
-                            ),
-                          );
-                        } else {
-                          action = Icon(AppIcons.openExternal, size: 18, color: colors.textTertiary);
-                        }
+                        final canInstall = host?.canInstall ?? false;
+                        Widget installLabel(String text) => Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [const Icon(AppIcons.download, size: 18), const SizedBox(width: 10), Text(text)],
+                        );
                         return ListPageRow(
                           leading: PluginAvatar(name: plugin.packageName, title: plugin.name, icon: plugin.iconUrl),
                           leadingWidth: 40,
@@ -263,8 +250,73 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
                                 )
                                 .join(' / '),
                           ].where((part) => part.isNotEmpty).join(' · '),
-                          trailing: action,
-                          onTap: () => unawaited(openCommunityLink(context, '${MobileProductConfig.origin}/plugins')),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (installing) ...[
+                                const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                                const SizedBox(width: 4),
+                              ],
+                              PopupMenuButton<_MarketPluginMenuAction>(
+                                tooltip: l10n.commonMore,
+                                icon: const Icon(AppIcons.more, size: 20),
+                                onSelected: (action) {
+                                  switch (action) {
+                                    case _MarketPluginMenuAction.install:
+                                      unawaited(installChatPlugin(context, plugin, replace: update));
+                                      return;
+                                    case _MarketPluginMenuAction.details:
+                                      unawaited(showChatPluginDetails(context, plugin));
+                                      return;
+                                    case _MarketPluginMenuAction.uninstall:
+                                      if (installed != null) {
+                                        unawaited(removePluginBundle(context, installed));
+                                      }
+                                      return;
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  if (canInstall && !current)
+                                    PopupMenuItem(
+                                      value: _MarketPluginMenuAction.install,
+                                      enabled: !installing,
+                                      child: installLabel(
+                                        update
+                                            ? l10n.hubPluginUpdateTo(plugin.latestVersion)
+                                            : l10n.hubPluginInstallOn(host!.label),
+                                      ),
+                                    ),
+                                  PopupMenuItem(
+                                    value: _MarketPluginMenuAction.details,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(AppIcons.info, size: 18),
+                                        const SizedBox(width: 10),
+                                        Text(l10n.pluginsViewDetails),
+                                      ],
+                                    ),
+                                  ),
+                                  if (installed != null) ...[
+                                    const PopupMenuDivider(),
+                                    PopupMenuItem(
+                                      value: _MarketPluginMenuAction.uninstall,
+                                      enabled: canInstall && installed.removable && !installing,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(AppIcons.delete, size: 18, color: colors.danger),
+                                          const SizedBox(width: 10),
+                                          Text(l10n.hubPluginUninstall),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+                          onTap: () => unawaited(showChatPluginDetails(context, plugin)),
                         );
                       },
                     ),
@@ -440,7 +492,7 @@ class _CategoryChip extends StatelessWidget {
 }
 
 /// One market entry, app-store style: icon · name / author · one line ·
-/// the 获取 capsule, inside the lazily built segmented card.
+/// the actions menu, inside the lazily built segmented card.
 class MarketCard extends ConsumerWidget {
   const MarketCard({super.key, required this.entry});
 
@@ -452,7 +504,9 @@ class MarketCard extends ConsumerWidget {
     final colors = DshColors.of(context);
     final locale = Localizations.localeOf(context).languageCode;
     final plugin = entry.plugin;
+    final host = ref.watch(pluginHostProvider);
     final bundles = ref.watch(installedPluginsProvider.select((s) => s.value));
+    final installed = bundles?.where((bundle) => bundle.name == plugin.name).firstOrNull;
     final job = ref.watch(pluginInstallsProvider.select((jobs) => jobs[plugin.name]));
     final status = marketInstallStatus(plugin, bundles);
     final title = entry.title(locale);
@@ -464,6 +518,83 @@ class MarketCard extends ConsumerWidget {
       if (entry.featured) PluginBadge(l10n.pluginsFeatured, tone: PluginBadgeTone.featured),
     ];
     void open() => unawaited(showMarketPluginSheet(context, entry));
+    void install() {
+      // The detail sheet is the only place a relay Host can show its command,
+      // and it also carries the public "needs a newer app" explanation.
+      if (!(host?.canInstall ?? false) || marketNeedsApp(entry, ref.read(appVersionProvider)) != null) {
+        open();
+      } else if (status == MarketInstallStatus.updateAvailable) {
+        unawaited(updateMarketEntry(context, entry, from: installed?.version));
+      } else {
+        unawaited(installMarketEntry(context, entry));
+      }
+    }
+
+    final actions = PopupMenuButton<_MarketPluginMenuAction>(
+      tooltip: l10n.commonMore,
+      icon: const Icon(AppIcons.more, size: 20),
+      onSelected: (action) {
+        switch (action) {
+          case _MarketPluginMenuAction.install:
+            install();
+          case _MarketPluginMenuAction.details:
+            open();
+          case _MarketPluginMenuAction.uninstall:
+            if (installed != null) unawaited(removePluginBundle(context, installed));
+        }
+      },
+      itemBuilder: (_) => [
+        if (status != MarketInstallStatus.installed)
+          PopupMenuItem(
+            value: _MarketPluginMenuAction.install,
+            enabled: !(job?.isActive ?? false),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(AppIcons.download, size: 18),
+                const SizedBox(width: 10),
+                Text(
+                  status == MarketInstallStatus.updateAvailable
+                      ? l10n.hubPluginUpdateTo(plugin.latest.version)
+                      : l10n.pluginsGet,
+                ),
+              ],
+            ),
+          ),
+        PopupMenuItem(
+          value: _MarketPluginMenuAction.details,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [const Icon(AppIcons.info, size: 18), const SizedBox(width: 10), Text(l10n.pluginsViewDetails)],
+          ),
+        ),
+        if (installed != null && installed.removable && (host?.canInstall ?? false)) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: _MarketPluginMenuAction.uninstall,
+            enabled: !(job?.isActive ?? false),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(AppIcons.delete, size: 18, color: colors.danger),
+                const SizedBox(width: 10),
+                Text(l10n.hubPluginUninstall),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+    final trailing = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (job?.isActive ?? false) ...[
+          const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+          const SizedBox(width: 4),
+        ],
+        actions,
+      ],
+    );
 
     // Official cards carry two labels, which need their own wrapping line
     // so translated labels never squeeze out the plugin's name.
@@ -499,8 +630,8 @@ class MarketCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              PluginInstallButton(status: status, job: job, onPressed: open),
+              const SizedBox(width: 4),
+              trailing,
             ],
           ),
         ),
@@ -515,7 +646,7 @@ class MarketCard extends ConsumerWidget {
       badge: badges.isEmpty ? null : Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: badges),
       subtitle: line.isEmpty ? null : line,
       subtitleColor: failed != null ? colors.danger : null,
-      trailing: PluginInstallButton(status: status, job: job, onPressed: open),
+      trailing: trailing,
       onTap: open,
     );
   }

@@ -29964,6 +29964,18 @@ abstract class L10n {
   /// **'查看详情'**
   String get pluginsViewDetails;
 
+  /// No description provided for @pluginsPlatforms.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持平台'**
+  String get pluginsPlatforms;
+
+  /// No description provided for @pluginsChangelog.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新内容'**
+  String get pluginsChangelog;
+
   /// No description provided for @pluginsCopyCommand.
   ///
   /// In zh, this message translates to:

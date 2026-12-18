@@ -20,6 +20,30 @@ const invalid = message => failure('ARCHIVE_INVALID', message);
 const unsupported = message => failure('UNSUPPORTED', message);
 const limit = () => failure('ARCHIVE_LIMIT', '插件归档超过本机安装大小或文件数量限制。');
 
+/** Hash a regular tarball for the local-root integrity checked again during extraction. */
+export async function archiveIntegrity({ archivePath, signal }) {
+  const file = await open(archivePath, constants.O_RDONLY | constants.O_NOFOLLOW);
+  let stream;
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw invalid('插件归档必须是普通文件。');
+    if (info.size > ARCHIVE_LIMITS.compressedBytes) throw limit();
+    const hash = createHash('sha512');
+    let bytes = 0;
+    stream = file.createReadStream({ start: 0, autoClose: false, signal });
+    for await (const chunk of stream) {
+      signal?.throwIfAborted();
+      bytes += chunk.length;
+      if (bytes > ARCHIVE_LIMITS.compressedBytes) throw limit();
+      hash.update(chunk);
+    }
+    return `sha512-${hash.digest('base64')}`;
+  } finally {
+    stream?.destroy();
+    await file.close();
+  }
+}
+
 function expectedDigests(integrity) {
   const lengths = { sha256: 32, sha384: 48, sha512: 64 };
   const groups = new Map();
@@ -157,7 +181,8 @@ export async function extractPackage({ archivePath, integrity, stagingRoot, name
     const manifestText = await readFile(join(directory, 'package.json'), 'utf8');
     // Match Node's package reader: npm archives can preserve one leading UTF-8 BOM.
     const manifest = JSON.parse(manifestText.replace(/^\uFEFF/, ''));
-    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || manifest.name !== name || manifest.version !== version) {
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) ||
+        (name !== undefined || version !== undefined) && (manifest.name !== name || manifest.version !== version)) {
       throw invalid('插件 package.json 的名称或版本与锁定版本不符。');
     }
     if (manifest.gypfile === true) throw unsupported('插件需要 node-gyp 原生构建，鸿蒙本机仅支持纯 JS 包。');

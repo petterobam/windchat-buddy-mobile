@@ -7,7 +7,6 @@ import 'package:dsh_app/state/read_list_identity.dart';
 import 'package:dsh_app/ui/plugins/market_disclaimer.dart';
 import 'package:dsh_app/ui/plugins/plugin_detail_sheet.dart';
 import 'package:dsh_app/ui/plugins/market_tab.dart';
-import 'package:dsh_app/ui/plugins/plugin_widgets.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -16,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
-import '../state/read_list_refresh_test.dart' show FixedHost, SwitchConnection, switchConnectionProvider;
+import '../state/read_list_refresh_test.dart' show SwitchConnection, switchConnectionProvider;
 import 'support/fake_plugin_host.dart';
 import 'support/notice_on_top.dart';
 
@@ -41,7 +40,7 @@ void main() {
       final otherClient = DshClient.withCarrier(other);
       addTearDown(client.close);
       addTearDown(otherClient.close);
-      final host = fakeHost(client);
+      final host = fakeHost(client, kind: HostKind.ssh, label: '本机');
       for (final c in [carrier, other]) {
         c.handlers['pluginManager/listBundles'] = (_) => [bundleJson('dsh-approval-gate', version: '0.4.0')];
       }
@@ -53,7 +52,7 @@ void main() {
           const PluginsScreen(initialTab: PluginsTab.market),
           overrides: [
             marketDisclaimerProvider.overrideWithBuild((ref, notifier) => true),
-            activeHostProvider.overrideWith(FixedHost.new),
+            activeHostProvider.overrideWith(() => FakeSelectedHost(host)),
             switchConnectionProvider.overrideWith(() => SwitchConnection(host)),
             activeConnectionProvider.overrideWith((ref) => ref.watch(switchConnectionProvider)),
             readListIdentityProvider.overrideWithValue(null),
@@ -64,12 +63,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final container = ProviderScope.containerOf(tester.element(find.byType(PluginsScreen)));
-      await tester.tap(
-        find.descendant(
-          of: find.widgetWithText(MarketCard, 'Approval Gate'),
-          matching: find.byType(PluginInstallButton),
-        ),
-      );
+      await tester.tap(find.widgetWithText(MarketCard, 'Approval Gate'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, '管理'));
       await tester.pumpAndSettle();

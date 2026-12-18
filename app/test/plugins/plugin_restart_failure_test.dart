@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
+import 'package:dsh_app/state/plugins_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
-import 'package:dsh_app/ui/plugins/market_tab.dart';
-import 'package:dsh_app/ui/plugins/plugin_widgets.dart';
-import 'package:dsh_app/ui/plugins/plugins_screen.dart';
+import 'package:dsh_app/ui/plugins/plugin_actions.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -88,7 +87,19 @@ Future<RestartBridge> installAndOfferRestart(
           ref.watch(localRuntimeProvider);
           return MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-            child: const PluginsScreen(initialTab: PluginsTab.market),
+            child: Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () => unawaited(
+                    runPluginInstall(
+                      context,
+                      const PluginInstallRequest(name: 'novel-writer', spec: 'novel-writer@1.0.0'),
+                    ),
+                  ),
+                  child: const Text('安装到本机'),
+                ),
+              ),
+            ),
           );
         },
       ),
@@ -101,12 +112,9 @@ Future<RestartBridge> installAndOfferRestart(
     ),
   );
   await tester.pumpAndSettle();
-  final container = ProviderScope.containerOf(tester.element(find.byType(PluginsScreen)));
+  final container = ProviderScope.containerOf(tester.element(find.byType(FilledButton)));
   expect(container.read(localRuntimeProvider).status.phase, RuntimePhase.running);
-  final card = find.widgetWithText(MarketCard, 'novel-writer');
-  await tester.tap(find.descendant(of: card, matching: find.byType(PluginInstallButton)));
-  await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(FilledButton, '安装到本机').last);
+  await tester.tap(find.widgetWithText(FilledButton, '安装到本机'));
   await tester.pumpAndSettle();
   expect(carrier.argsOf('pluginManager/installBundle'), hasLength(1));
   expect(find.text('需要重启引擎'), findsOneWidget);
@@ -143,7 +151,7 @@ void main() {
   });
 
   for (final outcome in [RestartOutcome.stopError, RestartOutcome.startError]) {
-    testWidgets('install restart ${outcome.name} reports a reachable failure above its sheet', (tester) async {
+    testWidgets('install restart ${outcome.name} reports a reachable failure', (tester) async {
       final bridge = await installAndOfferRestart(tester, outcome);
       await confirmRestart(tester);
       expect(bridge.calls, outcome == RestartOutcome.stopError ? ['stop'] : ['stop', 'start']);
@@ -153,7 +161,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, '关闭'));
       await tester.pumpAndSettle();
       expect(find.text(restartFailureText), findsNothing);
-      expect(find.byType(BottomSheet), findsOneWidget, reason: 'only the failure dialog closes');
+      expect(find.widgetWithText(FilledButton, '安装到本机'), findsOneWidget);
     });
   }
 

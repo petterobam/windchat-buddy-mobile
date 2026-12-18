@@ -1,4 +1,5 @@
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/ui/plugins/market_tab.dart';
 import 'package:dsh_app/ui/plugins/plugin_detail_sheet.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
@@ -26,7 +27,10 @@ void main() {
       testApp(
         const PluginsScreen(initialTab: PluginsTab.market),
         brightness: brightness,
-        overrides: pluginOverrides(fakeHost(client), official: () async => officialFixtureMarket()),
+        overrides: pluginOverrides(
+          fakeHost(client, kind: HostKind.ssh, label: '本机'),
+          official: () async => officialFixtureMarket(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -50,7 +54,10 @@ void main() {
             ),
           ),
         ),
-        overrides: pluginOverrides(fakeHost(client), official: () async => officialFixtureMarket()),
+        overrides: pluginOverrides(
+          fakeHost(client, kind: HostKind.ssh, label: '本机'),
+          official: () async => officialFixtureMarket(),
+        ),
       ),
     );
     await tester.pumpAndSettle();

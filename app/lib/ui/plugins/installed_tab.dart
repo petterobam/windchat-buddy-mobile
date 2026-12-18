@@ -21,6 +21,8 @@ import 'plugin_detail_sheet.dart';
 import 'plugin_widgets.dart';
 import 'plugins_screen.dart';
 
+enum _BundleMenuAction { install, details, uninstall }
+
 /// 「已安装」: third-party bundles of the profile, then DSH's own optional
 /// and on-demand bundles. Infrastructure bundles (dsh-base, web-app, ...)
 /// are not listed.
@@ -173,7 +175,7 @@ class _InstalledPluginsSliverState extends ConsumerState<InstalledPluginsSliver>
   }
 }
 
-/// One bundle: icon · title (+ 官方) · version / summary / problem · switch.
+/// One bundle: icon · title (+ 官方) · version / summary / problem · quick switch · actions.
 class BundleTile extends ConsumerWidget {
   const BundleTile({super.key, required this.bundle, this.job, this.readOnly = false, this.displaySnapshot = false});
 
@@ -186,6 +188,11 @@ class BundleTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final colors = DshColors.of(context);
+    final host = ref.watch(pluginHostProvider);
+    // The plugin's own name for people (its native title), else the bundle's.
+    final title = displaySnapshot
+        ? bundle.title(Localizations.localeOf(context).languageCode)
+        : ref.watch(pluginDisplayTitleProvider(bundle.name));
     bool currentBundle() =>
         !readOnly &&
         !ref.read(pluginListViewProvider).readOnly &&
@@ -193,6 +200,7 @@ class BundleTile extends ConsumerWidget {
     final summary = bundle.summary();
     final switchable = bundle.readOnlyReason == null && (bundle.installed || bundle.optional);
     final running = job?.isActive ?? false;
+    final canManage = !readOnly && host?.canInstall == true && !host!.safeMode && !host.installRefused;
     // The official market's entry: a newer pinned version, or this one withdrawn.
     final listed = ref.watch(officialMarketProvider.select((c) => c.value?.byName[bundle.name]));
     final update =
@@ -212,41 +220,111 @@ class BundleTile extends ConsumerWidget {
         PluginBadge(l10n.marketUpdateAvailable, tone: PluginBadgeTone.official),
     ];
 
-    Widget? trailing;
+    void install() {
+      if (currentBundle()) {
+        unawaited(showBundleSheet(context, bundle));
+        return;
+      }
+      final spec = bundle.installTargetSpec;
+      if (spec == null || host?.canInstall != true || host!.safeMode || host.installRefused) {
+        unawaited(showBundleSheet(context, bundle));
+        return;
+      }
+      unawaited(runPluginInstall(context, PluginInstallRequest(name: bundle.name, spec: spec, title: title)));
+    }
+
+    Widget? quick;
     if (running) {
-      trailing = const SizedBox.square(
+      quick = const SizedBox.square(
         dimension: 18,
         child: CircularProgressIndicator(strokeWidth: 2, strokeCap: StrokeCap.round),
       );
-    } else if (!readOnly && bundle.isOnDemand) {
-      trailing = PluginInstallButton(
-        status: MarketInstallStatus.notInstalled,
-        onPressed: () {
-          if (currentBundle()) unawaited(showBundleSheet(context, bundle));
-        },
-      );
     } else if (switchable || readOnly && (bundle.installed || bundle.optional)) {
-      trailing = Switch.adaptive(
-        value: bundle.enabled,
-        onChanged: feelToggle(
-          readOnly
-              ? null
-              : (v) {
-                  if (currentBundle()) unawaited(togglePluginBundle(context, bundle, v));
-                },
+      quick = Semantics(
+        container: true,
+        label: title,
+        toggled: bundle.enabled,
+        enabled: !readOnly,
+        onTap: readOnly
+            ? null
+            : () {
+                if (currentBundle()) unawaited(togglePluginBundle(context, bundle, !bundle.enabled));
+              },
+        child: ExcludeSemantics(
+          child: Switch.adaptive(
+            value: bundle.enabled,
+            onChanged: feelToggle(
+              readOnly
+                  ? null
+                  : (v) {
+                      if (currentBundle()) unawaited(togglePluginBundle(context, bundle, v));
+                    },
+            ),
+          ),
         ),
       );
     }
+    final actions = PopupMenuButton<_BundleMenuAction>(
+      tooltip: l10n.commonMore,
+      icon: const Icon(AppIcons.more, size: 20),
+      onSelected: (action) {
+        switch (action) {
+          case _BundleMenuAction.install:
+            install();
+          case _BundleMenuAction.details:
+            unawaited(showBundleSheet(context, bundle));
+          case _BundleMenuAction.uninstall:
+            unawaited(removePluginBundle(context, bundle));
+        }
+      },
+      itemBuilder: (_) => [
+        if (bundle.isOnDemand)
+          PopupMenuItem(
+            value: _BundleMenuAction.install,
+            enabled: canManage && !running,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(AppIcons.download, size: 18),
+                const SizedBox(width: 10),
+                Text(l10n.hubPluginInstallOn(host?.label ?? l10n.pluginsThisHost)),
+              ],
+            ),
+          ),
+        PopupMenuItem(
+          value: _BundleMenuAction.details,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [const Icon(AppIcons.info, size: 18), const SizedBox(width: 10), Text(l10n.pluginsViewDetails)],
+          ),
+        ),
+        if (bundle.removable && (bundle.installed || bundle.optional)) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: _BundleMenuAction.uninstall,
+            enabled: canManage && !running,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(AppIcons.delete, size: 18, color: colors.danger),
+                const SizedBox(width: 10),
+                Text(l10n.hubPluginUninstall),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+    final trailing = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [?quick, if (quick != null) const SizedBox(width: 2), actions],
+    );
 
-    // The plugin's own name for people (its native title), else the bundle's.
-    final title = displaySnapshot
-        ? bundle.title(Localizations.localeOf(context).languageCode)
-        : ref.watch(pluginDisplayTitleProvider(bundle.name));
     final rowSubtitle = title == bundle.name || bundle.name.isEmpty
         ? subtitle
         : [if (subtitle.isNotEmpty) subtitle, bundle.name].join(' · ');
     return Semantics(
-      button: !readOnly,
+      button: true,
       child: ListPageRow(
         leading: PluginAvatar(name: bundle.name, title: title, icon: bundle.meta?.icon),
         leadingWidth: 40,
@@ -256,13 +334,8 @@ class BundleTile extends ConsumerWidget {
         subtitle: rowSubtitle.isEmpty ? null : rowSubtitle,
         subtitleColor: error.isNotEmpty && !running ? colors.danger : null,
         trailing: trailing,
-        trailingSemanticLabel: trailing is Switch && !readOnly ? title : null,
         chevron: false,
-        onTap: readOnly
-            ? null
-            : () {
-                if (currentBundle()) unawaited(showBundleSheet(context, bundle));
-              },
+        onTap: () => unawaited(showBundleSheet(context, bundle)),
       ),
     );
   }

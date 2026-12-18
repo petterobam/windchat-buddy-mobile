@@ -16197,6 +16197,12 @@ class L10nZh extends L10n {
   String get pluginsViewDetails => '查看详情';
 
   @override
+  String get pluginsPlatforms => '支持平台';
+
+  @override
+  String get pluginsChangelog => '更新内容';
+
+  @override
   String get pluginsCopyCommand => '复制命令';
 
   @override

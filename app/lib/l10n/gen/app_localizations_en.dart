@@ -17084,6 +17084,12 @@ class L10nEn extends L10n {
   String get pluginsViewDetails => 'View details';
 
   @override
+  String get pluginsPlatforms => 'Platforms';
+
+  @override
+  String get pluginsChangelog => 'What\'s new';
+
+  @override
   String get pluginsCopyCommand => 'Copy command';
 
   @override

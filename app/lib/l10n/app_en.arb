@@ -4975,6 +4975,8 @@
   "pluginsInstallDuration": "Takes a minute or two. You can leave this page.",
   "pluginsViewInstallLogs": "View install logs",
   "pluginsViewDetails": "View details",
+  "pluginsPlatforms": "Platforms",
+  "pluginsChangelog": "What's new",
   "pluginsCopyCommand": "Copy command",
   "pluginsCommandCopied": "Command copied",
   "pluginsMissingFiles": "Plugin files are missing. Reinstall to fix.",
