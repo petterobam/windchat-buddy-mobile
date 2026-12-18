@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dsh_app/state/remote_pairing_state.dart';
 import 'package:dsh_app/ui/remote/pairing_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -15,9 +16,22 @@ const _code = 'test pairing code';
 class _Scanner extends MobileScannerPlatform {
   final captures = StreamController<BarcodeCapture?>.broadcast();
   int starts = 0;
+  int stops = 0;
   int analyses = 0;
+  int _activeStarts = 0;
+  int maxConcurrentStarts = 0;
+  bool stopDuringStart = false;
+  Completer<void>? _nextStartGate;
   MobileScannerException? cameraError;
   bool imageFails = false;
+
+  void blockNextStart() => _nextStartGate = Completer<void>();
+
+  void releaseNextStart() {
+    final gate = _nextStartGate;
+    _nextStartGate = null;
+    gate?.complete();
+  }
 
   @override
   Stream<BarcodeCapture?> get barcodesStream => captures.stream;
@@ -29,18 +43,31 @@ class _Scanner extends MobileScannerPlatform {
   @override
   Future<MobileScannerViewAttributes> start(StartOptions options) async {
     starts++;
-    if (cameraError case final error?) throw error;
-    return const MobileScannerViewAttributes(
-      cameraDirection: CameraFacing.back,
-      currentTorchMode: TorchState.off,
-      size: Size(640, 480),
-    );
+    _activeStarts++;
+    if (_activeStarts > maxConcurrentStarts) maxConcurrentStarts = _activeStarts;
+    try {
+      final gate = _nextStartGate;
+      _nextStartGate = null;
+      if (gate != null) await gate.future;
+      if (cameraError case final error?) throw error;
+      return const MobileScannerViewAttributes(
+        cameraDirection: CameraFacing.back,
+        currentTorchMode: TorchState.off,
+        size: Size(640, 480),
+      );
+    } finally {
+      _activeStarts--;
+    }
   }
 
   @override
   Widget buildCameraView() => const ColoredBox(color: Colors.black);
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    stops++;
+    if (_activeStarts > 0) stopDuringStart = true;
+  }
+
   @override
   Future<void> dispose() async {}
 
@@ -61,6 +88,7 @@ void main() {
   late _Scanner scanner;
   late Completer<void> initialized;
   late List<String> reported;
+  late List<(PairingScanSource, String)> issues;
   late int preparations;
 
   Widget app() => testApp(
@@ -68,7 +96,11 @@ void main() {
       body: Consumer(
         builder: (context, ref, _) => ref.watch(pairingScannerProvider)(
           context,
-          PairingScannerCallbacks(onCode: reported.add, onImage: reported.add, onIssue: (_, _) {}),
+          PairingScannerCallbacks(
+            onCode: reported.add,
+            onImage: reported.add,
+            onIssue: (source, outcome) => issues.add((source, outcome)),
+          ),
         ),
       ),
     ),
@@ -80,6 +112,7 @@ void main() {
     scanner = _Scanner();
     MobileScannerPlatform.instance = scanner;
     reported = [];
+    issues = [];
     preparations = 0;
     messenger.setMockMethodCallHandler(appChannel, (call) {
       expect(call.method, 'initializePairingScanner');
@@ -146,12 +179,39 @@ void main() {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     expect(find.textContaining('没有相机权限'), findsOneWidget);
+    expect(issues, [(PairingScanSource.camera, 'permission_denied')]);
     await tester.tap(find.text('从相册识别'));
     await tester.pumpAndSettle();
     expect(scanner.analyses, 1);
     expect(reported, [_code]);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lifecycle changes serialize camera stop and start without starting twice', (tester) async {
+    initialized = Completer<void>();
+    await tester.pumpWidget(app());
+    await tester.pump();
+    initialized.complete();
+    await tester.pumpAndSettle();
+    expect(scanner.starts, 1);
+
+    scanner.blockNextStart();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    scanner.releaseNextStart();
+    await tester.pumpAndSettle();
+
+    expect(scanner.maxConcurrentStarts, 1);
+    expect(scanner.stopDuringStart, isFalse);
+    expect(issues, isEmpty);
     expect(tester.takeException(), isNull);
   });
 

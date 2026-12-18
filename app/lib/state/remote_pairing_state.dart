@@ -80,7 +80,10 @@ class PairingDiagnostics {
       scanOrigin: summary.origin,
       fragmentTicket: summary.fragmentTicket,
       scanSource: source,
-      entryResults: entryResults,
+      // A successful decode supersedes an earlier transient issue from the
+      // same input (for example, a camera that recovered before reading the
+      // code). Keep other inputs' history for support diagnostics.
+      entryResults: {...entryResults}..remove(source),
       errorCode: null,
     );
   }

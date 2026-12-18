@@ -214,7 +214,13 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
       callbacks: PairingScannerCallbacks(
         onCode: (text) => unawaited(notifier.scanned(text, source: source)),
         onImage: (text) => unawaited(notifier.scanned(text, source: PairingScanSource.image)),
-        onIssue: notifier.noteEntry,
+        onIssue: (source, outcome) {
+          // A camera teardown can fail after the QR has already been delivered.
+          // That is not a scan failure and must not replace the successful scan
+          // diagnostics with `camera=failed`.
+          if (ref.read(remotePairingProvider).step != PairingStep.scanning) return;
+          notifier.noteEntry(source, outcome);
+        },
       ),
       onPaste: () => unawaited(_pastePairingLink()),
     );
@@ -915,6 +921,10 @@ class _CameraScanner extends StatefulWidget {
 
 class _CameraScannerState extends State<_CameraScanner> {
   final _controller = MobileScannerController(
+    // This widget owns the lifecycle callbacks. Starting the controller here,
+    // through a serialized queue, avoids mobile_scanner's auto-start racing a
+    // camera permission or app-lifecycle transition on iOS.
+    autoStart: false,
     formats: const [BarcodeFormat.qrCode],
     detectionSpeed: DetectionSpeed.noDuplicates,
   );
@@ -922,6 +932,10 @@ class _CameraScannerState extends State<_CameraScanner> {
   bool _disposed = false;
   bool _cameraIssueReported = false;
   bool _initializationIssueReported = false;
+  bool _initializationReady = false;
+  bool _initialCameraStartScheduled = false;
+  bool _cameraShouldRun = true;
+  Future<void> _cameraOperations = Future<void>.value();
   late final Future<void> _initialization;
   late final AppLifecycleListener _lifecycle;
 
@@ -935,33 +949,75 @@ class _CameraScannerState extends State<_CameraScanner> {
         : Future<void>.value();
     unawaited(
       _initialization.then<void>(
-        (_) {},
+        (_) => _initializationReady = true,
         onError: (Object _) {
           if (_disposed || !mounted || _initializationIssueReported) return;
           _initializationIssueReported = true;
-          widget.callbacks.onIssue(PairingScanSource.camera, 'unavailable');
+          _reportCameraIssue('unavailable');
         },
       ),
     );
-    _lifecycle = AppLifecycleListener(onHide: _pauseCamera, onShow: _resumeCamera);
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    _cameraShouldRun = lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
+    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycleStateChanged);
   }
 
-  void _pauseCamera() {
-    if (_disposed || _reported) return;
-    unawaited(_controller.stop().catchError((_) {}));
+  void _onLifecycleStateChanged(AppLifecycleState state) {
+    final shouldRun = state == AppLifecycleState.resumed;
+    if (_cameraShouldRun == shouldRun) return;
+    _cameraShouldRun = shouldRun;
+    _queueCameraOperation();
   }
 
-  void _resumeCamera() {
-    if (_disposed || _reported) return;
-    unawaited(_controller.start().catchError((_) {}));
+  void _scheduleInitialCameraStart() {
+    if (_initialCameraStartScheduled || _disposed) return;
+    _initialCameraStartScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _disposed) return;
+      _queueCameraOperation();
+    });
+  }
+
+  void _queueCameraOperation() {
+    if (_disposed) return;
+    _cameraOperations = _cameraOperations.then((_) => _applyCameraState()).catchError((Object _) {
+      // MobileScanner normally exposes start failures through errorBuilder.
+      // This only catches an unexpected lifecycle operation failure.
+      _reportCameraIssue('failed');
+    });
+  }
+
+  Future<void> _applyCameraState() async {
+    if (_disposed || _reported || !mounted || !_initializationReady) return;
+    if (!_cameraShouldRun) {
+      await _controller.stop();
+      return;
+    }
+    final camera = _controller.value;
+    if (!camera.isRunning && !camera.isStarting) {
+      await _controller.start();
+    }
+  }
+
+  void _reportCameraIssue(String outcome) {
+    if (_disposed || !mounted || _reported || _cameraIssueReported) return;
+    _cameraIssueReported = true;
+    widget.callbacks.onIssue(PairingScanSource.camera, outcome);
+  }
+
+  void _queueCameraIssue(String outcome) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reportCameraIssue(outcome));
   }
 
   @override
   void dispose() {
     _disposed = true;
     _lifecycle.dispose();
-    unawaited(_controller.stop().catchError((_) {}));
-    unawaited(_controller.dispose());
+    unawaited(
+      _cameraOperations.then((_) => _controller.dispose()).catchError((Object _) {
+        // The page is already gone; there is nothing left to report.
+      }),
+    );
     super.dispose();
   }
 
@@ -971,7 +1027,6 @@ class _CameraScannerState extends State<_CameraScanner> {
       final text = code.rawValue;
       if (text == null || text.isEmpty) continue;
       _reported = true;
-      unawaited(_controller.stop());
       widget.callbacks.onCode(text);
       return;
     }
@@ -1033,19 +1088,18 @@ class _CameraScannerState extends State<_CameraScanner> {
             if (snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
+            _scheduleInitialCameraStart();
             return MobileScanner(
               controller: _controller,
+              useAppLifecycleState: false,
               onDetect: _report,
               errorBuilder: (context, error) {
-                if (!_cameraIssueReported) {
-                  _cameraIssueReported = true;
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!mounted) return;
-                    widget.callbacks.onIssue(
-                      PairingScanSource.camera,
-                      error.errorCode == MobileScannerErrorCode.permissionDenied ? 'permission_denied' : 'failed',
-                    );
-                  });
+                if (!_reported && !_disposed && !_cameraIssueReported) {
+                  _queueCameraIssue(
+                    error.errorCode == MobileScannerErrorCode.permissionDenied
+                        ? 'permission_denied'
+                        : 'failed:${error.errorCode.name}',
+                  );
                 }
                 return _CameraUnavailable(
                   message: error.errorCode == MobileScannerErrorCode.permissionDenied

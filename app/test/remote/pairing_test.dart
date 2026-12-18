@@ -175,6 +175,16 @@ void main() {
       expect(state().diagnostics.entryResults[PairingScanSource.camera], 'permission_denied');
     });
 
+    test('a successful scan clears a transient issue from the same input', () async {
+      flow().noteEntry(PairingScanSource.camera, 'failed');
+      expect(state().diagnostics.entryResults[PairingScanSource.camera], 'failed');
+
+      await flow().scanned(_code, source: PairingScanSource.camera);
+      expect(state().step, PairingStep.confirming);
+      expect(state().diagnostics.entryResults[PairingScanSource.camera], 'resolved');
+      expect(state().diagnostics.report(remoteServer: 'https://dsh.r2049.cn'), isNot(contains('camera=failed')));
+    });
+
     test('a resolve failure records the protocol code without the scanned secret', () async {
       backend.resolveError = const RelayPairingError(
         RelayPairingErrorKind.invalidCode,
@@ -344,6 +354,43 @@ void main() {
       expect(clipboard.single, contains('errorCode=PAIRING_SCAN_INVALID'));
       expect(clipboard.single, contains('fragmentTicket=true'));
       expect(clipboard.single, isNot(contains('AAECAwQFBgc')));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a late camera issue cannot replace diagnostics after a code is read', (tester) async {
+      usePhoneView(tester);
+      final backend = _Backend();
+      await tester.pumpWidget(
+        testApp(
+          _PairingLauncher(onResult: (_) {}),
+          overrides: [
+            relayBackendProvider.overrideWithValue(backend),
+            windChatAuthProvider.overrideWith(() => _FixedWindChatAuth(_signedIn)),
+            pairingScannerProvider.overrideWithValue(
+              (context, callbacks) => Center(
+                child: TextButton(
+                  onPressed: () {
+                    callbacks.onCode(_code);
+                    callbacks.onIssue(PairingScanSource.camera, 'failed');
+                  },
+                  child: const Text('stand-in camera'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open pairing'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('stand-in camera'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('确认是这台电脑，开始配对'), findsOneWidget);
+      final container = ProviderScope.containerOf(tester.element(find.byType(RemotePairingPage)));
+      final diagnostics = container.read(remotePairingProvider).diagnostics;
+      expect(diagnostics.entryResults[PairingScanSource.camera], 'resolved');
+      expect(diagnostics.report(remoteServer: 'https://dsh.r2049.cn'), isNot(contains('camera=failed')));
       expect(tester.takeException(), isNull);
     });
 
