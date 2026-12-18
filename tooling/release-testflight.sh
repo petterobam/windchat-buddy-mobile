@@ -232,6 +232,16 @@ clean_stale_build_outputs() {
   printf 'Free space after cleanup: %s GB\n' "$(awk -v kb="$after" 'BEGIN { printf "%.1f", kb / 1024 / 1024 }')"
 }
 
+if [[ -d "$ROOT/.git" ]]; then
+  DIRTY_STATUS="$(git -C "$ROOT" status --porcelain)"
+  if [[ -n "$DIRTY_STATUS" ]]; then
+    printf 'warning: building from a dirty worktree; the exact status will be saved in the release ledger.\n' >&2
+    (( REQUIRE_CLEAN == 0 )) || die "worktree is dirty and --require-clean was requested."
+  fi
+else
+  DIRTY_STATUS=""
+fi
+
 if (( ! CHECK_ONLY && ! GROUP_ONLY && ! PUSH_VERSION )); then
   clean_stale_build_outputs
   FREE_KB="$(free_kb)"
@@ -338,16 +348,6 @@ if (( GROUP_ONLY )); then
   printf '\nTestFlight build %s is in group %s (%s).\n' "$BUILD_NUMBER" "$BETA_GROUP_NAME" "$BETA_GROUP_ID"
   printf 'Group receipt: %s\n' "$GROUP_RESULT"
   exit 0
-fi
-
-if [[ -d "$ROOT/.git" ]]; then
-  DIRTY_STATUS="$(git -C "$ROOT" status --porcelain)"
-  if [[ -n "$DIRTY_STATUS" ]]; then
-    printf 'warning: building from a dirty worktree; the exact status will be saved in the release ledger.\n' >&2
-    (( REQUIRE_CLEAN == 0 )) || die "worktree is dirty and --require-clean was requested."
-  fi
-else
-  DIRTY_STATUS=""
 fi
 
 if (( BUMP )); then

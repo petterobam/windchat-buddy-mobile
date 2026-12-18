@@ -158,6 +158,13 @@ class ReleaseTestFlightContract(unittest.TestCase):
         ):
             self.assertIn(required, self.source)
 
+    def test_clean_gate_runs_before_the_version_bump_mutates_the_worktree(self):
+        dirty = self.source.index('DIRTY_STATUS="$(git -C "$ROOT" status --porcelain)"')
+        bump = self.source.index('BUMP_BACKUP="$(mktemp')
+        build = self.source.index('build ipa --release --no-pub')
+        self.assertLess(dirty, bump)
+        self.assertLess(dirty, build)
+
     def test_release_output_has_a_verifiable_ledger(self):
         for required in (
             "'bundle_id': bundle",
