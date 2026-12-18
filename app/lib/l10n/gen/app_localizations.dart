@@ -53502,6 +53502,12 @@ abstract class L10n {
   /// **'重新修复本机模型'**
   String get windChatModelsRepair;
 
+  /// No description provided for @windChatModelsRepairHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅重建华策本机路由和短期凭据，不清空账号、会话、工作区或其他渠道。'**
+  String get windChatModelsRepairHint;
+
   /// No description provided for @workshopTitle.
   ///
   /// In zh, this message translates to:

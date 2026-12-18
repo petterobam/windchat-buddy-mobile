@@ -29274,6 +29274,9 @@ class L10nZh extends L10n {
   String get windChatModelsRepair => '重新修复本机模型';
 
   @override
+  String get windChatModelsRepairHint => '仅重建华策本机路由和短期凭据，不清空账号、会话、工作区或其他渠道。';
+
+  @override
   String get workshopTitle => '创意工坊';
 
   @override

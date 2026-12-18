@@ -30888,6 +30888,10 @@ class L10nEn extends L10n {
   String get windChatModelsRepair => 'Repair local model';
 
   @override
+  String get windChatModelsRepairHint =>
+      'Rebuild only the Huace local route and short-lived credential; accounts, conversations, workspaces and other providers stay intact.';
+
+  @override
   String get workshopTitle => 'Workshop';
 
   @override

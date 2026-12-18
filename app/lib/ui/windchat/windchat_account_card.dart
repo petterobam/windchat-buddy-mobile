@@ -118,6 +118,7 @@ class WindChatAccountCard extends ConsumerWidget {
           ),
         ),
         if (!expired) const _MobileModelTile(),
+        if (!expired) const _ManagedModelRepairTile(),
         SettingsTile(
           icon: AppIcons.account,
           tinted: false,
@@ -131,6 +132,34 @@ class WindChatAccountCard extends ConsumerWidget {
             child: Text(state!.error!, style: theme.textTheme.bodySmall?.copyWith(color: colors.warning)),
           ),
       ],
+    );
+  }
+}
+
+class _ManagedModelRepairTile extends ConsumerWidget {
+  const _ManagedModelRepairTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final state = ref.watch(mobileModelAccessProvider).value ?? const MobileModelAccessState();
+    final busy = state.syncing;
+    return SettingsTile(
+      icon: AppIcons.refresh,
+      tinted: false,
+      title: l10n.windChatModelsRepair,
+      subtitle: busy ? l10n.windChatModelsSyncing : l10n.windChatModelsRepairHint,
+      trailing: busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
+      onTap: busy
+          ? null
+          : () async {
+              await ref.read(mobileModelAccessProvider.notifier).repairLocal();
+              if (!context.mounted) return;
+              if (ref.read(mobileModelAccessProvider).value?.ready != true) {
+                ScaffoldMessenger.maybeOf(context)
+                    ?.showSnackBar(SnackBar(content: Text(context.l10n.windChatModelsFailed)));
+              }
+            },
     );
   }
 }
