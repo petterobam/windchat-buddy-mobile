@@ -2,6 +2,11 @@
 // through the published transport path, probe the encrypted RPC channel, and
 // stay online long enough for another device to join the same Host.
 //
+// Android hardware runs must use the side-build package:
+//   DSH_SIDE_BUILD=1 flutter test ... (or tooling/run-android-multi-device-check.sh)
+// The Flutter test tool may replace or uninstall its target package; never run
+// this harness against the production application id on a user's phone.
+//
 // Run on each target with:
 //   --dart-define=DSH_PAIRING_URL=<one-time pairing URL>
 //   --dart-define=DSH_REMOTE_URL=<Remote server URL>
