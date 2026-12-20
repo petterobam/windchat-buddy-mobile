@@ -48,7 +48,7 @@ test('scoped ranges, exact prereleases and listing preserve manager view contrac
   assert.deepEqual(await client.view('@scope/pkg@1.0.0', ['name', 'version']), { name: '@scope/pkg', version: '1.0.0' });
 });
 
-test('host peers and dependencies keep one host instance; missing and incompatible peers fail', async () => {
+test('host peers and dependencies keep one host instance; incompatible hosts fail', async () => {
   const hostPackages = new Map([['core', { version: '1.2.0', packageDir: '/engine/core' }]]);
   const { client } = fixture({ root: { '1.0.0': pkg('root', '1.0.0', {
     dependencies: { core: '^1' }, peerDependencies: { core: '^1', absent: '*' },
@@ -59,9 +59,41 @@ test('host peers and dependencies keep one host instance; missing and incompatib
   assert.equal(graph.nodes[0].peers.core.packageDir, '/engine/core');
   assert.equal(graph.nodes[0].dependencies.core.type, 'host');
   assert.match(graph.nodes[0].omitted.absent, /optional peer/);
-  await assert.rejects(resolveGraph({ spec: 'root', registryClient: client }), /peer.*core/);
+  await assert.rejects(resolveGraph({ spec: 'root', registryClient: client }), { code: 'ERR_PNPM_FETCH_404' });
   await assert.rejects(resolveGraph({ spec: 'root', registryClient: client,
     hostPackages: new Map([['core', { version: '2.0.0', packageDir: '/engine/core' }]]) }), /core.*incompatible/);
+});
+
+test('ordinary peers resolve once inside the plugin graph', async () => {
+  const { client, requests } = fixture({
+    root: { '1.0.0': pkg('root', '1.0.0', {
+      dependencies: { react: '18.3.1', 'react-dom': '18.3.1' },
+    }) },
+    react: { '18.3.1': pkg('react', '18.3.1') },
+    'react-dom': { '18.3.1': pkg('react-dom', '18.3.1', { peerDependencies: { react: '^18.3.1' } }) },
+  });
+  const graph = await resolveGraph({ spec: 'root', registryClient: client });
+  const root = graph.nodes.find(node => node.name === 'root');
+  assert.deepEqual(root.peers, {});
+  assert.equal(root.dependencies.react.id, 'react@18.3.1');
+  assert.equal(root.dependencies['react-dom'].id, 'react-dom@18.3.1');
+  assert.equal(graph.nodes.find(node => node.name === 'react-dom').peers.react.id, 'react@18.3.1');
+  assert.equal(requests.filter(name => name === 'react').length, 1);
+});
+
+test('mobile host peers accept newer patches in the same compatibility lane only', async () => {
+  const make = version => fixture({ root: { '1.0.0': pkg('root', '1.0.0', {
+    peerDependencies: { core: version },
+  }) } });
+  for (const [range, version] of [['~4.0.4', '4.1.0'], ['0.2.0-rc.2', '0.2.2-rc.1']]) {
+    const { client } = make(range);
+    const graph = await resolveGraph({ spec: 'root', registryClient: client,
+      hostPackages: new Map([['core', { version, packageDir: '/engine/core' }]]) });
+    assert.equal(graph.nodes[0].peers.core.version, version);
+  }
+  const { client } = make('4.0.4');
+  await assert.rejects(resolveGraph({ spec: 'root', registryClient: client,
+    hostPackages: new Map([['core', { version: '5.0.0', packageDir: '/engine/core' }]]) }), /core.*incompatible/);
 });
 
 test('optional overrides ordinary dependency; explicit platform exclusion recorded', async () => {

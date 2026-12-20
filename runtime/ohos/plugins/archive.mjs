@@ -66,16 +66,17 @@ function expectedDigests(integrity) {
 
 function entryPath(header) {
   const name = header.name;
-  if (name.includes('\0') || name.includes('\\') || !name.startsWith('package/')) throw invalid('插件归档路径越界。');
-  const relative = name.slice(8).replace(/\/$/, '');
-  if (relative === '' && header.type === 'directory') return '';
-  const parts = relative.split('/');
-  if (parts.some(part => part === '' || part === '.' || part === '..')) throw invalid('插件归档路径无效。');
+  if (name.includes('\0') || name.includes('\\') || name.startsWith('/')) throw invalid('插件归档路径越界。');
+  const parts = name.replace(/\/$/, '').split('/');
+  if (parts.length < 1 || parts.some(part => part === '' || part === '.' || part === '..'))
+    throw invalid('插件归档路径无效。');
+  const root = parts.shift();
+  if (header.type !== 'directory' && parts.length === 0) throw invalid('插件归档缺少单一根目录。');
   if (parts.includes('node_modules')) throw unsupported('插件归档内置 node_modules，无法核对锁定依赖；请发布不含内置依赖的纯 JS 包。');
   if (parts.some(part => part.endsWith('.node') || part.endsWith('.wasm') || part === 'binding.gyp')) {
     throw unsupported('插件包含原生 addon、binding.gyp 或 WebAssembly；鸿蒙本机仅支持纯 JS 包。');
   }
-  return relative;
+  return { root, relative: parts.join('/') };
 }
 
 const binaryMagic = new Set([
@@ -144,13 +145,16 @@ export async function extractPackage({ archivePath, integrity, stagingRoot, name
     pipe = Readable.toWeb(source).pipeTo(decoder.writable, { signal: controller.signal })
       .catch(error => { pipeError = error; });
     const entries = new Set();
-    let count = 0;
+    let archiveRoot, count = 0;
     for await (const { header, body } of decoder.readable) {
       signal?.throwIfAborted();
       if (++count > ARCHIVE_LIMITS.entries) throw limit();
       if (!['file', 'directory'].includes(header.type)) throw unsupported('插件归档不支持链接、设备或管道条目。');
       if (Object.keys(header.pax ?? {}).some(key => key.startsWith('GNU.sparse.'))) throw unsupported('插件归档不支持 GNU sparse 文件。');
-      const relative = entryPath(header);
+      const entry = entryPath(header);
+      if (archiveRoot === undefined) archiveRoot = entry.root;
+      else if (archiveRoot !== entry.root) throw invalid('插件归档包含多个根目录。');
+      const relative = entry.relative;
       if (relative === '') continue;
       if (!Number.isSafeInteger(header.size) || header.size < 0) throw invalid('插件文件长度无效。');
       if (header.size > ARCHIVE_LIMITS.fileBytes || (relative === 'package.json' && header.size > ARCHIVE_LIMITS.manifestBytes)) throw limit();

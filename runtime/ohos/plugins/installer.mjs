@@ -11,7 +11,7 @@ import { transactionFor } from './store.mjs';
 const generationBytes = 256 * 1024 * 1024;
 const manifestFields = ['name', 'version', 'dependencies', 'optionalDependencies', 'peerDependencies',
   'peerDependenciesMeta', 'bundledDependencies', 'bundleDependencies', 'os', 'cpu', 'libc', 'engines',
-  'dsh', 'scripts', 'gypfile', 'type', 'main', 'module', 'exports', 'imports', 'bin'];
+  'dsh', 'gypfile'];
 
 async function directory(path) {
   await mkdir(path, { recursive: true, mode: 0o700 });

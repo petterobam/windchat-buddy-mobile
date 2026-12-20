@@ -63,6 +63,12 @@ async function selected(dir, name = 'root') {
   const active = JSON.parse(await readFile(join(dir, '.plugin-manager/ohos/active.json')));
   return join(dir, '.plugin-manager/ohos/generations', active.packages[name]);
 }
+async function installedLock(dir) {
+  const active = JSON.parse(await readFile(join(dir, '.plugin-manager/ohos/active.json')));
+  const generations = new Set(Object.values(active.packages).map(path => path.split('/')[0]));
+  assert.equal(generations.size, 1);
+  return JSON.parse(await readFile(join(dir, '.plugin-manager/ohos/generations', [...generations][0], 'lock.json')));
+}
 const opts = fetchImpl => ({ fetchImpl, outputBytes: 8192, lookupTimeoutMs: 1000 });
 
 async function localArchive(dir, manifest, files = {}) {
@@ -87,7 +93,7 @@ test('installs actual archives, pins conflicts and resolves locked dependencies 
   assert.equal(JSON.parse(await readFile(join(dir, 'package.json'))).dependencies.root, '1.0.0');
   tx.finish(true);
   const target = await selected(dir);
-  const lock = JSON.parse(await readFile(join(target, '../../../..', 'lock.json')));
+  const lock = await installedLock(dir);
   assert.equal(lock.nodes.length, 4);
 });
 
@@ -105,7 +111,7 @@ test('accepts and installs a verified local tarball while resolving its registry
   assert.equal(JSON.parse(await readFile(join(dir, 'package.json'))).dependencies['@fixture/local-bundle'], '1.2.3');
   const target = await selected(dir, '@fixture/local-bundle');
   assert.equal(await readFile(join(target, 'index.js'), 'utf8'), "module.exports = require('dep');");
-  const lock = JSON.parse(await readFile(join(target, '../../../..', 'lock.json')));
+  const lock = await installedLock(dir);
   const dep = lock.nodes.find(node => node.id === 'dep@1.0.0');
   assert.equal(dep.source, 'registry');
   assert.equal(await readFile(join(target, '../../../..', dep.directory, 'index.js'), 'utf8'), 'module.exports = 7;');
@@ -156,6 +162,23 @@ test('archive metadata drift and SRI errors do not publish or leave generation d
   assert.deepEqual(JSON.parse(await readFile(join(dir, 'package.json'))).dependencies, {});
   assert.deepEqual(await readdir(join(dir, '.plugin-manager/ohos/generations')), []);
   tx.finish(false);
+});
+
+test('benign registry-only presentation fields do not block the verified archive', async t => {
+  const dir = await fixture(t);
+  const fetchImpl = packages({ root: { '1.0.0': {
+    manifest: {
+      scripts: { build: 'node build.mjs' }, type: 'module', main: './index.js',
+      exports: { '.': './index.js', './package.json': './package.json' },
+    },
+    archiveManifest: { name: 'root', version: '1.0.0' },
+    files: { 'index.js': 'module.exports = 42;' },
+  } } });
+  const tx = beginTransaction(dir);
+  const result = await runProfileOperation({ dir }, ['add', 'root'], opts(fetchImpl));
+  assert.equal(result.exitCode, 0, result.output);
+  assert.equal(createRequire(join(dir, 'package.json'))('root'), 42);
+  tx.finish(true);
 });
 
 test('non-managed removal and cancellation fail with a real diagnostic file', async t => {

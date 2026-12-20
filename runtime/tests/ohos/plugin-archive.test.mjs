@@ -37,6 +37,10 @@ const archive = (entries, meta = manifest) => gzipSync(Buffer.concat([
   ...(meta === null ? [] : [entry('package/package.json', JSON.stringify(meta))]),
   ...entries, Buffer.alloc(1024),
 ]));
+const rootedArchive = (root, entries, meta = manifest) => gzipSync(Buffer.concat([
+  ...(meta === null ? [] : [entry(`${root}/package.json`, JSON.stringify(meta))]),
+  ...entries, Buffer.alloc(1024),
+]));
 async function fixture(run) {
   const root = await mkdtemp(join(tmpdir(), 'ohos-plugin-archive-'));
   const stagingRoot = join(root, 'stage'), archivePath = join(root, 'package.tgz');
@@ -97,6 +101,18 @@ test('PAX and GNU normal long paths are accepted', async () => fixture(async f =
   ]));
   assert.equal(await readFile(join(result.directory, a), 'utf8'), 'pax');
   assert.equal(await readFile(join(result.directory, b), 'utf8'), 'gnu');
+}));
+
+test('accepts one safe archive root other than npm package and rejects multiple roots', async () => fixture(async f => {
+  for (const root of ['hast', 'alternate-root']) {
+    const result = await f.extract(rootedArchive(root, [entry(`${root}/index.js`, root)]));
+    assert.equal(await readFile(join(result.directory, 'index.js'), 'utf8'), root);
+    await rm(result.directory, { recursive: true });
+  }
+  await assert.rejects(f.extract(rootedArchive('hast', [entry('package/index.js', 'other')])), {
+    code: 'ERR_OHOS_PLUGIN_ARCHIVE_INVALID',
+  });
+  await f.clean();
 }));
 
 for (const [label, entries, meta] of [

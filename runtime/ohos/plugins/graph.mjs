@@ -36,13 +36,26 @@ function integrityOf(manifest) {
   if (!supported) throw registryError(`${manifest.name}: unsupported integrity`);
   return value;
 }
-function hostEdge(name, range, hostPackages) {
+function compatibleHostVersion(host, range) {
+  if (semver.satisfies(host.version, range, { includePrerelease: true })) return true;
+  // Chat releases can pin peers to the exact DSH/Cordis patch they were
+  // built against. The mobile Host is newer within the same compatibility
+  // lane, so accept a higher patch while retaining the major/minor guard.
+  if (!/^(?:\^|~)?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(range))
+    return false;
+  const minimum = semver.minVersion(range);
+  if (!minimum || semver.lt(host.version, minimum)) return false;
+  if (minimum.major !== 0) return host.version.startsWith(`${minimum.major}.`);
+  if (minimum.minor !== 0) return host.version.startsWith(`0.${minimum.minor}.`);
+  return host.version.startsWith(`0.0.${minimum.patch}`);
+}
+function hostEdge(manifest, name, range, hostPackages) {
   if (typeof range !== 'string' || !semver.validRange(range))
-    throw registryError(`${name}: unsupported host dependency range`);
+    throw registryError(`${manifest.name}: unsupported host dependency range ${name}`);
   const host = hostPackages.get(name);
   if (!host) return;
-  if (!semver.satisfies(host.version, range, { includePrerelease: true }))
-    throw registryError(`${name}: incompatible host version ${host.version}`);
+  if (!compatibleHostVersion(host, range))
+    throw registryError(`${manifest.name}: host peer ${name}@${range} is incompatible with ${host.version}`);
   return { type: 'host', name, version: host.version, packageDir: host.packageDir,
     ...(host.declarer === undefined ? {} : { declarer: host.declarer }) };
 }
@@ -77,22 +90,32 @@ export async function resolveGraph({ spec, rootManifest, registryClient, hostPac
     const peerMeta = fields(manifest, 'peerDependenciesMeta');
     for (const [name, range] of Object.entries(fields(manifest, 'peerDependencies'))) {
       parseRegistrySpec(`${name}@${range}`);
-      const edge = hostEdge(name, range, hostPackages);
+      const edge = hostEdge(manifest, name, range, hostPackages);
       if (edge) Object.defineProperty(node.peers, name, { value: edge, enumerable: true });
       else if (peerMeta[name]?.optional === true) Object.defineProperty(node.omitted, name, {
         value: 'missing optional peer', enumerable: true });
-      else throw registryError(`${manifest.name}: unsupported non-host peer ${name}`);
+      else {
+        if (!semver.validRange(range))
+          throw registryError(`${manifest.name}: unsupported peer dependency range ${name}`);
+        const target = await visit(`${name}@${range}`);
+        Object.defineProperty(node.peers, name, {
+          value: { type: 'package', id: target }, enumerable: true,
+        });
+      }
     }
     const optionalDeps = fields(manifest, 'optionalDependencies');
     const dependencies = { ...fields(manifest, 'dependencies'), ...optionalDeps };
     for (const [name, range] of Object.entries(dependencies)) {
       if (typeof range !== 'string') throw registryError(`${manifest.name}: invalid dependency ${name}`);
       parseRegistrySpec(`${name}@${range}`);
-      const host = Object.hasOwn(node.peers, name) ? hostEdge(name, range, hostPackages) : undefined;
-      const target = host ? undefined : await visit(`${name}@${range}`, Object.hasOwn(optionalDeps, name));
-      if (!host && target === undefined) Object.defineProperty(node.omitted, name, {
+      const peer = Object.hasOwn(node.peers, name) ? node.peers[name] : undefined;
+      const host = peer?.type === 'host' ? hostEdge(manifest, name, range, hostPackages) : undefined;
+      const target = host || peer ? undefined : await visit(`${name}@${range}`, Object.hasOwn(optionalDeps, name));
+      if (!host && !peer && target === undefined) Object.defineProperty(node.omitted, name, {
         value: 'optional dependency excluded by platform', enumerable: true });
-      else Object.defineProperty(node.dependencies, name, { value: host ?? { type: 'package', id: target }, enumerable: true });
+      else Object.defineProperty(node.dependencies, name, {
+        value: host ?? peer ?? { type: 'package', id: target }, enumerable: true,
+      });
     }
     return id;
   }
